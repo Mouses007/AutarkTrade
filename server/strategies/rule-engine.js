@@ -50,6 +50,9 @@ const WOCHENTAGS_PARAMS = [
 
 export const RULE_ENGINE_VERSION = 1
 
+// Eröffnungsspanne der US-Sitzung für die Bausteine orHoch/orTief/orMitte
+import { eroeffnungsSpanne } from './indicators.js'
+
 /** Was die Beschreibung überhaupt anbieten darf. Erweiterung nur hier. */
 export const BAUSTEINE = {
     indikatoren: ['ema', 'sma', 'rsi', 'atr', 'mfi', 'vwap', 'vwapBand',
@@ -85,6 +88,10 @@ export const BAUSTEINE = {
         'lastSwingLow', 'lastSwingHigh'],
     ziele: ['rr', 'anchor', 'none'],
 }
+
+// Eröffnungsspanne der US-Sitzung (Opening Range): Hoch, Tief und Mitte der ersten
+// `period` MINUTEN ab 09:30 New Yorker Zeit — nur für Aktien-Futures sinnvoll.
+BAUSTEINE.indikatoren.push('orHoch', 'orTief', 'orMitte')
 
 // ── Werte auflösen ───────────────────────────────────────────────────────
 
@@ -354,6 +361,13 @@ function baueIndikatoren(regeln, candles, params, verkuerzt = false, aktie = fal
             }
             case 'volSma': out[def.id] = volumeSma(candles, periode); break
             case 'dayOpen': out[def.id] = dayOpen(candles); break
+            // Eröffnungsspanne: Hoch/Tief/Mitte der ersten `period` MINUTEN ab 09:30 New York.
+            // Nur in der regulären US-Sitzung eine Linie — sonst `null`, also kein Signal.
+            case 'orHoch': case 'orTief': case 'orMitte': {
+                const sp = eroeffnungsSpanne(candles, { minuten: periode })
+                out[def.id] = def.type === 'orHoch' ? sp.hoch : def.type === 'orTief' ? sp.tief : sp.mitte
+                break
+            }
             case 'mfi': out[def.id] = mfi(candles, periode); break
             // MACD besteht aus drei Linien. Statt eines Indikators mit drei
             // Ausgängen gibt es drei Typen — so bleibt die Regel bei einer
@@ -582,6 +596,8 @@ function indikatorVorlauf(def, params) {
             if (def.anchor === 'rolling') return periode
             if (def.anchor === 'swingHigh' || def.anchor === 'swingLow') return 2 * Math.round(zahl(def.pivot, params, 20))
             return 0
+        case 'orHoch': case 'orTief': case 'orMitte':
+            return 0
         case 'dayOpen':
             return 0
         default:
@@ -622,6 +638,10 @@ export function sichtBedarfKerzen(regeln, timeframeMs, params = {}, { endlich = 
             const n = ankerSichtKerzen(wirksamerAnker(def.anchor, aktie), timeframeMs)
             if (n === Infinity && endlich) continue
             if (n > bedarf) bedarf = n
+        }
+        // Eröffnungsspanne: das Fenster muss die Eröffnung desselben Tages enthalten (höchstens 6,5 h zurück)
+        if ((def.type === 'orHoch' || def.type === 'orTief' || def.type === 'orMitte') && timeframeMs > 0) {
+            bedarf = Math.max(bedarf, Math.ceil(86400000 / timeframeMs))
         }
         vorlauf = Math.max(vorlauf, indikatorVorlauf(def, params))
     }

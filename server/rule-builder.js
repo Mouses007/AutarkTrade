@@ -72,6 +72,11 @@ Indikatoren (Feld "type"): ${BAUSTEINE.indikatoren.join(', ')}
     dem Anker "volume" ergibt das die Vektorkerzen-Bedingung: Volumen über dem
     Zweifachen (Climax) bzw. 1,5-fachen (Rising) des Durchschnitts.
   - dayOpen: braucht nichts — Eröffnungskurs des laufenden UTC-Tages.
+  - orHoch/orTief/orMitte: "period" = Länge in MINUTEN (üblich 15) — Hoch, Tief und
+    Mitte der Eröffnungsspanne der US-Sitzung (ab 09:30 New Yorker Zeit). Nur für
+    Aktien-Futures sinnvoll: die Linie gibt es nur in der regulären US-Sitzung,
+    sonst kein Wert und damit kein Signal. Die Kerze darf nicht länger sein als
+    die Spanne. Ausbruch: signal crossUp von close über orHoch, Stop an orMitte.
   - bollUpper/bollMiddle/bollLower: "period", "mult" (Standardabweichungen) und
     optional "basis": ${BAUSTEINE.bollBasis.join(' oder ')} (Vorgabe sma)
   - adx/plusDI/minusDI: "period" (Wilder)

@@ -447,4 +447,45 @@ export const VORLAGEN = [
             takeProfit: { mode: 'rr', rr: { param: 'ziel' } },
         },
     },
+    {
+        key: 'eroeffnungsspanne',
+        titel: 'Ausbruch aus der Eröffnungsspanne (Opening-Range-Breakout) — nur Aktien-Futures',
+        markt: 'Aktien, intraday — Tage mit klarer Richtung nach der US-Eröffnung; an Seitwärtstagen Fehlausbrüche',
+        beschreibung: 'Hoch und Tief der ersten 15 Minuten nach der US-Eröffnung (09:30 New Yorker Zeit) '
+            + 'bilden die Spanne. Schliesst danach eine Kerze über dem Hoch, wird zur Eröffnung der nächsten Kerze gekauft. Stop in der '
+            + 'Mitte der Spanne, Ziel 1R. Die Spanne gilt nur in der regulären US-Sitzung — davor, '
+            + 'danach, am Wochenende und am Feiertag gibt es kein Signal; bei Coins also nie. '
+            + 'Zwei Grenzen: jeder weitere Schluss über dem Hoch am selben Tag löst erneut aus '
+            + '(das Tageslimit der Instanz begrenzt das), und es gibt keinen Ausstieg zum Börsenschluss — '
+            + 'die maximale Haltedauer in Kerzen ist nur eine Näherung. Für die Short-Seite: Auslöser '
+            + '«kreuzt nach unten» mit dem Tief der Spanne. Die Idee ist verbreitet; ein Vorteil ist '
+            + 'damit nicht belegt — erst der Backtest über viele Titel zeigt, was übrig bleibt.',
+        rules: {
+            timeframes: ['5m', '15m'],
+            direction: 'long',
+            warmupCandles: 100,
+            params: [
+                { key: 'spanne', type: 'integer', label: 'Länge der Eröffnungsspanne (Minuten)', default: 15, min: 5, max: 60, step: 5,
+                  hint: 'Muss mindestens so lang sein wie eine Kerze des Zeitrahmens — sonst gibt es keine Linie.' },
+                { key: 'ziel', type: 'number', label: 'Chance/Risiko-Ziel', default: 1, min: 0.5, max: 5, step: 0.5 },
+                { key: 'stopPuffer', type: 'number', label: 'Stop-Puffer unter der Mitte der Spanne (%)', default: 0, min: 0, max: 2, step: 0.05 },
+                { key: 'maxHoldCandles', type: 'integer', label: 'Maximale Haltedauer (Kerzen)', default: 72, min: 6, max: 400, step: 6,
+                  hint: 'Ersatz für «flach vor Börsenschluss»: 72 Kerzen sind auf 5m sechs Stunden.' },
+            ],
+            indicators: [
+                { id: 'spanneHoch', type: 'orHoch', period: { param: 'spanne' } },
+                { id: 'spanneMitte', type: 'orMitte', period: { param: 'spanne' } },
+            ],
+            // Die Kerze, die die Spanne abschliesst, schliesst höchstens AM Hoch —
+            // die erste Kreuzung ist also frühestens die Kerze danach.
+            signal: { type: 'crossUp', a: 'close', b: 'spanneHoch' },
+            signalFilters: [],
+            entry: { type: 'immediate' },
+            invalidations: [
+                { type: 'timeout', code: 'zu_spaet', candles: 1 },
+            ],
+            stopLoss: { anchor: 'spanneMitte', offsetPct: { param: 'stopPuffer' } },
+            takeProfit: { mode: 'rr', rr: { param: 'ziel' } },
+        },
+    },
 ]

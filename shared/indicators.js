@@ -9,7 +9,7 @@
  * Alle Funktionen erwarten Kerzen im Format { t, o, h, l, c, v }.
  */
 
-import { nyTeile, istHandelstag } from './aktien-sitzung.js'
+import { nyTeile, istHandelstag, sitzungVon } from './aktien-sitzung.js'
 
 export const isBull = (k) => k.c > k.o
 export const isBear = (k) => k.c < k.o
@@ -676,6 +676,56 @@ export function dayOpen(candles) {
         const heute = tagIndex(candles[i].t)
         if (tag === null || heute !== tag) { tag = heute; wert = candles[i].o }
         out[i] = wert
+    }
+    return out
+}
+
+/**
+ * Eröffnungsspanne der US-Sitzung (Opening Range): Hoch, Tief und Mitte der
+ * ersten `minuten` Minuten ab 09:30 New Yorker Zeit, als Linien.
+ *
+ * Die Linie beginnt mit der Kerze, die die Spanne ABSCHLIESST (bei 15 Minuten
+ * auf 5m die Kerze ab 09:40) — deren Schluss liegt noch in der Spanne, die
+ * Folgekerze kann also als erste «darüber schliessen». Sie endet mit dem
+ * regulären Schluss (16:00, an verkürzten Tagen 13:00): vor der Eröffnung,
+ * in der Nachbörse, nachts, am Wochenende und am Feiertag ist sie `null`,
+ * eine Strategie findet dort kein Signal.
+ *
+ * Kein Blick nach vorn: der Wert an Kerze i kennt nur Kerzen ≤ i. Fehlt die
+ * erste Kerze der Sitzung im Ausschnitt oder ist die Kerze länger als die
+ * Spanne (1h bei 15 Minuten), gibt es an dem Tag keine Linie — lieber keine
+ * als eine aus halber Spanne.
+ *
+ * @returns {{hoch: Array<number|null>, tief: Array<number|null>, mitte: Array<number|null>}}
+ */
+export function eroeffnungsSpanne(candles, { minuten = 15 } = {}) {
+    const n = candles.length
+    const leer = () => new Array(n).fill(null)
+    const out = { hoch: leer(), tief: leer(), mitte: leer() }
+    const dauer = Math.max(1, Math.round(Number(minuten) || 15))
+    const ivMin = kerzenLaenge(candles) / 60000
+    if (!n || !(ivMin > 0) || ivMin > dauer) return out
+    let tag = null, hoch = null, tief = null, fertig = false
+    for (let i = 0; i < n; i++) {
+        const k = candles[i]
+        if (sitzungVon(k.t) !== 'regulaer') continue
+        const t = nyTeile(k.t)
+        const seit = t.minuten - US_EROEFFNUNG_MIN
+        if (t.datum !== tag) {
+            // Ein neuer Tag zählt nur, wenn seine erste Kerze die der Eröffnung ist
+            tag = t.datum; fertig = false
+            if (seit === 0) { hoch = k.h; tief = k.l } else { hoch = null; tief = null }
+        } else if (!fertig && hoch !== null && seit < dauer) {
+            if (k.h > hoch) hoch = k.h
+            if (k.l < tief) tief = k.l
+        }
+        if (hoch === null) continue
+        if (!fertig && seit + ivMin >= dauer) {
+            // Eine Kerze, die über die Spanne hinausragt (Lücke davor), gehört nicht mehr dazu
+            if (seit >= dauer) { hoch = null; tief = null; continue }
+            fertig = true
+        }
+        if (fertig) { out.hoch[i] = hoch; out.tief[i] = tief; out.mitte[i] = (hoch + tief) / 2 }
     }
     return out
 }
