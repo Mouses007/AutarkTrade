@@ -222,6 +222,7 @@ export function regelnAlsSaetze(regeln) {
     const schutz = []
     if (Number(r.breakEvenAtR) > 0) schutz.push(`ab ${r.breakEvenAtR} R wird der Stop auf den Einstieg gezogen`)
     if (Number(r.maxHoldCandles) > 0) schutz.push(`nach ${r.maxHoldCandles} Kerzen wird die Position geschlossen`)
+    if (r.exitAtSessionClose) schutz.push('bei Aktien wird die Position zum Schluss der regulären US-Sitzung geschlossen')
     if (Number(r.minRR) > 0) schutz.push(`unter ${r.minRR} Chance/Risiko wird gar nicht erst eingestiegen`)
     if (schutz.length) saetze.push({ titel: 'Unterwegs', text: `${schutz.join('; ')}.` })
 

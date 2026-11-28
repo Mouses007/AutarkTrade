@@ -292,6 +292,24 @@ export function kerzeBeruehrtRegulaer(t, ivMs) {
     return sitzungenDerKerze(t, ivMs).includes('regulaer')
 }
 
+/**
+ * Soll eine Position mit «Ausstieg zum Börsenschluss» am Ende dieser Kerze
+ * geschlossen werden? Ja, wenn die Kerze die letzte der regulären Sitzung ist
+ * (sie beginnt regulär, die nächste nicht mehr; verkürzte Tage eingerechnet).
+ * Fehlt genau diese Kerze (Datenlücke) oder wurde in ihr erst eingestiegen,
+ * schliesst die erste Kerze danach — aber nur, wenn der Einstieg in der
+ * regulären Sitzung lag. Ein Einstieg ausserhalb läuft bis zum nächsten Schluss.
+ * Ab Tageskerzen nie (dort gibt es keinen Schluss innerhalb der Kerze).
+ * @param {number} t          Öffnungszeit der Kerze in ms
+ * @param {number} ivMs       Kerzenlänge in ms
+ * @param {number} einstiegMs Einstiegszeit der Position in ms
+ */
+export function schlussKerze(t, ivMs, einstiegMs) {
+    if (!(ivMs > 0) || ivMs >= 86_400_000) return false
+    if (sitzungVon(t) === 'regulaer') return sitzungVon(t + ivMs) !== 'regulaer'
+    return einstiegMs < t && sitzungVon(einstiegMs) === 'regulaer'
+}
+
 /** Ab dieser Kerzenlänge sagt eine Sitzung nichts mehr: jede Tageskerze enthält sie (oder ist ein Wochenend-/Feiertag). */
 export const SITZUNGSREGEL_AB_MS_AUS = 86_400_000
 

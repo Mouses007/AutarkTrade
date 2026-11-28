@@ -410,6 +410,8 @@ export async function runBacktest(opts) {
     const schrittOpts = {
         breakEvenAtR: params.breakEvenAtR ?? strategie.regeln?.breakEvenAtR ?? 0,
         maxHoldMs,
+        // Aktien: Ausstieg zum Schluss der regulären Sitzung (Parameter vor Regelwurzel)
+        sitzungsSchluss: Boolean(aktie) && Boolean(params.exitAtSessionClose ?? strategie.regeln?.exitAtSessionClose),
         partialTpR: params.partialTpR,
         partialTpPct: params.partialTpPct,
         maintenanceMarginPct: wartungsmargePct,

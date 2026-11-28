@@ -455,9 +455,12 @@ export const VORLAGEN = [
             + 'bilden die Spanne. Schliesst danach eine Kerze über dem Hoch, wird zur Eröffnung der nächsten Kerze gekauft. Stop in der '
             + 'Mitte der Spanne, Ziel 1R. Die Spanne gilt nur in der regulären US-Sitzung — davor, '
             + 'danach, am Wochenende und am Feiertag gibt es kein Signal; bei Coins also nie. '
-            + 'Zwei Grenzen: jeder weitere Schluss über dem Hoch am selben Tag löst erneut aus '
-            + '(das Tageslimit der Instanz begrenzt das), und es gibt keinen Ausstieg zum Börsenschluss — '
-            + 'die maximale Haltedauer in Kerzen ist nur eine Näherung. Für die Short-Seite: Auslöser '
+            + 'Was bis zum Schluss der regulären Sitzung weder Stop noch Ziel erreicht hat, wird dann geschlossen '
+            + '(16:00 New York, an verkürzten Tagen 13:00). '
+            + 'Eine Grenze: jeder weitere Schluss über dem Hoch am selben Tag löst erneut aus '
+            + '(das Tageslimit der Instanz begrenzt das). Ein Ausbruch in der letzten Kerze der Sitzung '
+            + 'würde erst nachbörslich gekauft — der Schalter «nur reguläre Sitzung» der Instanz verhindert das. '
+            + 'Für die Short-Seite: Auslöser '
             + '«kreuzt nach unten» mit dem Tief der Spanne. Die Idee ist verbreitet; ein Vorteil ist '
             + 'damit nicht belegt — erst der Backtest über viele Titel zeigt, was übrig bleibt.',
         rules: {
@@ -469,8 +472,8 @@ export const VORLAGEN = [
                   hint: 'Muss mindestens so lang sein wie eine Kerze des Zeitrahmens — sonst gibt es keine Linie.' },
                 { key: 'ziel', type: 'number', label: 'Chance/Risiko-Ziel', default: 1, min: 0.5, max: 5, step: 0.5 },
                 { key: 'stopPuffer', type: 'number', label: 'Stop-Puffer unter der Mitte der Spanne (%)', default: 0, min: 0, max: 2, step: 0.05 },
-                { key: 'maxHoldCandles', type: 'integer', label: 'Maximale Haltedauer (Kerzen)', default: 72, min: 6, max: 400, step: 6,
-                  hint: 'Ersatz für «flach vor Börsenschluss»: 72 Kerzen sind auf 5m sechs Stunden.' },
+                { key: 'maxHoldCandles', type: 'integer', label: 'Maximale Haltedauer (Kerzen)', default: 78, min: 6, max: 400, step: 6,
+                  hint: 'Nur noch Sicherheitsnetz — geschlossen wird ohnehin zum Börsenschluss. 78 Kerzen sind auf 5m eine ganze Sitzung.' },
             ],
             indicators: [
                 { id: 'spanneHoch', type: 'orHoch', period: { param: 'spanne' } },
@@ -486,6 +489,8 @@ export const VORLAGEN = [
             ],
             stopLoss: { anchor: 'spanneMitte', offsetPct: { param: 'stopPuffer' } },
             takeProfit: { mode: 'rr', rr: { param: 'ziel' } },
+            // Tageshandel: nichts über Nacht halten
+            exitAtSessionClose: true,
         },
     },
 ]

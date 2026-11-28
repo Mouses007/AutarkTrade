@@ -11,6 +11,9 @@ import { eroeffnungsSpanne } from './indicators.js'
 import { detectMitRegeln, sichtBedarfKerzen, BAUSTEINE } from './rule-engine.js'
 import { pruefeRegeln } from './rule-validate.js'
 import { VORLAGEN } from './rule-templates.js'
+import { createPosition, stepCandle } from '../fill-simulator.js'
+import { schlussKerze } from '../../shared/aktien-sitzung.js'
+import { regelnAlsSaetze } from './rule-text.js'
 
 let bestanden = 0, fehlgeschlagen = 0
 function check(name, ok, detail) {
@@ -107,6 +110,41 @@ console.log('Die Vorlage')
     sa[saAuf + 4] = { ...sa[saAuf + 4], h: 103.2, c: 103 }
     check('am Samstag kein Setup trotz gleichem Verlauf',
         detectMitRegeln(regeln, { candles: sa.slice(0, saAuf + 5), params, openSetups: [], knownSetupKeys: [], aktie: true }).setups.length === 0)
+}
+
+console.log('Ausstieg zum Börsenschluss')
+{
+    const T = (z) => Date.parse(z), F = 5 * MIN
+    // Montag 19.10.2026 (Sommerzeit): Schluss 16:00 NY = 20:00 UTC
+    check('15:55 ist die Schlusskerze, 15:50 nicht', schlussKerze(T('2026-10-19T19:55:00Z'), F, T('2026-10-19T14:00:00Z')) && !schlussKerze(T('2026-10-19T19:50:00Z'), F, T('2026-10-19T14:00:00Z')))
+    check('verkürzter Tag 27.11.: 12:55 New York ist die Schlusskerze', schlussKerze(T('2026-11-27T17:55:00Z'), F, T('2026-11-27T15:00:00Z')))
+    check('1h-Kerze 15:00 bis 16:00 ist die Schlusskerze', schlussKerze(T('2026-10-19T19:00:00Z'), 60 * MIN, T('2026-10-19T14:00:00Z')))
+    check('Tageskerze nie', !schlussKerze(T('2026-10-19T00:00:00Z'), 1440 * MIN, T('2026-10-16T14:00:00Z')))
+    check('Lücke: fehlt 15:55, schliesst die erste Kerze danach (Einstieg regulär)', schlussKerze(T('2026-10-19T20:00:00Z'), F, T('2026-10-19T14:00:00Z')))
+    check('nachbörslicher Einstieg: nachbörslich kein Schluss, erst am nächsten Handelstag',
+        !schlussKerze(T('2026-10-19T20:30:00Z'), F, T('2026-10-19T20:05:00Z')) && schlussKerze(T('2026-10-20T19:55:00Z'), F, T('2026-10-19T20:05:00Z')))
+
+    const neu = (zeit) => createPosition({ setup: { direction: 'long', stopLoss: 95, takeProfit: 110 }, qty: 1, entryPrice: 100, entryTime: T(zeit), leverage: 1, costs: {} })
+    const kz = (zeit, o, h, l, c) => ({ t: T(zeit), o, h, l, c, v: 1 })
+    const an = { sitzungsSchluss: true, kerzeMs: F }
+    const mitte = stepCandle(neu('2026-10-19T14:00:00Z'), kz('2026-10-19T15:00:00Z', 100, 101, 99, 100.5), an)
+    check('mitten in der Sitzung bleibt die Position offen', mitte.exit === null)
+    const ende = stepCandle(neu('2026-10-19T14:00:00Z'), kz('2026-10-19T19:55:00Z', 100, 102, 99, 101.5), an)
+    check('Schlusskerze: Ausstieg zum Schlusskurs 101.5, Grund session_close, Zeit 16:00',
+        ende.exit && ende.exit.price === 101.5 && ende.exit.reason === 'session_close' && ende.exit.time === T('2026-10-19T20:00:00Z'), JSON.stringify(ende.exit))
+    const stop = stepCandle(neu('2026-10-19T14:00:00Z'), kz('2026-10-19T19:55:00Z', 100, 101, 94, 99), an)
+    check('Stop in der Schlusskerze hat Vorrang', stop.exit && stop.exit.reason === 'sl' && stop.exit.price === 95)
+    const ziel = stepCandle(neu('2026-10-19T14:00:00Z'), kz('2026-10-19T19:55:00Z', 100, 111, 99, 105), an)
+    check('Ziel in der Schlusskerze hat Vorrang', ziel.exit && ziel.exit.reason === 'tp' && ziel.exit.price === 110)
+    const aus = stepCandle(neu('2026-10-19T14:00:00Z'), kz('2026-10-19T19:55:00Z', 100, 102, 99, 101.5), { kerzeMs: F })
+    check('ohne Schalter (Coins, alte Strategien) kein Ausstieg', aus.exit === null)
+
+    const v = VORLAGEN.find((x) => x.key === 'eroeffnungsspanne')
+    const pr = pruefeRegeln({ id: 'orb_test', name: 'ORB', ...v.rules })
+    check('Vorlage trägt den Schalter durch die Prüfung', pr.ok && pr.regeln.exitAtSessionClose === true)
+    check('der Klartext nennt den Börsenschluss', JSON.stringify(regelnAlsSaetze(pr.regeln)).includes('Schluss der regulären US-Sitzung'))
+    const ohne = pruefeRegeln({ id: 'orb_test', name: 'ORB', ...v.rules, exitAtSessionClose: undefined })
+    check('fehlt der Schalter, ist er aus', ohne.ok && ohne.regeln.exitAtSessionClose === false)
 }
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)

@@ -22,7 +22,7 @@
  */
 
 import { liqPreis } from '../shared/liquidation.js'
-import { sitzungVon } from '../shared/aktien-sitzung.js'
+import { sitzungVon, schlussKerze } from '../shared/aktien-sitzung.js'
 
 const BPS = 10000
 
@@ -54,7 +54,7 @@ export const MARKT = 'market'
  * von 0,34 % (5m-Instanz) entscheidet die Differenz Maker/Taker über rund ein
  * Sechstel des eingegangenen Risikos JE TRADE.
  */
-const MARKT_AUSSTIEG = new Set(['sl', 'be', 'trail', 'liquidation', 'timeout', 'manual', 'reverse'])
+const MARKT_AUSSTIEG = new Set(['sl', 'be', 'trail', 'liquidation', 'timeout', 'session_close', 'manual', 'reverse'])
 
 export function ordersorte(reason) {
     return MARKT_AUSSTIEG.has(reason) ? MARKT : LIMIT
@@ -456,6 +456,7 @@ export function bucheTeilausstieg(pos, price, anteilPct, costs, time) {
  * Verarbeitet eine Kerze für eine offene Position.
  *
  * `opts`: `breakEvenAtR`, `partialTpR`/`partialTpPct`, `maxHoldMs`/`kerzeMs`,
+ * `sitzungsSchluss` (Aktien: zum Schluss der regulären US-Sitzung schliessen),
  * `maintenanceMarginPct`, `costs`, und fürs Nachziehen `trailR` (Abstand in R
  * des Ursprungsstops) mit `trailAbR` (ab wie viel R im Plus, Schlusskurs;
  * 0 = sofort). Nachziehen nutzt bisher nur die Ausstiegs-Prüfung
@@ -539,6 +540,13 @@ export function stepCandle(pos, candle, opts = {}) {
     const kerzeMs = Number(opts.kerzeMs) || 0
     if (maxHoldMs > 0 && candle.t + kerzeMs - pos.entryTime >= maxHoldMs) {
         return { exit: { price: candle.c, reason: 'timeout', time: candle.t + kerzeMs } }
+    }
+
+    // Ausstieg zum Börsenschluss (nur Aktien, der Aufrufer entscheidet das):
+    // zum SCHLUSS der letzten regulären Kerze, Grund `session_close`. Wie der
+    // Zeitausstieg nach Stop und Ziel — beide können in dieser Kerze noch greifen.
+    if (opts.sitzungsSchluss && kerzeMs > 0 && schlussKerze(candle.t, kerzeMs, pos.entryTime)) {
+        return { exit: { price: candle.c, reason: 'session_close', time: candle.t + kerzeMs } }
     }
 
     // Break-Even erst nach der Ausstiegsprüfung und nur auf Schlusskursbasis

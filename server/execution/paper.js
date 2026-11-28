@@ -184,7 +184,7 @@ export function zuPosition(row) {
  *
  * @returns {Promise<Array>} die dabei geschlossenen Trades
  */
-export async function stepPaperPositions({ instance, symbol, timeframe = '', candles, costs, breakEvenAtR, maxHoldMs = 0, partialTpR = 0, partialTpPct = 0, maintenanceMarginPct }) {
+export async function stepPaperPositions({ instance, symbol, timeframe = '', candles, costs, breakEvenAtR, maxHoldMs = 0, sitzungsSchluss = false, partialTpR = 0, partialTpPct = 0, maintenanceMarginPct }) {
     const knex = getKnex()
     // NUR Papier und Schatten. Eine Live-Position hier fortzuschreiben würde
     // sie in der DB schliessen, während sie an der Börse weiterläuft — der
@@ -210,7 +210,7 @@ export async function stepPaperPositions({ instance, symbol, timeframe = '', can
         let exit = null
         for (const k of neue) {
             const r = stepCandle(pos, k, {
-                breakEvenAtR, maxHoldMs, partialTpR, partialTpPct, maintenanceMarginPct, costs,
+                breakEvenAtR, maxHoldMs, sitzungsSchluss, partialTpR, partialTpPct, maintenanceMarginPct, costs,
                 kerzeMs: isValidTimeframe(row.timeframe) ? timeframeMs(row.timeframe) : 0,
             })
             if (r.exit) { exit = r.exit; break }

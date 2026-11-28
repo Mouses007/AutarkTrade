@@ -662,6 +662,7 @@ async function verarbeiteSymbol(instance, symbol, timeframe, schalter) {
         // Zeiteinheiten je Instanz wäre eine feste Umrechnung sonst für alle
         // ausser einer falsch.
         maxHoldMs: ((p.maxHoldCandles ?? instance.strategie?.regeln?.maxHoldCandles ?? 0) || 0) * timeframeMs(timeframe),
+        sitzungsSchluss: Boolean(aktie) && Boolean(p.exitAtSessionClose ?? instance.strategie?.regeln?.exitAtSessionClose),
         partialTpR: p.partialTpR,
         partialTpPct: p.partialTpPct,
         // Wartungsmarge je Symbol (0 in der Instanz = von der Börse holen),
@@ -1290,6 +1291,7 @@ async function pflegeOffenePositionen() {
                 costs: kostenAus(instance.risk, { aktie: Boolean(aktie) }),
                 breakEvenAtR: instance.params.breakEvenAtR ?? regeln?.breakEvenAtR ?? 0,
                 maxHoldMs: ((instance.params.maxHoldCandles ?? regeln?.maxHoldCandles ?? 0) || 0) * timeframeMs(pflegeTf),
+                sitzungsSchluss: Boolean(aktie) && Boolean(instance.params.exitAtSessionClose ?? regeln?.exitAtSessionClose),
                 partialTpR: instance.params.partialTpR,
                 partialTpPct: instance.params.partialTpPct,
                 // Der Hebel, mit dem die offenen Positionen gebucht SIND (der höchste, falls sie

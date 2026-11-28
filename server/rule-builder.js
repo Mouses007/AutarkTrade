@@ -119,6 +119,10 @@ Verstehe das Zielsystem:
   wird in dieser Wartezeit bei JEDER Kerze geprüft.
 - Jeder Schwellenwert gehört als Parameter ins Schema, nicht als feste Zahl in
   die Regel — nur Parameter kann der Backtest später variieren.
+- Tageshandel mit Aktien: "exitAtSessionClose": true in der Regelwurzel schliesst
+  jede Position zum Schluss der regulären US-Sitzung (16:00 New York, an
+  verkürzten Tagen 13:00). Bei Coins wirkungslos. "maxHoldCandles" (Kerzen,
+  0 = aus) begrenzt die Haltedauer unabhängig davon.
 - Risiko, Positionsgrösse, Gebühren und Hebel regelt das System zentral.
   Lass sie weg.
 - "direction" ist long, short oder both. Bei "both" läuft die Erkennung je

@@ -485,6 +485,7 @@ export function pruefeRegeln(roh, { komplexitaet = true } = {}) {
         minRR: Number(roh.minRR) || 0,
         breakEvenAtR: Number(roh.breakEvenAtR) || 0,
         maxHoldCandles: Math.max(0, Math.round(Number(roh.maxHoldCandles) || 0)),
+        exitAtSessionClose: roh.exitAtSessionClose === true,
         paramGroups: [{ id: 'rules', labelKey: 'strategies.groups.rules' }],
     }
 
