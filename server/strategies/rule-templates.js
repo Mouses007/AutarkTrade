@@ -462,7 +462,10 @@ export const VORLAGEN = [
             + 'würde erst nachbörslich gekauft — der Schalter «nur reguläre Sitzung» der Instanz verhindert das. '
             + 'Für die Short-Seite: Auslöser '
             + '«kreuzt nach unten» mit dem Tief der Spanne. Die Idee ist verbreitet; ein Vorteil ist '
-            + 'damit nicht belegt — erst der Backtest über viele Titel zeigt, was übrig bleibt.',
+            + 'damit nicht belegt. Unser eigener Probelauf (November 2026, 60 Tage, 5m, TSLA, NVDA, AAPL, MSTR und COIN, '
+            + 'Ziel 1R und 2R, nach Gebühren) war in allen zehn Läufen negativ: 33 bis 47 % Treffer bei 1R, '
+            + 'zwischen −2 und −12 R je Titel. Eine kleine Stichprobe — aber nimm die Vorlage als Lehrbeispiel und '
+            + 'Startpunkt zum Umbauen, nicht als fertige Strategie.',
         rules: {
             timeframes: ['5m', '15m'],
             direction: 'long',
