@@ -192,6 +192,7 @@
     "startServer": "Allerweltswort bzw. übliche Variablenbildung; in unserem Code in eigenem Zusammenhang (Börsen-APIs, Radar, Server)"
   },
   "laeufe": {
+    "shared/indicators.js|fda5e67ffbf5": "Laufendes Hoch/Tief einer Spanne nachführen (if h > hoch … if l < tief …) — die übliche Min/Max-Schleife, Eröffnungsspanne der US-Sitzung",
     "index.mjs|d855295a22aa": "Folge von Konsolenmeldungen",
     "scripts/drittlizenzen.mjs|faa0637e44ba": "Folge von Konsolenmeldungen",
     "scripts/fixtures-auffrischen.mjs|5a2647fbfbbc": "Bericht über verschwundene/neue Felder — eigenes Skript, übliche if/else-Form",

@@ -1,6 +1,7 @@
 <script setup>
 /**
- * Kleines „i" mit Erklärung bei Mouseover (am Telefon: beim Antippen).
+ * Kleines „i" mit Erklärung: Vorschau bei Mouseover; Anklicken (PC und Telefon)
+ * hält die Box fest, sie scrollt bei langem Text, Klick daneben schliesst.
  *
  * DIE Art, ab jetzt eine Erklärung an ein einzelnes Element zu hängen.
  * Abgrenzung, damit die beiden Sorten Text nicht durcheinandergeraten:
@@ -65,9 +66,18 @@ const { t, te } = useI18n()
 const istTelefon = useIstTelefon()
 
 const ausloeser = ref(null)
+const box = ref(null)
 const offen = ref(false)
-const pos = ref({ top: 0, left: 0, kippt: false })
+/*
+ * Festgehalten = angeklickt. Dann bleibt die Box stehen, man kann darin
+ * scrollen, und erst ein Klick daneben (oder Esc / Android-Zurück) schliesst
+ * sie. Ohne Klick ist es nur die Vorschau beim Darüberfahren am PC.
+ */
+const fest = ref(false)
+const pos = ref({ top: 0, left: 0, kippt: false, maxH: 400 })
 let oeffnenTimer = null
+let schliessTimer = null
+let ebeneOffen = false
 
 /*
  * `te()` vor `t()` ist Pflicht, nicht Vorsicht: `t()` gibt bei fehlendem
@@ -87,20 +97,26 @@ const zeigen = computed(() => (props.immer || erweiterteInfos.value) && !!inhalt
 
 const BREITE = 320
 const BREITE_GROSS = 480
+const RAND = 8
+const MAX_HOEHE = 420
 
 function messen() {
     const el = ausloeser.value
     if (!el) return
     const r = el.getBoundingClientRect()
-    const breite = props.breit ? BREITE_GROSS : BREITE
+    const breite = Math.min(props.breit ? BREITE_GROSS : BREITE, window.innerWidth - 2 * RAND)
     // Waagerecht mittig über dem Symbol, aber in den Bildschirm geklemmt —
     // sonst hängt die Box an einer Kachel ganz rechts zur Hälfte draussen.
     let left = r.left + r.width / 2 - breite / 2
-    left = Math.max(8, Math.min(left, window.innerWidth - breite - 8))
-    // Nach unten kippen, wenn oben kein Platz ist. 200 px ist die Höhe, die
-    // eine mehrzeilige Erklärung typischerweise braucht.
-    const kippt = props.platz === 'unten' || (props.platz !== 'oben' && r.top < 200)
-    pos.value = { top: kippt ? r.bottom + 8 : r.top - 8, left, kippt }
+    left = Math.max(RAND, Math.min(left, window.innerWidth - breite - RAND))
+    // Oben oder unten — dort, wo mehr Platz ist (oben bevorzugt). Die Höhe
+    // wird auf den Platz begrenzt; was nicht passt, scrollt in der Box. So
+    // ragt kein Text mehr über den Bildschirmrand hinaus.
+    const oben = r.top - 2 * RAND
+    const unten = window.innerHeight - r.bottom - 2 * RAND
+    const kippt = props.platz === 'unten' || (props.platz !== 'oben' && oben < 220 && unten > oben)
+    const maxH = Math.max(80, Math.min(MAX_HOEHE, kippt ? unten : oben))
+    pos.value = { top: kippt ? r.bottom + RAND : r.top - RAND, left, kippt, maxH }
 }
 
 // Ein offenes natives <dialog> liegt in der obersten Ebene des Browsers —
@@ -109,65 +125,103 @@ function messen() {
 const ziel = ref('body')
 
 function auf() {
-    if (!zeigen.value) return
+    clearTimeout(schliessTimer)
+    if (!zeigen.value || offen.value) return
     ziel.value = ausloeser.value?.closest('dialog[open]') || 'body'
     messen()
     offen.value = true
     // Eine feste Position, die beim Öffnen berechnet wurde, wandert mit, wenn
-    // darunter gescrollt wird. Bei einer Box, die Sekunden lebt, ist
-    // Schliessen die ehrlichere Antwort als Nachrechnen.
-    window.addEventListener('scroll', zu, true)
+    // darunter gescrollt wird — dann lieber schliessen. Scrollen IN der Box
+    // zählt natürlich nicht.
+    window.addEventListener('scroll', beiScroll, true)
     window.addEventListener('resize', zu)
-    if (istTelefon.value) {
-        document.addEventListener('click', zu, { once: true })
-        ebeneAuf(zu)   // Android-Zurück schliesst die Box, statt die Seite zu verlassen
-    }
+}
+
+function festhalten() {
+    auf()
+    if (!offen.value || fest.value) return
+    fest.value = true
+    // Erst im nächsten Takt: sonst fängt der Zuhörer den Klick, der gerade
+    // geöffnet hat.
+    setTimeout(() => {
+        if (!fest.value) return
+        document.addEventListener('pointerdown', beiKlickDaneben, true)
+    }, 0)
+    if (!ebeneOffen) { ebeneAuf(zu); ebeneOffen = true }   // Android-Zurück schliesst die Box
 }
 
 function zu() {
+    clearTimeout(oeffnenTimer)
+    clearTimeout(schliessTimer)
     if (!offen.value) return
     offen.value = false
-    window.removeEventListener('scroll', zu, true)
+    fest.value = false
+    window.removeEventListener('scroll', beiScroll, true)
     window.removeEventListener('resize', zu)
-    if (istTelefon.value) ebeneZu(zu)
+    document.removeEventListener('pointerdown', beiKlickDaneben, true)
+    if (ebeneOffen) { ebeneOffen = false; ebeneZu(zu) }
 }
 
+function drin(ziel) {
+    return !!ziel && (box.value?.contains(ziel) || ausloeser.value?.contains(ziel))
+}
+
+function beiScroll(e) {
+    if (box.value && box.value.contains(e.target)) return
+    zu()
+}
+
+function beiKlickDaneben(e) {
+    if (drin(e.target)) return
+    zu()
+}
+
+/* Vorschau beim Darüberfahren (nur mit Maus) — man darf mit dem Zeiger in die
+   Box wechseln, um dort zu scrollen; kurze Gnadenfrist dafür. */
 function betreten() {
     if (istTelefon.value) return
+    clearTimeout(schliessTimer)
+    clearTimeout(oeffnenTimer)
     // Kurze Verzögerung: sonst blitzt die Box auf, wenn der Zeiger das Symbol
     // nur überquert, um woandershin zu kommen.
-    clearTimeout(oeffnenTimer)
     oeffnenTimer = setTimeout(auf, 120)
 }
 
 function verlassen() {
     clearTimeout(oeffnenTimer)
-    zu()
+    if (fest.value) return
+    clearTimeout(schliessTimer)
+    schliessTimer = setTimeout(zu, 180)
+}
+
+function boxBetreten() {
+    clearTimeout(schliessTimer)
 }
 
 function tippen() {
-    if (!istTelefon.value) return
-    if (offen.value) zu()
-    // Der `once`-Zuhörer aus auf() würde denselben Klick gleich wieder
-    // schlucken; deshalb erst im nächsten Takt öffnen.
-    else setTimeout(auf, 0)
+    // Anklicken hält die Box fest; ein zweiter Klick aufs „i" schliesst sie.
+    if (fest.value) zu()
+    else festhalten()
 }
 
-onBeforeUnmount(() => {
-    clearTimeout(oeffnenTimer)
+function fokusWeg(e) {
+    if (fest.value || drin(e.relatedTarget)) return
     zu()
-})
+}
+
+onBeforeUnmount(zu)
 </script>
 
 <template>
     <span v-if="zeigen" ref="ausloeser" class="infoTipp" tabindex="0" role="note"
-        @mouseenter="betreten" @mouseleave="verlassen" @focus="auf" @blur="zu"
-        @click.stop="tippen" @keydown.esc="zu">
+        @mouseenter="betreten" @mouseleave="verlassen" @blur="fokusWeg"
+        @click.stop="tippen" @keydown.enter.prevent="tippen" @keydown.space.prevent="tippen" @keydown.esc="zu">
         <Symbol name="info" />
 
         <Teleport :to="ziel">
-            <span v-if="offen" class="infoTippBox" :class="{ 'infoTippBox--breit': breit, 'infoTippBox--unten': pos.kippt }"
-                :style="{ top: pos.top + 'px', left: pos.left + 'px' }">{{ inhalt }}</span>
+            <span v-if="offen" ref="box" class="infoTippBox" :class="{ 'infoTippBox--breit': breit, 'infoTippBox--unten': pos.kippt, 'infoTippBox--fest': fest }"
+                :style="{ top: pos.top + 'px', left: pos.left + 'px', maxHeight: pos.maxH + 'px' }"
+                @mouseenter="boxBetreten" @mouseleave="verlassen" @pointerdown="festhalten" @click.stop>{{ inhalt }}</span>
         </Teleport>
     </span>
 </template>
@@ -222,7 +276,17 @@ onBeforeUnmount(() => {
     line-height: 1.55;
     /* Ein `\n` in der Übersetzung wird zum Umbruch — kein HTML im Spiel. */
     white-space: pre-line;
-    pointer-events: none;
+    /* Langer Text scrollt in der Box, statt über den Bildschirm zu ragen;
+       das Mausrad am Ende soll nicht die Seite darunter mitreissen. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    cursor: auto;
+}
+
+/* Angeklickt: dezenter Akzentrand als Zeichen, dass sie stehen bleibt. */
+.infoTippBox--fest {
+    border-color: var(--accent);
 }
 
 .infoTippBox--breit {

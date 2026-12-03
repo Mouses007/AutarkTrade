@@ -17,8 +17,9 @@
  * „löst NICHT aus, wenn die Bedingung fehlt".
  */
 
+import fs from 'node:fs'
 import strategie, { INVALID_REASONS, linienPreis, obvAmpel, balkenReihe } from './trendlinien_breakout.js'
-import { obv, stochRsi, tagGesperrt, ema as emaTest } from './indicators.js'
+import { obv, stochRsi, tagGesperrt, ema as emaTest, trendWaechter as twTest } from './indicators.js'
 import { entryIsValid, einstiegsPreis, einstiegsSorte, istStopEinstieg } from '../fill-simulator.js'
 
 const TF_MS = 3600000
@@ -246,6 +247,27 @@ function aufwaerts() {
     // Reicht die Historie für die Linie nicht, wird NICHT gehandelt.
     const knapp = strategie.detect({ candles: c, params: { ...basis, macroFilter: 'kurs', macroLaenge: 300 }, openSetups: [], knownSetupKeys: [] })
     check('ohne Wert für die langsame Linie kein Setup', knapp.setups.length === 0, `${knapp.setups.length}`)
+}
+
+{
+    // Trendwächter-Filter: es bleibt nur, was an der Signalkerze in Richtung des Wächters liegt.
+    // Echte BTC-4h-Kerzen (Fixture der Chart-KI): mit den Vorgaben 9 Setups, der Wächter lässt 5.
+    const roh = JSON.parse(fs.readFileSync(new URL('../fixtures/chart-btc-4h-dreieck.json', import.meta.url), 'utf8')).kerzen
+    const c = roh.map(([t, o, h, l, cl, v]) => ({ t, o, h, l, c: cl, v }))
+    const basis = { ...Object.fromEntries(strategie.params.map((d) => [d.key, d.default])), scanWindowCandles: 1000 }
+    const ohne = strategie.detect({ candles: c, params: basis, openSetups: [], knownSetupKeys: [] })
+    const mit = strategie.detect({ candles: c, params: { ...basis, trendWaechterFilter: true }, openSetups: [], knownSetupKeys: [] })
+    const r = twTest(c, { period: 10, mult: 3 }).richtung
+    const passt = (s) => r[c.findIndex((k) => k.t === Number(s.obCandleTime))] === (s.direction === 'long' ? 1 : -1)
+    const erwartet = ohne.setups.filter(passt).length
+    check('Trendwächter: genau die Setups in Wächter-Richtung bleiben', mit.setups.length === erwartet && mit.setups.every(passt),
+        `mit ${mit.setups.length}, erwartet ${erwartet}, ohne ${ohne.setups.length}`)
+    check('Testaufbau: der Filter lässt etwas übrig und sortiert etwas aus', erwartet > 0 && erwartet < ohne.setups.length,
+        `erwartet ${erwartet} von ${ohne.setups.length}`)
+    check('Trendwächter: aussortierte tragen den eigenen Grund',
+        (mit.diagnostics.rejected[INVALID_REASONS.TREND_WAECHTER] || 0) === ohne.setups.length - erwartet)
+    check('Trendwächter: Vorgabe aus ändert nichts',
+        strategie.detect({ candles: c, params: { ...basis, trendWaechterFilter: false }, openSetups: [], knownSetupKeys: [] }).setups.length === ohne.setups.length)
 }
 
 // ── 5. Phase B: Ausbruch, Order, Verfall ─────────────────────────────────

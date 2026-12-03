@@ -29,7 +29,7 @@ const props = defineProps({
     /** Aktien-Markt: alle Schreibweisen des aktiven Titels (je Börse eine) — ein Alarm kennt nur ein Symbol. */
     schreibweisen: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['neu', 'neuMomentum', 'neuLsob', 'bearbeite'])
+const emit = defineEmits(['neu', 'neuMomentum', 'neuLsob', 'neuIndikator', 'bearbeite'])
 const { t } = useI18n()
 
 const alle = ref(false)
@@ -41,6 +41,7 @@ function waehle(art) {
     if (art === 'preis') emit('neu', props.kurs)
     else if (art === 'momentum') emit('neuMomentum')
     else if (art === 'lsob') emit('neuLsob')
+    else if (['rsi', 'macd', 'trendwaechter', 'profilverschiebung', 'zonenradar'].includes(art)) emit('neuIndikator', art)
 }
 const zu = (e) => { if (auswahl.value && !auswahlEl.value?.contains(e.target)) auswahl.value = false }
 const taste = (e) => { if (e.key === 'Escape') auswahl.value = false }
@@ -49,7 +50,7 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', zu, true); d
 const offen = ref(null)
 const testStand = ref('')
 
-const MEHRFACH = ['momentum', 'lsob']
+const MEHRFACH = ['momentum', 'lsob', 'indikator']
 const aufListen = (a) => MEHRFACH.includes(a.art) && a.watchlistIds?.length > 0
 const zumSymbol = (a) => a.symbol === props.symbol || (a.markt !== 'spot' && props.schreibweisen.includes(a.symbol))
 const liste = computed(() => (alle.value ? alarme.value : alarme.value.filter((a) => zumSymbol(a) || aufListen(a))))
@@ -117,6 +118,15 @@ function loesche(a) {
                 <button type="button" role="menuitem" @click="waehle('lsob')">
                     <span class="titel"><Symbol name="quadrat" /> {{ t('chart.alarm.wahl.lsobTitel') }}</span>
                     <small>{{ t('chart.alarm.wahl.lsob') }}</small></button>
+                <button type="button" role="menuitem" @click="waehle('rsi')">
+                    <span class="titel"><Symbol name="wachstum" /> {{ t('chart.alarm.wahl.rsiTitel') }}</span>
+                    <small>{{ t('chart.alarm.wahl.rsi') }}</small></button>
+                <button type="button" role="menuitem" @click="waehle('macd')">
+                    <span class="titel"><Symbol name="wachstum" /> {{ t('chart.alarm.wahl.macdTitel') }}</span>
+                    <small>{{ t('chart.alarm.wahl.macd') }}</small></button>
+                <button v-for="a in ['trendwaechter', 'profilverschiebung', 'zonenradar']" :key="a" type="button" role="menuitem" @click="waehle(a)">
+                    <span class="titel"><Symbol name="wachstum" /> {{ t('chart.alarm.wahl.' + a + 'Titel') }}</span>
+                    <small>{{ t('chart.alarm.wahl.' + a) }}</small></button>
                 <div class="hinweis">
                     <span class="titel"><Symbol name="linie" /> {{ t('chart.alarm.wahl.linieTitel') }}</span>
                     <small>{{ t('chart.alarm.wahl.linie') }}</small></div>

@@ -241,7 +241,7 @@
     "alle": "Krypto und Aktien",
     "krypto": "Nur Krypto",
     "aktien": "Nur Aktien",
-    "info": "Trennt Trades auf Aktien-Futures und Aktien-Token von Coins. Aktien verhalten sich anders (Börsenzeiten, Quartalszahlen), darum lohnt sich die getrennte Auswertung. Ältere Trades werden über die Titel-Liste erkannt; was dort nicht steht, zählt als Krypto."
+    "info": "Trennt Trades auf Aktien-Futures und Aktien-Token von Coins. Aktien verhalten sich anders (Börsenzeiten, Quartalszahlen), darum lohnt sich die getrennte Auswertung. Ältere Trades werden über die Titel-Liste erkannt; was dort fehlt, zählt als Krypto."
   },
   "options": {
     "daily": "Täglich",
@@ -1248,15 +1248,15 @@
       "geminiImageModel": "Welches Gemini-Bildmodell die Share-Card malt — die Alternative zu FLUX.\nBeide brauchen einen eigenen Schlüssel; abgerechnet wird beim jeweiligen Anbieter, nicht über die KI-Einstellungen.",
       "liveRamp": "Die Farbskala des Orderbuch-Wärmebilds.\nViridis und Magma sind gleichabständig wahrgenommen — gleiche Farbabstände bedeuten gleiche Mengenunterschiede. Bei einer Regenbogenskala wäre das nicht so, dort erfindet das Auge Kanten, wo keine sind.",
       "dbPort": "Standard ist 5432. Läuft PostgreSQL in einem Container mit umgelegtem Port (auf einer NAS oft 5433), gehört hier dieser Port hin, nicht der interne.",
-      "boersenLinks": "Steuert nur, WELCHE Verlinkungen angezeigt werden — nicht ob ein Coin dort tatsächlich gelistet ist. Bitunix/Bitget/Pionex erscheinen weiterhin nur, wenn der Coin dort auch geführt wird; der Chart (früher TradingView) erscheint immer, sofern angehakt.",
+      "boersenLinks": "Steuert nur, WELCHE Verlinkungen angezeigt werden — nicht, ob ein Coin dort gelistet ist. Bitunix/Bitget/Pionex erscheinen weiterhin nur, wenn der Coin dort geführt wird; der Chart (früher TradingView) erscheint immer, sofern angehakt.",
       "speicher": "Reine Anzeige: belegter Platz je Modul in der Datenbank, inklusive Indizes. Aufklappen zeigt die einzelnen Tabellen. Aufzeichnungen und Screenshots wachsen am schnellsten — die automatische Aufräumung (Retention) läuft unabhängig davon, hier sieht man, ob sie wirkt.",
       "laermfilter": "Schaltet die als Lärm markierten Quellen ab: sie werden weder geholt noch angezeigt.\nWirkt beim Abruf — bereits gespeicherte Beiträge bleiben liegen. Nicht zu verwechseln mit dem Ruhe-Filter darunter, der nach Wörtern filtert.",
       "wortfilter": "Filtert nach Stichwörtern statt nach Quellen: Beiträge, die eines der Wörter enthalten, verschwinden aus Liste und Lagebericht.\nWirkt bei der Anzeige, nicht beim Abruf — die Wortliste zu ändern verändert deshalb rückwirkend, was du siehst.",
-      "fokusfilter": "Das Gegenstück zum Ruhe-Filter: statt auszuschliessen, lässt er nur Beiträge durch, die eines der Stichwörter enthalten — z.B. 'Bitcoin' und 'BTC' für einen reinen BTC-Fokus.\nLeer eingestellt heisst 'kein Fokus', nicht 'alles raus'. Gehört zu den Feldern, die ein News-Profil (unter KI · Nachrichten) mit einschnappt.",
-      "newsProfile": "Ein Profil schnappt beim Anlegen genau die Werte ein, die gerade auf dieser Seite eingestellt sind — Rhythmus, Themen, Länge, Modellwahl, Mail-Empfänger, Ausschluss-/Fokus-Filter und welche Quellen aktiv sind.\n'Anwenden' schreibt das alles zurück; Mail-Empfänger und Modellwahl ändern sich dabei sichtbar mit, wenn sie im Profil abweichen — kein stiller Seitenwechsel.",
+      "fokusfilter": "Das Gegenstück zum Ruhe-Filter: statt auszuschliessen, lässt er nur Beiträge mit einem der Stichwörter durch — z.B. 'Bitcoin' und 'BTC' für einen reinen BTC-Fokus.\nLeer heisst 'kein Fokus', nicht 'alles raus'. Gehört zu den Feldern, die ein News-Profil (unter KI · Nachrichten) mit einschnappt.",
+      "newsProfile": "Ein Profil übernimmt beim Anlegen genau die aktuell eingestellten Werte dieser Seite — Rhythmus, Themen, Länge, Modellwahl, Mail-Empfänger, Ausschluss-/Fokus-Filter und aktive Quellen.\n'Anwenden' schreibt das alles zurück; weichen Mail-Empfänger oder Modellwahl im Profil ab, ändern sie sich sichtbar mit — kein stiller Wechsel.",
       "mailSicherheit": "TLS verschlüsselt ab der ersten Sekunde (Port 465), STARTTLS beginnt unverschlüsselt und schaltet um (Port 587).\nWelches von beiden geht, gibt der Anbieter vor. Gmail und Outlook brauchen ausserdem ein App-Passwort — das normale Kontopasswort wird für SMTP abgelehnt.",
-      "newsRhythmus": "Wann der Lagebericht von selbst entsteht: täglich, wöchentlich, an bestimmten Wochentagen (z. B. Mo–Fr oder Mo/Mi/Fr) oder gar nicht.\n„An bestimmten Tagen“: Der Bericht entsteht nur an den gewählten Tagen zur eingestellten Uhrzeit und deckt die Zeit seit dem vorigen gewählten Tag ab — der Montag nach Mo–Fr also das Wochenende mit.\n„Nur manuell“ heisst nicht „nie“ — die Zwischenmeldungen weiter unten laufen unabhängig davon, und der Knopf auf der Nachrichtenseite geht immer.",
-      "mailSchrift": "Gilt für den Text der Benachrichtigungs-Mails. Ein Postfach kennt keinen Zoom wie ein Browser — die Grösse steht schon beim Versand fest und lässt sich beim Lesen nicht mehr ändern.\nÄnderungen gelten ab der nächsten Mail; mit „Testmail senden“ siehst du das Ergebnis sofort."
+      "newsRhythmus": "Wann der Lagebericht von selbst entsteht: täglich, wöchentlich, an bestimmten Wochentagen (z. B. Mo–Fr oder Mo/Mi/Fr) oder gar nicht.\n„An bestimmten Tagen“: nur an den gewählten Tagen zur eingestellten Uhrzeit, jeweils für die Zeit seit dem vorigen gewählten Tag — bei Mo–Fr deckt der Montag also das Wochenende mit ab.\n„Nur manuell“ heisst nicht „nie“: die Zwischenmeldungen weiter unten laufen unabhängig, und der Knopf auf der Nachrichtenseite geht immer.",
+      "mailSchrift": "Gilt für den Text der Benachrichtigungs-Mails. Ein Postfach kennt keinen Zoom wie ein Browser — die Grösse steht beim Versand fest und lässt sich beim Lesen nicht ändern.\nÄnderungen gelten ab der nächsten Mail; mit „Testmail senden“ siehst du das Ergebnis sofort."
     },
     "secretKeyLabel": "Secret-Key",
     "possibleCausesLabel": "Mögliche Ursachen:",
@@ -1393,7 +1393,7 @@
     "profilBildUnlesbar": "Das Bild lässt sich nicht lesen.",
     "esp32HauptLabel": "Hauptschlüssel (Handy-App, Widget, Desklet)",
     "modeAktien": "Aktien (im Aufbau)",
-    "modeAktienInfo": "Schaltet den Umschalter Krypto ↔ Aktien in der Kopfleiste frei und gleicht zweimal täglich ab, welche Aktien an Binance, Bitget, Bitunix, Pionex und Bitpanda handelbar sind.\nIm Markt «Aktien» gibt es bisher: Newcomer-Radar, Aktien-Radar, die Titel-Liste mit einer Seite je Titel (Kurs, Kennzahlen, Analysten) und den Chart mit eigenen Layouts und Watchlists. Der Marktradar zeigt weiterhin Krypto-Daten.\nGelesen werden nur öffentliche Listen und Kurse; Kennzahlen kommen von Yahoo Finance und brauchen den Schalter «Quellen mit eingeschränkten Nutzungsbedingungen».\nAus: Umschalter und Aktien-Seiten verschwinden, es wird nichts abgerufen, und Backtest, Papierbetrieb und Chart behandeln jedes Symbol wieder wie einen Coin (keine Börsensitzungen, keine Split-Umrechnung).",
+    "modeAktienInfo": "Schaltet den Umschalter Krypto ↔ Aktien in der Kopfleiste frei und gleicht zweimal täglich ab, welche Aktien an Binance, Bitget, Bitunix, Pionex und Bitpanda handelbar sind.\nIm Markt «Aktien» bisher: Newcomer-Radar, Aktien-Radar, Titel-Liste mit einer Seite je Titel (Kurs, Kennzahlen, Analysten) und Chart mit eigenen Layouts und Watchlists. Der Marktradar bleibt bei Krypto-Daten.\nGelesen werden nur öffentliche Listen und Kurse; Kennzahlen von Yahoo Finance brauchen den Schalter «Quellen mit eingeschränkten Nutzungsbedingungen».\nAus: Umschalter und Aktien-Seiten verschwinden, nichts wird abgerufen; Backtest, Papierbetrieb und Chart behandeln jedes Symbol wieder als Coin (keine Börsensitzungen, keine Split-Umrechnung).",
     "sprache": {
       "titel": "Spracheingabe",
       "einleitung": "Womit das Mikrofon in den KI-Chats (Coach, Chart-Chat, Bot-Planer) Gesprochenes in Text verwandelt.",
@@ -3143,6 +3143,8 @@
     "ind_minusDI": "−DI (Abwärtsdruck)",
     "ind_stochK": "Stochastik %K",
     "ind_stochD": "Stochastik %D",
+    "ind_trendWaechter": "Trendwächter (ATR-Stopplinie)",
+    "twMult": "Faktor",
     "macdFast": "schnell",
     "macdSlow": "langsam",
     "macdSignalP": "Signal",
@@ -3270,6 +3272,9 @@
       "macroKurs": "Kurs über/unter der langsamen Linie",
       "macroLaenge": "Länge der langsamen Linie",
       "macroTyp": "Art der langsamen Linie",
+      "trendWaechterFilter": "Nur mit dem Trendwächter (Long über, Short unter der Linie)",
+      "twLaenge": "Trendwächter: ATR-Länge",
+      "twFaktor": "Trendwächter: Faktor",
       "ausbruchFarbe": "Ausbruchskerze muss in Richtung schliessen (grün/rot)"
     },
     "reason_no_pivot_anchor": "Kein bestätigtes Higher High / Lower Low als Ankerpunkt",
@@ -3280,6 +3285,7 @@
     "reason_weekday_blocked": "Einstieg fiel auf einen gesperrten Wochentag",
     "reason_macd_filter": "Vom MACD-Filter abgelehnt",
     "reason_macro_ma_filter": "Gegen den übergeordneten Trend",
+    "reason_trend_guard_filter": "Gegen den Trendwächter",
     "reason_phantom_window_edge": "Phantom: Level war schon verbraucht (Detektor-Fehler bis v1, bereinigt)",
     "set_and_forget": {
       "groupZones": "Zonen",
@@ -3398,7 +3404,52 @@
     "reason_htf_data_missing": "Kerzen der höheren Zeiteinheit fehlen",
     "reason_no_zone_at_price": "Keine Zone am Kurs",
     "reason_no_target_zone": "Keine Zielzone in Handelsrichtung",
-    "reason_entry_before_confirm": "Einstieg vor der Bestätigung"
+    "reason_entry_before_confirm": "Einstieg vor der Bestätigung",
+    "profilverschiebung": {
+      "swingLaenge": "Swing-Länge (Kerzen je Seite)",
+      "zeilen": "Profilzeilen",
+      "vaProzent": "Value Area (%)",
+      "minKerzen": "Mindestkerzen im laufenden Abschnitt",
+      "trendWaechterFilter": "Nur mit dem Trendwächter (Long über, Short unter der Linie)",
+      "twLaenge": "Trendwächter: ATR-Länge",
+      "twFaktor": "Trendwächter: Faktor",
+      "direction": "Richtung",
+      "dirBoth": "Long und Short",
+      "dirLong": "Nur Long",
+      "dirShort": "Nur Short",
+      "scanWindowCandles": "Suchfenster (Kerzen)",
+      "stopArt": "Stop",
+      "stopPoc": "am vorigen POC",
+      "stopVa": "jenseits der vorigen Value Area",
+      "stopAtr": "Stop-Abstand (× ATR, bei ATR-Stop)",
+      "stopPufferAtr": "Stop-Puffer (× ATR)",
+      "tpRR": "Ziel (R)",
+      "breakEvenAtR": "Break-Even ab (R)",
+      "maxHoldCandles": "Max. Haltedauer (Kerzen, 0 = ohne)",
+      "stopAtrOpt": "ATR-Abstand"
+    },
+    "zonen_ruecklauf": {
+      "zonenArt": "Zonen",
+      "artBeide": "Lücken und Blöcke",
+      "artLuecke": "Nur Lücken",
+      "artBlock": "Nur Blöcke",
+      "swingLaenge": "Swing-Länge (Kerzen je Seite)",
+      "minHoeheAtr": "Mindesthöhe der Zone (× ATR)",
+      "trendWaechterFilter": "Nur mit dem Trendwächter (Long über, Short unter der Linie)",
+      "twLaenge": "Trendwächter: ATR-Länge",
+      "twFaktor": "Trendwächter: Faktor",
+      "direction": "Richtung",
+      "dirBoth": "Long und Short",
+      "dirLong": "Nur Long",
+      "dirShort": "Nur Short",
+      "maxWarteKerzen": "Limit gültig (Kerzen)",
+      "scanWindowCandles": "Suchfenster (Kerzen)",
+      "stopPufferAtr": "Stop-Puffer hinter der Zone (× ATR)",
+      "tpRR": "Ziel (R)",
+      "breakEvenAtR": "Break-Even ab (R, 0 = aus)",
+      "maxHoldCandles": "Max. Haltedauer (Kerzen, 0 = ohne)"
+    },
+    "reason_zone_too_small": "Zone zu flach (unter der Mindesthöhe)"
   },
   "levmap": {
     "title": "Liquidationszonen",
@@ -3576,7 +3627,7 @@
       "oiDelta": "OI 24h",
       "priceDelta": "Preis 24h",
       "source": "Binance-Kontenquote für {symbol} (Stundenraster, 48 Stunden) — gibt es nur mit Binance als Marktdatenquelle. Gezählt werden KONTEN, nicht Kapital — ein Grosskonto wiegt so viel wie ein Kleinstkonto. Zusammen mit offenem Interesse und Preis ergibt sich die Lesart darunter.",
-      "info": "Wie viele Konten long gegenüber short positioniert sind, zusammen mit der Veränderung von offenem Interesse und Preis.\nGezählt werden Konten, nicht Kapital — die Quote bildet eher Kleinanleger ab. Eine schiefe Quote plus wachsendes OI heisst: eine Seite lädt sich auf und wird anfällig für eine Gegenbewegung."
+      "info": "Wie viele Konten long gegenüber short positioniert sind, dazu die Veränderung von offenem Interesse und Preis.\nGezählt werden Konten, nicht Kapital — die Quote bildet eher Kleinanleger ab. Schiefe Quote plus wachsendes OI: eine Seite lädt sich auf und wird anfällig für eine Gegenbewegung."
     },
     "rsi": {
       "title": "RSI-Heatmap",
@@ -3597,7 +3648,7 @@
       "sourceMcap": "RSI(14) nach Wilder aus geschlossenen Kerzen der gewählten Marktdatenquelle. Jeder Punkt ist ein Markt, von links nach rechts nach Marktkapitalisierung (CoinGecko). Die gestrichelte Linie ist der Durchschnitt — daran sieht man, ob ein Ausschlag zum Markt passt oder gegen ihn läuft. Klick auf einen Punkt setzt das Symbol der Live-Analyse.",
       "ownHint": "Nur die Märkte, die du in den letzten 90 Tagen selbst gehandelt hast",
       "openBoerse": "→ {boerse} öffnen",
-      "info": "Wie überkauft oder überverkauft die einzelnen Märkte gerade sind.\nDie gestrichelte Linie ist der Durchschnitt — sie ist der eigentliche Massstab: ein überverkaufter Coin bei tiefem Durchschnitt ist nichts Eigenes, sondern nur der ganze Markt."
+      "info": "Wie überkauft oder überverkauft die einzelnen Märkte gerade sind.\nDie gestrichelte Linie ist der Durchschnitt und der eigentliche Massstab: ein überverkaufter Coin bei tiefem Durchschnitt ist nichts Eigenes, sondern nur der ganze Markt."
     },
     "markt": {
       "title": "Marktübersicht",
@@ -3628,7 +3679,7 @@
       "band_grund": "Grundrauschen",
       "caveat": "Das ist eine Kurvenanpassung an die Vergangenheit, keine Prognose. Die Bänder verschieben sich mit jedem neuen Kurs — was heute „günstig\" heisst, kann in einem Jahr die Mitte sein. Als Stimmungsmesser über Jahre brauchbar, als Handelssignal nicht.",
       "params": "ln(Preis) ≈ {a} · ln(Tage seit Genesis) + {b}, Reststreuung {s}, {n} Stützpunkte",
-      "info": "Wo der Bitcoin-Kurs langfristig im Verhältnis zu seiner historischen Bandbreite steht, von „Ausverkauf“ bis „Blase“.\nDie Bänder verschieben sich mit jedem neuen Kurs — was heute „günstig“ heisst, kann in einem Jahr die Mitte sein. Über Jahre ein Stimmungsmesser, für eine einzelne Handelsentscheidung zu grob.",
+      "info": "Wo der Bitcoin-Kurs langfristig in seiner historischen Bandbreite steht, von „Ausverkauf“ bis „Blase“.\nDie Bänder verschieben sich mit jedem neuen Kurs — heute „günstig“ kann in einem Jahr die Mitte sein. Stimmungsmesser über Jahre, für einzelne Handelsentscheidungen zu grob.",
       "seit": "Kursreihe ab {datum} (Tageskerzen der Marktdatenquelle). Die Reihe ab 2009 von blockchain.info läuft nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen) — über die kürzere Zeit ist die Kurve flacher gerechnet."
     },
     "top": "Top",
@@ -3677,7 +3728,7 @@
       "domFromPrice": "aus Kursbewegung",
       "domHint": "Die Dominanz allein ist nicht deutbar: sie steigt schon, wenn nur die Kurse fallen. Erst die Aufteilung zeigt, ob wirklich Geld geflossen ist.",
       "source": "Der Stablecoin-Fluss ist die Mengenänderung von USDT und USDC (CoinGecko, eigener Schlüssel) — bewusst nicht die „USDT-Dominanz\", denn die steigt schon rein rechnerisch, wenn Krypto fällt, und wiederholt dann nur den Kursrückgang. Zu- oder Abfluss dagegen zeigt echtes Geld, das in den Markt kommt oder ihn verlässt. Die Zerlegung der Dominanz rechnet mit dem Gesamtmarkt aus den eigenen täglichen CoinGecko-Schnappschüssen und erscheint, sobald dort genug Tage liegen.",
-      "info": "Der Blick von aussen auf den Kryptomarkt: US-Aktienfutures, Dollar-Index, Stablecoin-Fluss.\nDie Kopfzeile ist die KOPPLUNG BTC↔Nasdaq, nicht der Kurs. Die Farbe zeigt Rückenwind oder Gegenwind FÜR Krypto — ein steigender Dollar ist deshalb rot, auch wenn der Dollar selbst „steigt“.\nAktien und Dollar kommen aus Yahoo Finance und laufen nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen); ohne ihn bleibt der Stablecoin-Fluss.",
+      "info": "Der Blick von aussen auf den Kryptomarkt: US-Aktienfutures, Dollar-Index, Stablecoin-Fluss.\nDie Kopfzeile ist die KOPPLUNG BTC↔Nasdaq, nicht der Kurs. Die Farbe zeigt Rücken- oder Gegenwind FÜR Krypto — ein steigender Dollar ist darum rot.\nAktien und Dollar kommen von Yahoo Finance und brauchen den Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen); sonst bleibt nur der Stablecoin-Fluss.",
       "indizesEntfernt": "Aktien-Futures und Dollar-Index aus (Yahoo Finance, Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen))",
       "domWaechst": "Die Zerlegung der Stablecoin-Dominanz erscheint, sobald die eigenen täglichen Schnappschüsse des Gesamtmarkts zwei Punkte im Abstand von rund 30 Tagen haben.",
       "sourceMitIndizes": "Aktien als FUTURES (ES/NQ/RTY), nicht als Kassa-Index: der Index steht nachts und am Wochenende still, der Future läuft fast durch — nur so ist der Vergleich mit dem durchlaufenden Krypto-Markt ehrlich. Die Farbe zeigt Rückenwind oder Gegenwind FÜR KRYPTO, nicht die Richtung des Marktes: ein steigender Dollar ist deshalb rot. Der Stablecoin-Fluss ist die Mengenänderung von USDT und USDC — bewusst nicht die „USDT-Dominanz\", denn die steigt schon rein rechnerisch, wenn Krypto fällt, und wiederholt dann nur den Kursrückgang. Zu- oder Abfluss dagegen zeigt echtes Geld, das in den Markt kommt oder ihn verlässt. Der Russell 2000 steht als Gegenprobe zur Nasdaq daneben: laufen beide zusammen, ist es eine Liquiditäts- oder Zinsbewegung, die Krypto mitbetrifft; läuft nur die Nasdaq, ist es Rotation in wenige grosse Werte und trägt selten hierher.",
@@ -3783,12 +3834,12 @@
       "worst": "Schwächste",
       "summary": "{besser} von {n} grossen Altcoins haben Bitcoin über {tage} Tage geschlagen. BTC selbst: {btc}.",
       "source": "Gerechnet aus Tageskerzen der Marktdatenquelle für die grössten Coins mit Perpetual-Markt (Auswahl nach Marktkapitalisierung von CoinGecko), gemessen gegen BTC über dasselbe Fenster. Die Schwellen 25 und 75 stammen vom ursprünglichen Index — sie sind gesetzt, nicht hergeleitet. Klick auf eine Zeile setzt das Symbol der Live-Analyse.",
-      "info": "Ob gerade Altcoins oder Bitcoin selbst die Führung im Markt haben.\nÜber 75 = Altcoin-Saison (Alt-Longs haben Rückenwind), unter 25 = Bitcoin-Saison (Alts laufen dann oft schwächer als BTC, auch wenn sie steigen). Die Schwellen sind gesetzt, nicht hergeleitet.",
+      "info": "Ob gerade Altcoins oder Bitcoin die Führung im Markt haben.\nÜber 75 = Altcoin-Saison (Alt-Longs haben Rückenwind), unter 25 = Bitcoin-Saison (Alts laufen dann oft schwächer als BTC, auch wenn sie steigen). Die Schwellen sind gesetzt, nicht hergeleitet.",
       "basisUmsatz": "Ohne CoinGecko-Schlüssel: gezählt werden die 50 umsatzstärksten Perpetuals statt der 50 grössten Coins."
     },
     "bewertung": {
       "title": "Bitcoin-Bewertung",
-      "info": "Wo der Bitcoin-Kurs gemessen an seiner eigenen Geschichte steht.\nVerglichen wird mit drei Preisen: Realized Price (durchschnittlicher Einstand aller Coins), 200-Wochen-Durchschnitt und Einstand der kurzfristigen Halter. Der Rang sagt, an wie viel Prozent der bisherigen Tage Bitcoin tiefer bewertet war.\nEine Einordnung in die Vergangenheit, keine Prognose.",
+      "info": "Wo der Bitcoin-Kurs gemessen an seiner eigenen Geschichte steht.\nVergleich mit Realized Price (durchschnittlicher Einstand aller Coins), 200-Wochen-Durchschnitt und Einstand kurzfristiger Halter. Der Rang: an wie viel Prozent der bisherigen Tage Bitcoin tiefer bewertet war.\nEinordnung in die Vergangenheit, keine Prognose.",
       "wartet": "Daten werden geholt",
       "hoeher": "An {pct} % der Tage seit {jahr} höher bewertet",
       "ohneGesamt": "Gesamtwert folgt, sobald die Langzeitreihen da sind",
@@ -3841,7 +3892,7 @@
       "premiumLang": "Coinbase-Premium (BTC)",
       "premiumStand": "Stand {tag}: {wert} · Mittel 7 Tage {w7} · 30 Tage {w30}.",
       "premiumInfo": "Über null zahlen Käufer bei Coinbase mehr als bei Binance — Nachfrage aus den USA. Ein einzelner Tag sagt wenig; das Vorzeichen über mehrere Tage zählt.",
-      "info": "Wie viel Bitcoin institutionell über Spot-ETFs gehalten wird, und ob täglich mehr hinein- oder herausfliesst.\nZeigt, ob grosses Geld gerade Position aufbaut oder abbaut — ein anhaltender Abfluss über mehrere Tage wiegt schwerer als ein einzelner roter Tag.\nDazu der Tagesfluss der Ethereum-ETFs und das Coinbase-Premium: ob BTC bei Coinbase teurer ist als bei Binance."
+      "info": "Wie viel Bitcoin Institutionen über Spot-ETFs halten und ob täglich mehr hinein- oder herausfliesst.\nZeigt, ob grosses Geld gerade Position auf- oder abbaut — mehrtägiger Abfluss wiegt schwerer als ein einzelner roter Tag.\nDazu der Tagesfluss der Ethereum-ETFs und das Coinbase-Premium: ob BTC bei Coinbase teurer ist als bei Binance."
     },
     "wal": {
       "title": "Wal-Bewegungen",
@@ -3855,7 +3906,7 @@
         "aus": "von Börse weg — potenzielle Verwahrung",
         "unbekannt": "Richtung unbekannt"
       },
-      "info": "Grosse Krypto-Transaktionen aus den eigenen Telegram-Quellen (Whale Alert, Lookonchain, …), automatisch erkannt — kein zusätzlicher Netzabruf.\nRot = Bewegung Richtung Börse (potenzieller Verkaufsdruck), Grün = Bewegung von einer Börse weg (potenzielle Verwahrung). Wallet-zu-Wallet-Bewegungen bleiben grau, weil die Richtung dort nicht geraten wird.\nTelegram läuft nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen) — Telegram verbietet das Auslesen öffentlicher Kanäle; ohne Schalter sagt die Kachel „aus\"."
+      "info": "Grosse Krypto-Transaktionen, automatisch erkannt aus den eigenen Telegram-Quellen (Whale Alert, Lookonchain, …) — kein zusätzlicher Netzabruf.\nRot = Richtung Börse (potenzieller Verkaufsdruck), Grün = von einer Börse weg (potenzielle Verwahrung), grau = Wallet zu Wallet (Richtung wird nicht geraten).\nTelegram läuft nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen), weil Telegram das Auslesen öffentlicher Kanäle verbietet; sonst zeigt die Kachel „aus\"."
     },
     "status_aus": "Quelle aus",
     "mcapErsatz": "Marktkapitalisierung braucht einen eigenen CoinGecko-Schlüssel — sortiert wird deshalb nach 24h-Umsatz."
@@ -4939,7 +4990,7 @@
       "autoRest": "noch {n} automatische Läufe heute",
       "autoDeckel": "Tagesdeckel erreicht — bis morgen nur noch per Knopf",
       "autoNurSitzung": "Läuft nur während einer gestarteten Sitzung.",
-      "info": "Die Kachel für den Handelstag: Was gibt der Nachmittag noch her?\nSie liest andere Zahlen als die Gesamtlage — Tagesspanne und wie viel einer üblichen Spanne schon verbraucht ist, Marken aus dem Vortag, Tages-VWAP, Sitzungsphase, anstehende Termine, Mechanik auf 15 Minuten und 1 Stunde, laufende Liquidationen.\nSie nennt Bedingungen („trägt, solange …\") und Marken, ab denen die Einordnung hinfällig ist — aber keine Ein- oder Ausstiege und keine Kursziele."
+      "info": "Die Kachel für den Handelstag: Was gibt der Nachmittag noch her?\nSie liest andere Zahlen als die Gesamtlage: Tagesspanne und wie viel der üblichen Spanne verbraucht ist, Vortagesmarken, Tages-VWAP, Sitzungsphase, anstehende Termine, Mechanik auf 15 min und 1 h, laufende Liquidationen.\nSie nennt Bedingungen („trägt, solange …\") und Marken, ab denen die Einordnung hinfällig ist — keine Ein-/Ausstiege, keine Kursziele."
     },
     "ansicht": {
       "raster": "Raster",
@@ -4989,7 +5040,7 @@
       "warn_fomc": "FOMC-Entscheid",
       "warn_schluss": "US-Schluss, Market-on-Close",
       "warn_cme": "CME-Pause, dünne Bücher",
-      "info": "Welche Handelssitzung gerade läuft und wie lange es bis zur nächsten wichtigen Markt-Marke ist — US-Eröffnung, FOMC, US-Schluss.\nDiese Zeitfenster sind oft die volatilsten und teuersten Momente zum Ein- oder Ausstieg; wer sie kennt, kann eine Position bewusst davor schliessen oder danach eröffnen."
+      "info": "Welche Handelssitzung läuft und wie lange es bis zur nächsten wichtigen Markt-Marke dauert — US-Eröffnung, FOMC, US-Schluss.\nDiese Fenster sind oft die volatilsten und teuersten Momente für Ein- oder Ausstieg; wer sie kennt, kann eine Position bewusst davor schliessen oder danach eröffnen."
     },
     "start": "Live-Trading starten",
     "sitzung": {
@@ -5024,7 +5075,7 @@
       "keineKerzen": "Keine Kerzen im Zeitraum",
       "alt": "{min} Min. alt",
       "verzoegertCa": "ca. {min} Min. verzögert",
-      "info": "Wie sich US-Aktienfutures und der Dollar gerade bewegen, während Krypto weiterläuft.\nKrypto hängt oft am Risikoappetit der traditionellen Märkte — fallende Futures und ein steigender Dollar sind meist Gegenwind, auch wenn der Krypto-Kurs selbst noch ruhig aussieht.\nDie Kerzen kommen aus Yahoo Finance und laufen nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen); ohne ihn sagt die Kachel „aus\"."
+      "info": "Wie sich US-Aktienfutures und Dollar bewegen, während Krypto weiterläuft.\nKrypto hängt oft am Risikoappetit der klassischen Märkte — fallende Futures und steigender Dollar sind meist Gegenwind, auch wenn der Krypto-Kurs noch ruhig aussieht.\nKerzen von Yahoo Finance, nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen); sonst zeigt die Kachel „aus\"."
     },
     "liq": {
       "title": "Liquidationen (live)",
@@ -5040,7 +5091,7 @@
       "keinSammelstrom": "Sammelstrom aus: nur eigens aufgezeichnete Symbole liefern Ereignisse.",
       "quellenHinweis": "Binance drosselt auf ein Ereignis pro Sekunde und Symbol — Stichprobe, keine Vollerhebung. Bybit drosselt nicht.",
       "bybitStill": "Bybit hat noch nichts geliefert",
-      "info": "Die letzten Zwangsliquidationen in Echtzeit — was in diesem Moment am Markt weggespült wird.\nEin plötzlicher Schwall auf einer Seite (viele Longs oder viele Shorts kurz hintereinander) markiert oft genau den Moment, in dem eine Bewegung ihren Treibstoff verliert."
+      "info": "Die letzten Zwangsliquidationen in Echtzeit — was gerade am Markt weggespült wird.\nEin plötzlicher Schwall auf einer Seite (viele Longs oder Shorts kurz hintereinander) markiert oft genau den Moment, in dem eine Bewegung ihren Treibstoff verliert."
     },
     "bookmapKopf": {
       "pause": "Pause",
@@ -5064,7 +5115,7 @@
       "korFehlt": "Beständigkeit unbekannt",
       "korTitel": "Rangkorrelation zum vorigen Lauf: 1 = die Reihenfolge wiederholt sich, 0 = sie wechselt völlig. Sie misst Beständigkeit, nicht Treffsicherheit — bei Läufen im Stundenabstand ist sie schon deshalb hoch, weil sich die Kerzen überschneiden. Ob die Liste taugt, zeigt die Erfolgskontrolle im Coin-Radar unter Verlauf.",
       "waehlen": "{s} als Symbol dieses Fensters setzen",
-      "info": "Die zehn bestbewerteten Perpetuals aus dem letzten fertigen Coin-Radar-Lauf. Die Kachel liest nur — sie stösst keinen Lauf an.\nNote 0–100 aus Bewegung, Beteiligung, Trend und Kosten; ATR ist die mittlere Spanne einer Kerze der Hauptzeiteinheit (Vorgabe 1 h) in Prozent des Preises, RVOL das Volumen der letzten Kerze gegen den Schnitt der 20 davor. Ein Klick auf eine Zeile setzt das Symbol des ganzen Fensters."
+      "info": "Die zehn bestbewerteten Perpetuals des letzten fertigen Coin-Radar-Laufs. Die Kachel liest nur, sie startet keinen Lauf.\nNote 0–100 aus Bewegung, Beteiligung, Trend und Kosten; ATR = mittlere Kerzenspanne der Hauptzeiteinheit (Vorgabe 1 h) in % des Preises, RVOL = Volumen der letzten Kerze gegen den Schnitt der 20 davor. Klick auf eine Zeile setzt das Symbol des ganzen Fensters."
     },
     "kalender": {
       "title": "Termine",
@@ -5079,7 +5130,7 @@
       "impact_medium": "mittlere Wirkung",
       "impact_low": "geringe Wirkung",
       "impact_holiday": "Feiertag",
-      "info": "Wann der nächste wichtige Wirtschaftstermin fällig ist, mit Countdown — aus den Kalendern von Federal Reserve, U.S. Bureau of Economic Analysis und Eurostat, mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen) zusätzlich aus ForexFactory.\nEin Termin mit hoher erwarteter Wirkung ist ein guter Grund, kurz davor keine neue Position mehr zu eröffnen — die Bewegung danach ist oft zu schnell für einen sauberen Einstieg."
+      "info": "Nächster wichtiger Wirtschaftstermin mit Countdown — aus den Kalendern von Federal Reserve, U.S. Bureau of Economic Analysis und Eurostat, mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen) auch von ForexFactory.\nKurz vor einem Termin mit hoher erwarteter Wirkung besser keine neue Position eröffnen — die Bewegung danach ist oft zu schnell für einen sauberen Einstieg."
     },
     "positionen": {
       "title": "Positionen & Plan",
@@ -5112,14 +5163,14 @@
       "hinweis": "Gilt sofort in den Kacheln und ebenso auf den eigenen Seiten Liquidität und Liquidationen — es ist dieselbe Karte, keine Kopie."
     },
     "bookmap": {
-      "info": "Das Orderbuch von Binance in Echtzeit als Wärmebild: wo Liquidität liegt und wo sie plötzlich verschwindet.\nEine Wand, die kurz vor dem Kurs auftaucht und wieder wegzieht, ist oft kein echtes Interesse, sondern ein Köder — verlässlicher ist Liquidität, die stehen bleibt, wenn der Kurs sie erreicht."
+      "info": "Das Binance-Orderbuch in Echtzeit als Wärmebild: wo Liquidität liegt und wo sie plötzlich verschwindet.\nEine Wand, die kurz vor dem Kurs auftaucht und wieder wegzieht, ist oft Köder statt echtes Interesse — verlässlicher ist Liquidität, die stehen bleibt, wenn der Kurs sie erreicht."
     },
     "hebelkarte": {
       "info": "Modell, wo gehebelte Positionen liquidiert würden — eine Landkarte der Stopps der Gegenseite.\nCluster von Liquidationspreisen wirken oft wie ein Magnet: der Kurs steuert sie an, weil ihr Auslösen selbst neue Bewegung erzeugt."
     },
     "kompakt": {
       "title": "Kompakt",
-      "info": "Die Nebenkacheln dieser Seite als je eine Zeile: Handelszeit, nächster Termin, Mechanik, Liquidationen, Long/Short, Funding, Indizes, Coin-Radar und die beiden KI-Einordnungen.\nDieselben Daten wie die Einzelkacheln, die dafür im Hintergrund weiterlaufen. Ein Klick auf eine Zeile öffnet die volle Kachel; die Einzelkacheln lassen sich unter „Kacheln“ jederzeit wieder einblenden.",
+      "info": "Die Nebenkacheln dieser Seite als je eine Zeile: Handelszeit, nächster Termin, Mechanik, Liquidationen, Long/Short, Funding, Indizes, Coin-Radar und die beiden KI-Einordnungen.\nDieselben Daten wie die Einzelkacheln, die im Hintergrund weiterlaufen. Klick auf eine Zeile öffnet die volle Kachel; die Einzelkacheln lassen sich unter „Kacheln“ jederzeit wieder einblenden.",
       "zeit": "Zeit",
       "in": "in {zeit}",
       "termin": "Termin",
@@ -5139,7 +5190,7 @@
     },
     "momentum": {
       "title": "Momentum Radar",
-      "info": "Eine WaveTrend-Welle auf sechs Zeitebenen, gegengeprüft mit dem volumengewichteten Geldfluss.\nOben der Verlauf der gewählten Zeitebene (Punkte = Signale, gross = die höheren Zeitebenen stützen, Raute = Extremwert, Schienen = Signale der höheren Zeitebenen, unten die 4h-Farbleiste). Darunter das Panel: Zustand je Zeitebene, SWING- und DAY-Setup, Herkunft des Volumens (Spot gegen Futures), VWAP und 4h-Struktur.\nGerechnet wird nur auf geschlossenen Kerzen. Der Radar sagt WANN, nicht WO — das Level kommt vom VWAP.",
+      "info": "WaveTrend-Welle auf sechs Zeitebenen, gegengeprüft mit volumengewichtetem Geldfluss.\nOben der Verlauf der gewählten Zeitebene (Punkte = Signale, gross = höhere Zeitebenen stützen, Raute = Extremwert, Schienen = Signale höherer Zeitebenen, unten die 4h-Farbleiste). Darunter das Panel: Zustand je Zeitebene, SWING-/DAY-Setup, Herkunft des Volumens (Spot/Futures), VWAP, 4h-Struktur.\nNur geschlossene Kerzen. Der Radar sagt WANN, nicht WO — das Level liefert der VWAP.",
       "welle": "Welle",
       "fluss": "Geldfluss",
       "status_long": "LONG SUCHEN",
@@ -5366,7 +5417,7 @@
     "spalteNote": "Note",
     "spalteNoteHilfe": "Die Gesamtnote für Gelegenheit — wie viel gerade los ist, aus Bewegung, Aktivität, Trend und Haltekosten zusammen.\nEin hoher Wert heisst nur „hier ist etwas im Gange“, nicht „hier kommt man auch günstig rein und raus“ — dafür steht die Ausführungsnote nebenan.",
     "spalteRundlauf": "Rundlauf bp",
-    "spalteRundlaufHilfe": "Was Ein- und Ausstieg zusammen kosten, in Basispunkten. Zum Vergleich: BTC liegt bei etwa 0,01.\nBei einem Scalp mit kleinem Zielgewinn kann ein hoher Rundlauf den ganzen Trade unrentabel machen, bevor er überhaupt läuft.",
+    "spalteRundlaufHilfe": "Was Ein- und Ausstieg zusammen kosten, in Basispunkten. Zum Vergleich: BTC liegt bei etwa 0,01.\nBei einem Scalp mit kleinem Zielgewinn kann ein hoher Rundlauf den Trade unrentabel machen, bevor er überhaupt läuft.",
     "spalteRvol": "RVOL",
     "spalteRvolHilfe": "Zeigt, ob gerade ungewöhnlich viel los ist, verglichen mit dem eigenen Normalzustand des Coins.\nAb 2,0 gilt ein Coin als „im Spiel“ — die Basis für den gleichnamigen Filter oben.",
     "spalteSpread": "Spread bp",
@@ -5396,7 +5447,7 @@
     "gelistetAuf": "Als Perpetual handelbar auf {b}",
     "listungUnbekannt": "Listung nicht abrufbar: {b}. Die Zeile bleibt stehen — ein Ausfall der Quelle ist kein Beleg dafür, dass es den Coin dort nicht gibt.",
     "spalteBtc": "BTC",
-    "spalteBtcHilfe": "Ob sich der Coin im Gleichlauf mit Bitcoin bewegt (in Prozent) oder eine eigene Geschichte hat.\nFür eine Chartanalyse auf Bitcoin ist ein hoher Wert die Voraussetzung, dass sich die These überhaupt übertragen lässt — bei einem niedrigen Wert bewegt sich der Coin unabhängig von Bitcoins nächstem Schritt.",
+    "spalteBtcHilfe": "Ob sich der Coin im Gleichlauf mit Bitcoin bewegt (in Prozent) oder eine eigene Geschichte hat.\nFür eine Chartanalyse auf Bitcoin ist ein hoher Wert Voraussetzung, dass sich die These überhaupt überträgt — bei niedrigem Wert bewegt sich der Coin unabhängig von Bitcoins nächstem Schritt.",
     "spalteBeta": "β",
     "spalteBetaHilfe": "Bewegt sich Bitcoin um 1 %, bewegt sich dieser Coin im Schnitt um β %.\nÜber 1 verstärkt er eine BTC-Bewegung — die Position kann entsprechend kleiner ausfallen; unter 1 dämpft er sie.",
     "zerfallHilfe": "Achtung: Der Gleichlauf ist im Messzeitraum zerbrochen — erste Hälfte {a} %, zweite Hälfte {b} %. Die Zahl daneben ist der Durchschnitt aus beidem.",
@@ -5726,7 +5777,7 @@
     "titel": "Projektprüfung",
     "noteTitel": "Substanz-Note 0–100: Webseite, Domain-Alter, GitHub",
     "keineNoteTitel": "Zu wenig prüfbar für eine Note",
-    "info": "Was hinter dem Token steht, ohne Schlüssel zusammengetragen: die Webseite (Abschnitte wie Roadmap und Tokenomics, steht die richtige Vertragsadresse darauf, Platzhaltertext, Baukasten), das Alter der Domain (RDAP), das GitHub-Konto (gepflegt, frühere Projekte mit Sternen) (die Ersteller-Bilanz von pump.fun gibt es nicht mehr). Start bei 50, Punkte dafür und dagegen. Was nicht prüfbar war (Bot-Schutz, Endung ohne RDAP), kostet nichts. Keine Garantie: eine gute Webseite kostet wenig.",
+    "info": "Was hinter dem Token steht, ohne Schlüssel geprüft: Webseite (Abschnitte wie Roadmap und Tokenomics, richtige Vertragsadresse, Platzhaltertext, Baukasten), Domain-Alter (RDAP), GitHub-Konto (gepflegt, frühere Projekte mit Sternen); die Ersteller-Bilanz von pump.fun gibt es nicht mehr. Start bei 50, Punkte dafür und dagegen. Nicht Prüfbares (Bot-Schutz, Endung ohne RDAP) kostet nichts. Keine Garantie: eine gute Webseite ist billig.",
     "geprueftAm": "geprüft {z}",
     "pruefen": "Projekt prüfen",
     "neuPruefen": "neu prüfen",
@@ -5746,7 +5797,7 @@
     "erstellerBilanz": "{n} weitere Coins, {g} durch die Kurve, {h} in den letzten 24 h",
     "erstellerBeste": "beste Bewertung {m} USD",
     "erstellerBeispiele": "Abgeschlossen",
-    "infoFrei": "Was hinter dem Token steht, ohne Schlüssel zusammengetragen: die Webseite (Abschnitte wie Roadmap und Tokenomics, steht die richtige Vertragsadresse darauf, Platzhaltertext, Baukasten), das Alter der Domain (RDAP), das GitHub-Konto (gepflegt, frühere Projekte mit Sternen) und bei pump.fun-Token die anderen Coins derselben Wallet — wer schon einmal einen durch die Kurve gebracht hat, schafft es deutlich häufiger als die Grundrate von rund 1 %, wer Dutzende auflegt, produziert Massenware. Start bei 50, Punkte dafür und dagegen. Was nicht prüfbar war (Bot-Schutz, Endung ohne RDAP), kostet nichts. Keine Garantie: eine gute Webseite kostet wenig.",
+    "infoFrei": "Was hinter dem Token steht, ohne Schlüssel geprüft:\n– Webseite: Roadmap, Tokenomics, richtige Vertragsadresse, Platzhaltertext, Baukasten\n– Domain-Alter (RDAP)\n– GitHub-Konto: gepflegt, frühere Projekte mit Sternen\n– bei pump.fun-Token die anderen Coins derselben Wallet: wer schon einen durch die Kurve gebracht hat, schafft es deutlich öfter als die Grundrate von rund 1 %; wer Dutzende auflegt, produziert Massenware.\nStart bei 50, Punkte dafür und dagegen. Nicht Prüfbares (Bot-Schutz, Endung ohne RDAP) kostet nichts. Keine Garantie: eine gute Webseite ist billig.",
     "noteTitelFrei": "Substanz-Note 0–100: Webseite, Domain-Alter, GitHub, Ersteller-Vorgeschichte"
   },
   "abverkauf": {
@@ -5991,9 +6042,15 @@
       },
       "ema": {
         "name": "Exponentieller Durchschnitt (EMA)",
-        "info": "EMA (exponentieller gleitender Durchschnitt): gewichtet jüngere Kerzen stärker als der SMA und reagiert dadurch schneller.\nBis zu drei EMAs dieser Zeiteinheit (Vorgabe 21/50/200) und drei EMAs aus höheren Zeiteinheiten (gestrichelt, z. B. EMA 50 auf 4h oder 1d). Die MTF-Linie nimmt nur höhere Kerzen, die beim Schluss der Chartkerze schon geschlossen waren — die laufende höhere Kerze zählt nur an der letzten Kerze mit dem aktuellen Kurs (kein Blick in die Zukunft).\nKurs über den EMAs und die EMAs geordnet (21 über 50 über 200) = sauberer Aufwärtstrend; eine EMA einer höheren Zeiteinheit wirkt oft als Unterstützung oder Widerstand.",
+        "info": "EMA (exponentieller gleitender Durchschnitt): gewichtet jüngere Kerzen stärker als der SMA und reagiert schneller.\nBis zu drei EMAs dieser Zeiteinheit (Vorgabe 21/50/200) plus drei aus höheren (gestrichelt, z. B. EMA 50 auf 4h oder 1d). Diese MTF-Linien nutzen nur höhere Kerzen, die beim Schluss der Chartkerze geschlossen waren; die laufende zählt nur an der letzten Kerze mit aktuellem Kurs — kein Blick in die Zukunft.\nKurs über geordneten EMAs (21 über 50 über 200) = sauberer Aufwärtstrend; EMAs höherer Zeiteinheiten wirken oft als Unterstützung/Widerstand.",
         "kurz": "EMA",
         "text": "Gewichtet jüngere Kerzen stärker, reagiert schneller als der SMA."
+      },
+      "trendwaechter": {
+        "name": "Trendwächter",
+        "info": "Trendwächter: Stopplinie im Abstand Faktor × ATR (Länge) zur Kerzenmitte. Aufwärtstrend: grün unter dem Kurs, steigt nur; Abwärtstrend: rot darüber, fällt nur. Schliesst eine Kerze jenseits der Linie, kippt der Trend und sie wechselt die Seite. Nutzbar als Trendfilter (Longs nur über Grün, Shorts nur unter Rot) oder nachgezogener Stop. Kleiner Faktor = enger, kippt öfter; grosser = ruhiger, kippt später. Die laufende Kerze kann bis zu ihrem Schluss noch kippen.",
+        "kurz": "TW",
+        "text": "Stopplinie im ATR-Abstand: grün unter dem Kurs im Aufwärtstrend, rot darüber im Abwärtstrend."
       },
       "bb": {
         "name": "Bollinger-Bänder",
@@ -6009,67 +6066,67 @@
       },
       "rsi": {
         "name": "RSI",
-        "info": "RSI (Relative Stärke): Verhältnis der Aufwärts- zu den Abwärtsbewegungen der letzten n Kerzen, 0–100.\nÜber 70 überkauft, unter 30 überverkauft (grün/rot gefüllt) — in einem Trend bleibt er dort lange, das ist allein kein Umkehrsignal. Über 50 = Aufwärtsschwung.\nRote/grüne Linien mit „Div“ markieren Divergenzen: Kurs macht ein neues Hoch (Tief), der RSI nicht.\nDie Tabelle nennt Zone, seit wann, Tendenz und Kreuzung mit der gleitenden Linie.",
+        "info": "RSI (Relative Stärke): Verhältnis der Aufwärts- zu den Abwärtsbewegungen der letzten n Kerzen, 0–100.\nÜber 70 überkauft, unter 30 überverkauft (grün/rot gefüllt) — im Trend bleibt er dort lange, allein kein Umkehrsignal. Über 50 = Aufwärtsschwung.\nRote/grüne Linien mit „Div“ = Divergenzen: Kurs macht neues Hoch (Tief), der RSI nicht.\nDie Tabelle nennt Zone, seit wann, Tendenz und Kreuzung mit der gleitenden Linie.",
         "kurz": "RSI",
         "text": "Relative Stärke nach Wilder, 0–100; Marken bei 70 und 30."
       },
       "macd": {
         "name": "MACD",
-        "info": "MACD: Abstand einer schnellen zu einer langsamen EMA (blau), dazu deren Signallinie (orange) und das Histogramm als Differenz.\nMACD über Null = schnelle EMA über der langsamen (Aufwärtstrend). MACD über Signal = kurzfristiger Schwung nach oben.\nHistogramm in vier Farben: kräftig = Schwung wächst, blass = Schwung lässt nach — das kündigt eine Kreuzung oft an.\nDie Tabelle nennt Trend, Lage zum Signal, Schwung und die letzten Kreuzungen.",
+        "info": "MACD: Abstand einer schnellen zu einer langsamen EMA (blau), dazu Signallinie (orange) und Histogramm als Differenz.\nMACD über Null = schnelle EMA über der langsamen (Aufwärtstrend). MACD über Signal = kurzfristiger Schwung nach oben.\nHistogramm in vier Farben: kräftig = Schwung wächst, blass = Schwung lässt nach — kündigt oft eine Kreuzung an.\nDie Tabelle nennt Trend, Lage zum Signal, Schwung und die letzten Kreuzungen.",
         "kurz": "MACD",
         "text": "Abstand zweier EMAs, Signallinie und Histogramm."
       },
       "stoch": {
         "name": "Stochastik",
-        "info": "Stochastik: wo der Schlusskurs innerhalb von Hoch und Tief der letzten n Kerzen liegt, 0–100. %K (blau) ist der Wert, %D (orange) sein Durchschnitt.\nÜber 80 / unter 20 = am oberen / unteren Rand der Spanne (grün/rot gefüllt). Kreuzt %K %D in der Extremzone, dreht der Kurs oft kurzfristig.\n„Div“-Linien markieren Divergenzen zum Kurs. Die Tabelle nennt Zone, %K gegen %D und die letzte Kreuzung.",
+        "info": "Stochastik: wo der Schlusskurs innerhalb von Hoch und Tief der letzten n Kerzen liegt, 0–100. %K (blau) ist der Wert, %D (orange) sein Durchschnitt.\nÜber 80 / unter 20 = oberer / unterer Rand der Spanne (grün/rot gefüllt). Kreuzt %K %D in der Extremzone, dreht der Kurs oft kurzfristig.\n„Div“-Linien = Divergenzen zum Kurs. Die Tabelle nennt Zone, %K gegen %D und die letzte Kreuzung.",
         "kurz": "Stoch",
         "text": "Lage des Schlusskurses in der Spanne der letzten n Kerzen, 0–100."
       },
       "stochRsi": {
         "name": "Stochastik-RSI",
-        "info": "Stochastik-RSI: die Stochastik, angewendet auf den RSI statt auf den Kurs — wo der RSI innerhalb seiner eigenen Spanne steht.\nReagiert schneller und extremer als die Stochastik und klebt oft an 0 oder 100: früh bei Wendungen im Schwung, aber mit mehr Fehlsignalen.\nGrün/rot gefüllt über 80 / unter 20, „Div“-Linien für Divergenzen, die Tabelle mit Zone, %K gegen %D und Kreuzung.",
+        "info": "Stochastik-RSI: die Stochastik auf den RSI statt auf den Kurs angewendet — wo der RSI in seiner eigenen Spanne steht.\nSchneller und extremer als die Stochastik, klebt oft an 0 oder 100: früh bei Wendungen im Schwung, aber mit mehr Fehlsignalen.\nGrün/rot gefüllt über 80 / unter 20, „Div“-Linien für Divergenzen; Tabelle mit Zone, %K gegen %D und Kreuzung.",
         "kurz": "StochRSI",
         "text": "Stochastik auf den RSI statt auf den Kurs — schlägt häufiger an den Rändern an."
       },
       "atr": {
         "name": "ATR",
-        "info": "ATR (Average True Range): durchschnittliche Spanne einer Kerze der letzten n Kerzen, Lücken eingerechnet — wie weit sich der Kurs typischerweise bewegt. Keine Richtung.\nFarbe der Linie: blau = ruhig, grau = normal, orange = erhöht, rot = hoch (Rang unter den letzten 200 Kerzen).\nDie Tabelle nennt den ATR in % vom Kurs, Stop-Abstände bei 1/1,5/2 ATR und wie viel vom üblichen Tag schon gelaufen ist.",
+        "info": "ATR (Average True Range): mittlere Kerzenspanne der letzten n Kerzen inkl. Lücken — wie weit sich der Kurs typischerweise bewegt, ohne Richtung.\nLinienfarbe: blau = ruhig, grau = normal, orange = erhöht, rot = hoch (Rang unter den letzten 200 Kerzen).\nTabelle: ATR in % vom Kurs, Stop-Abstände bei 1/1,5/2 ATR und wie viel vom üblichen Tag schon gelaufen ist.",
         "kurz": "ATR",
         "text": "Durchschnittliche wahre Spanne — wie viel sich der Kurs je Kerze bewegt."
       },
       "adx": {
         "name": "ADX / DMI",
-        "info": "ADX/DMI: der ADX (dick) misst die Trendstärke ohne Richtung, +DI (grün) und −DI (rot) zeigen, wer drückt.\nHintergrund: grau unter 20 = kein Trend, getönt ab 25 = Trend. Die ADX-Linie ist grau ohne Trend, grün bei Käufer-, rot bei Verkäufer-Druck.\nSteigender ADX = der Trend gewinnt Kraft; fallender ADX über 40 = oft Erschöpfung. Die Tabelle fasst das in einer Lesart zusammen.",
+        "info": "ADX/DMI: der ADX (dick) misst die Trendstärke ohne Richtung, +DI (grün) und −DI (rot) zeigen, wer drückt.\nHintergrund: grau unter 20 = kein Trend, getönt ab 25 = Trend. Die ADX-Linie ist grau ohne Trend, grün bei Käufer-, rot bei Verkäufer-Druck.\nSteigender ADX = Trend gewinnt Kraft; fallender ADX über 40 = oft Erschöpfung. Die Tabelle fasst das zusammen.",
         "kurz": "ADX",
         "text": "Trendstärke (ADX) und Richtung (+DI/−DI); Marke bei 25."
       },
       "mfi": {
         "name": "Money Flow Index",
-        "info": "MFI (Money Flow Index): ein RSI mit Volumen — Anteil des Geldes, das bei steigenden Preisen floss, 0–100.\nÜber 80 / unter 20 = überkauft / überverkauft (gefüllt), über 50 = netto Zufluss.\n„Div“-Linien: der Kurs macht ein neues Hoch (Tief), der Geldfluss läuft nicht mit. Die Tabelle nennt Zone, Geldfluss, Tendenz und Divergenz.",
+        "info": "MFI (Money Flow Index): RSI mit Volumen — Anteil des Geldes, das bei steigenden Preisen floss, 0–100.\nÜber 80 / unter 20 = überkauft / überverkauft (gefüllt), über 50 = netto Zufluss.\n„Div“-Linien: Kurs macht ein neues Hoch (Tief), der Geldfluss läuft nicht mit. Tabelle: Zone, Geldfluss, Tendenz, Divergenz.",
         "kurz": "MFI",
         "text": "RSI mit Volumengewicht, 0–100."
       },
       "obv": {
         "name": "On Balance Volume",
-        "info": "OBV (On Balance Volume): addiert das Volumen steigender Kerzen und zieht das fallender ab. Der Stand selbst bedeutet nichts — er hängt davon ab, wo die Historie beginnt; zählt die Richtung.\nFarbe: grün = OBV steigt über 20 Kerzen, rot = fällt, orange = Kurs und OBV laufen gegeneinander (Verteilung oder Akkumulation).\nDie Tabelle nennt das Netto-Volumen der letzten 20 Kerzen und ob es den Kurs bestätigt.",
+        "info": "OBV (On Balance Volume): addiert das Volumen steigender Kerzen, zieht das fallender ab. Der Stand selbst ist bedeutungslos (hängt vom Beginn der Historie ab) — es zählt die Richtung.\nFarbe: grün = OBV steigt über 20 Kerzen, rot = fällt, orange = Kurs und OBV laufen gegeneinander (Verteilung oder Akkumulation).\nDie Tabelle nennt das Netto-Volumen der letzten 20 Kerzen und ob es den Kurs bestätigt.",
         "kurz": "OBV",
         "text": "Kumuliertes Volumen mit dem Vorzeichen der Kursänderung — aussagekräftig ist die Richtung, nicht die Höhe."
       },
       "volSma": {
         "name": "Volumen mit Durchschnitt",
-        "info": "Volumen mit Durchschnitt: Balken je Kerze, grün bei steigender, rot bei fallender Kerze; kräftig, wenn das Volumen mindestens doppelt so hoch ist wie der Schnitt der vorigen Kerzen. Die Linie ist der gleitende Durchschnitt.\nDie Tabelle nennt das relative Volumen der letzten Kerze, die laufende Kerze bisher, den Rang und den Volumen-Trend.",
+        "info": "Volumen mit Durchschnitt: Balken je Kerze, grün bei steigender, rot bei fallender Kerze; kräftig bei mindestens doppeltem Schnitt der vorigen Kerzen. Die Linie ist der gleitende Durchschnitt.\nDie Tabelle nennt relatives Volumen der letzten Kerze, die laufende Kerze bisher, Rang und Volumen-Trend.",
         "kurz": "Vol",
         "text": "Volumen als eigenes Fenster mit gleitendem Durchschnitt."
       },
       "oi": {
         "name": "Open Interest",
-        "info": "Open Interest: Zahl der offenen Futures-Kontrakte (Fläche), darunter die Veränderung je Kerze (grün = Positionen kommen dazu, rot = sie werden geschlossen).\nAussagekräftig erst mit dem Kurs: Kurs ↑ OI ↑ = neue Longs, Kurs ↑ OI ↓ = Short-Eindeckung, Kurs ↓ OI ↑ = neue Shorts, Kurs ↓ OI ↓ = Long-Ausstieg. Die Tabelle nennt das für die letzte Kerze und 20 Kerzen.",
+        "info": "Open Interest: Zahl offener Futures-Kontrakte (Fläche), darunter die Veränderung je Kerze (grün = Positionen kommen dazu, rot = werden geschlossen).\nErst mit dem Kurs aussagekräftig: Kurs ↑ OI ↑ = neue Longs, Kurs ↑ OI ↓ = Short-Eindeckung, Kurs ↓ OI ↑ = neue Shorts, Kurs ↓ OI ↓ = Long-Ausstieg. Tabelle: das Ganze für die letzte Kerze und 20 Kerzen.",
         "kurz": "OI",
         "text": "Offene Kontrakte (Binance, stündlich, letzte ~21 Tage) — steigt OI mit dem Preis, kommen neue Positionen dazu. Die Balken unten zeigen die Veränderung je Kerze: grün = Positionen kommen dazu, rot = sie werden geschlossen."
       },
       "longShort": {
         "name": "Long-Anteil der Konten",
-        "info": "Long-Anteil der Konten (Binance, stündlich): wie viele Konten long sind — eine Stimmung, kein Volumen.\nFläche grün über 50, rot darunter; die Linie wird orange, wenn der Anteil gegen die eigene Geschichte extrem ist (Rang ≥ 90 oder ≤ 10): Gedränge auf einer Seite ist Brennstoff für einen Squeeze in die Gegenrichtung.\nDie Tabelle nennt Anteil, Rang und Änderung über 20 Kerzen.",
+        "info": "Long-Anteil der Konten (Binance, stündlich): wie viele Konten long sind — Stimmung, kein Volumen.\nFläche grün über 50, rot darunter; die Linie wird orange bei extremem Anteil gegen die eigene Geschichte (Rang ≥ 90 oder ≤ 10): Gedränge auf einer Seite ist Brennstoff für einen Squeeze in die Gegenrichtung.\nTabelle: Anteil, Rang, Änderung über 20 Kerzen.",
         "kurz": "Long %",
         "text": "Anteil der Binance-Konten mit Long-Position (stündlich) — eine Stimmung, kein Volumen."
       },
@@ -6081,7 +6138,7 @@
       },
       "funding": {
         "name": "Funding",
-        "info": "Funding: Zahlung zwischen Long und Short je Funding-Termin in Prozent (Binance). Positiv = Longs zahlen Shorts.\nFarbe der Balken: gedämpft = normal (um 0,01 % je 8 h), orange = erhöht, rot = hoch (Longs gedrängt), violett = negativ (Shorts gedrängt).\nDie Tabelle nennt die letzte Zahlung, die Summe über 24 h und 7 Tage und die Hochrechnung aufs Jahr — die Kosten, eine Position zu halten.",
+        "info": "Funding: Zahlung zwischen Long und Short je Funding-Termin in % (Binance). Positiv = Longs zahlen Shorts.\nBalkenfarbe: gedämpft = normal (um 0,01 % je 8 h), orange = erhöht, rot = hoch (Longs gedrängt), violett = negativ (Shorts gedrängt).\nTabelle: letzte Zahlung, Summe über 24 h und 7 Tage, Hochrechnung aufs Jahr — die Haltekosten einer Position.",
         "kurz": "Funding %",
         "text": "Funding-Satz je Zahlung in Prozent (Binance, 180 Tage); fallen mehrere Zahlungen in eine Kerze, summiert."
       },
@@ -6089,7 +6146,7 @@
         "name": "Momentum Radar",
         "kurz": "Momentum",
         "text": "Welle (WaveTrend) und Geldfluss aus dem Momentum-Radar des Live-Tradings — nur 5m, 15m, 1h, 4h.",
-        "info": "Momentum Radar — was die Farben bedeuten:\nHELLBLAUE FLÄCHE = die Welle (WaveTrend), dunkelblau dahinter = ihre Signallinie (Schnitt über 3 Kerzen, darum nur knapp versetzt). Der schmale STREIFEN dazwischen zeigt die Richtung: grün = Welle über der Signallinie, das Momentum dreht nach oben; rot = darunter, es dreht nach unten.\nBALKEN = Geldfluss je Kerze: grün rein, rot raus, violett = nur die Futures treiben, die Bewegung läuft auf Hebel. WEISSE LINIE = Geldfluss am Spotmarkt; liegt sie unter den Balken, sind die Futures voraus.\nLINIEN: ±50 (kräftig, einstellbar unter Einstellungen › Chart & Analyse › Marktradar · Kacheln) überkauft/überverkauft, ±100 Extrem, 0 gestrichelt.\nPUNKTE auf der Welle: grün = Long suchen, rot = Short suchen; gross = die höheren Zeitebenen plus Geldfluss stützen das Signal (≥ 60 %). Orange Raute = Extremwert jenseits ±100, ausgereizt, kein Einstieg.\nSCHIENEN bei +115 (Short) und −115 (Long): Signale der höheren Zeitebenen — 1h orange klein, 4h violett, Tag weiss, Woche gelb gross.\nDIV-Linie: Divergenz zwischen Welle und Kurs (rot bärisch, grün bullisch).\nFARBLEISTE ganz unten: Geldfluss der letzten geschlossenen 4h-Kerze (grün rein, rot raus).\nNur geschlossene Kerzen. Der Radar sagt WANN, nicht WO.\nANSICHT: In den Einstellungen des Indikators lässt sich jede Ebene einzeln ausblenden; die Knöpfe neben dem Titel (Momentum, Geldfluss, Spot, Futures, Signale) schalten mit einem Tipp, die Schnellwahl stellt «Alles», «Nur Momentum» oder «Nur Geldfluss»."
+        "info": "Momentum Radar — die Farben:\nHELLBLAUE FLÄCHE = Welle (WaveTrend), dunkelblau dahinter = Signallinie (Schnitt über 3 Kerzen, daher knapp versetzt). Der STREIFEN dazwischen zeigt die Richtung: grün = Welle über Signallinie, Momentum dreht hoch; rot = darunter, dreht runter.\nBALKEN = Geldfluss je Kerze: grün rein, rot raus, violett = nur Futures treiben (Bewegung auf Hebel). WEISSE LINIE = Spot-Geldfluss; unter den Balken = Futures voraus.\nLINIEN: ±50 überkauft/überverkauft (kräftig, einstellbar unter Einstellungen › Chart & Analyse › Marktradar · Kacheln), ±100 Extrem, 0 gestrichelt.\nPUNKTE auf der Welle: grün = Long suchen, rot = Short suchen; gross = höhere Zeitebenen plus Geldfluss stützen (≥ 60 %). Orange Raute = Extrem jenseits ±100, ausgereizt, kein Einstieg.\nSCHIENEN bei +115 (Short) / −115 (Long): Signale höherer Zeitebenen — 1h orange klein, 4h violett, Tag weiss, Woche gelb gross.\nDIV-Linie: Divergenz Welle/Kurs (rot bärisch, grün bullisch).\nFARBLEISTE unten: Geldfluss der letzten geschlossenen 4h-Kerze (grün rein, rot raus).\nNur geschlossene Kerzen. Der Radar sagt WANN, nicht WO.\nANSICHT: Jede Ebene einzeln ausblendbar (Indikator-Einstellungen); die Knöpfe neben dem Titel (Momentum, Geldfluss, Spot, Futures, Signale) schalten per Tipp, die Schnellwahl stellt «Alles», «Nur Momentum» oder «Nur Geldfluss»."
       },
       "vwapVector": {
         "name": "VWAP Vector",
@@ -6111,7 +6168,7 @@
       },
       "lsobCv": {
         "name": "LSOB",
-        "info": "LSOB (Liquidity Sweep Order Block): eine Box entsteht an einem Pivot-Hoch (Short) bzw. -Tief (Long), das das vorige überbietet — dort wurde Liquidität abgeholt. Die Box ist die ganze Kerze.\nUngültig wird sie, wenn ein Kerzenkörper über die Toleranz eindringt; ein Signal (Tropfen) gibt es beim ersten Retest: Docht in der Box, Körper bleibt draussen. Optional eine Vorwarnlinie davor.\nRechtsklick in eine Box legt einen Alarm auf genau diese Box.",
+        "info": "LSOB (Liquidity Sweep Order Block): Box an einem Pivot-Hoch (Short) bzw. -Tief (Long), das das vorige überbietet — dort wurde Liquidität abgeholt. Die Box umfasst die ganze Kerze.\nUngültig, sobald ein Körper über die Toleranz eindringt. Signal (Tropfen) beim ersten Retest: Docht in der Box, Körper draussen. Optional mit Vorwarnlinie davor.\nRechtsklick in eine Box setzt einen Alarm genau auf diese Box.",
         "kurz": "LSOB",
         "text": "Liquidity-Sweep-Boxen an Pivot-Hochs/-Tiefs, die das vorige Pivot überbieten; Box = ganze Kerze, ungültig bei Körper-Eindringen über die Toleranz; Signal beim ersten Retest; Vorwarnlinie."
       },
@@ -6125,31 +6182,43 @@
         "name": "VRVP (Volumenprofil sichtbarer Bereich)",
         "kurz": "VRVP",
         "text": "Volumenprofil über die gerade sichtbaren Kerzen, am rechten Rand.",
-        "info": "VRVP – Visible Range Volume Profile: wie viel Volumen auf welchem Preis gehandelt wurde, über genau die Kerzen, die gerade im Bild sind. Scrollen oder Zoomen rechnet es neu. Balken vom rechten Rand nach innen, kräftig in der Value Area, rot der POC (Preis mit dem meisten Volumen).\nAus Kerzen geschätzt: das Volumen jeder Kerze wird gleichmässig auf ihre Spanne verteilt, Kauf/Verkauf nach Kerzenfarbe. „Gesamt“ zeigt das ganze Volumen je Zeile, „Auf/Ab“ Kauf und Verkauf nebeneinander, „Delta“ den Überhang."
+        "info": "VRVP – Visible Range Volume Profile: Volumen je Preis über genau die sichtbaren Kerzen; Scrollen oder Zoomen rechnet neu. Balken vom rechten Rand nach innen, kräftig in der Value Area, rot der POC (Preis mit dem meisten Volumen).\nAus Kerzen geschätzt: Volumen jeder Kerze gleichmässig auf ihre Spanne verteilt, Kauf/Verkauf nach Kerzenfarbe. „Gesamt“ = ganzes Volumen je Zeile, „Auf/Ab“ = Kauf und Verkauf nebeneinander, „Delta“ = Überhang."
       },
       "cvd": {
         "name": "CVD (Cumulative Volume Delta)",
         "kurz": "CVD",
         "text": "Käufe minus Verkäufe der Aggressoren, aufsummiert — eigenes Fenster.",
-        "info": "CVD – Cumulative Volume Delta: je Kerze das Volumen der aggressiven Käufer minus das der aggressiven Verkäufer, aufsummiert — ECHTES Delta aus dem Kaufvolumen, das Binance je Kerze mitliefert (nicht ±Volumen nach Kerzenfarbe). Als Kerzen zeigt es zusätzlich Hoch und Tief des Deltas innerhalb jeder Kerze (aus 1m-Kerzen): ein langer oberer Docht = gekauft und wieder abverkauft. Steigt der Kurs, aber der CVD nicht, kaufen die Aggressoren nicht mit; fällt der CVD bei steigendem Kurs, nehmen Limit-Käufer die Marktverkäufe auf. Reset je Tag oder Woche (dezente Spalte am Neubeginn), Skala USD oder Coins, Signal-MA, die nach jedem Reset neu beginnt. Divergenzen an Preis-Pivots, nur innerhalb eines Abschnitts und nur von geschlossenen Kerzen bestätigt. Zeigt der Chart Bitunix oder Bitget, holt „CVD immer von Binance“ die Daten dort."
+        "info": "CVD – Cumulative Volume Delta: aggressive Käufe minus Verkäufe je Kerze, aufsummiert — ECHTES Delta aus dem Kaufvolumen, das Binance je Kerze liefert (nicht ±Volumen nach Kerzenfarbe). Als Kerzen auch mit Hoch/Tief des Deltas je Kerze (aus 1m-Kerzen): langer oberer Docht = gekauft und wieder abverkauft.\nKurs steigt, CVD nicht: Aggressoren kaufen nicht mit. CVD fällt bei steigendem Kurs: Limit-Käufer nehmen die Marktverkäufe auf.\nReset je Tag oder Woche (dezente Spalte am Neubeginn), Skala USD oder Coins, Signal-MA startet nach jedem Reset neu. Divergenzen an Preis-Pivots, nur innerhalb eines Abschnitts, nur von geschlossenen Kerzen bestätigt. Bei Bitunix/Bitget holt „CVD immer von Binance“ die Daten dort."
       },
       "deltaVol": {
         "name": "Delta-Volumen (Kauf / Verkauf)",
         "kurz": "Delta-Vol",
         "text": "Volumen je Kerze geteilt in aggressive Käufe (oben) und Verkäufe (unten).",
-        "info": "Delta-Volumen: das Volumen jeder Kerze geteilt in aggressive Käufe (grün, nach oben) und aggressive Verkäufe (rot, nach unten); die gelbe Linie ist das Delta (Kauf − Verkauf). Anders als die gewöhnlichen Volumensäulen, die nur nach Kerzenfarbe färben, zeigt es, wer wirklich gedrückt hat — eine grüne Kerze mit rotem Delta ist ein Warnsignal. Nur Binance."
+        "info": "Delta-Volumen: Volumen jeder Kerze, geteilt in aggressive Käufe (grün, nach oben) und Verkäufe (rot, nach unten); die gelbe Linie ist das Delta (Kauf − Verkauf). Anders als normale Volumensäulen (nur nach Kerzenfarbe gefärbt) zeigt es, wer wirklich gedrückt hat — grüne Kerze mit rotem Delta = Warnsignal. Nur Binance."
       },
       "sessionVp": {
         "name": "Session-Volumenprofil (je Tag/Woche)",
         "kurz": "Session-VP",
         "text": "Ein Volumenprofil je Tag oder Woche, über den Kerzen der Session.",
-        "info": "Session-Volumenprofil: für jeden Tag (oder jede Woche) ein eigenes Profil über genau den Kerzen dieser Session — POC (rot) und Value Area (grau gestrichelt). Die Marken der laufenden Session reichen bis zum rechten Rand. Gestern-POC und -Value-Area sind typische Reaktionszonen für heute. Sessions in UTC oder in der Ortszeit; aus Kerzen geschätzt wie das VRVP."
+        "info": "Session-Volumenprofil: je Tag (oder Woche) ein eigenes Profil über genau die Kerzen dieser Session — POC (rot) und Value Area (grau gestrichelt). Die Marken der laufenden Session reichen bis zum rechten Rand. POC und Value Area von gestern sind typische Reaktionszonen für heute. Sessions in UTC oder Ortszeit; wie das VRVP aus Kerzen geschätzt."
       },
       "footprint": {
         "name": "Footprint (Kauf/Verkauf je Preisstufe)",
         "kurz": "Footprint",
         "text": "Käufe und Verkäufe je Preisstufe in jeder Kerze, mit Imbalance — aus der eigenen Aufzeichnung.",
-        "info": "Footprint: in jeder Kerze je Preisstufe links die aggressiven Verkäufe, rechts die aggressiven Käufe. Kräftig markiert ist eine Imbalance — die Käufe einer Stufe mindestens „Faktor“-mal so gross wie die Verkäufe eine Stufe tiefer (bzw. umgekehrt); drei übereinander (Balken am Rand) heissen: eine Seite hat den Preis durchgedrückt. Gelb umrahmt: der POC der Kerze; darunter das Delta. Weit hineingezoomt stehen Zahlen da, sonst nur Farbflächen.\nAus den einzelnen Trades der EIGENEN Aufzeichnung (Einstellungen › Live › Recorder) — nur für aufgezeichnete Symbole (auf einem Bitunix- oder Bitget-Chart zeigt er die Binance-Trades desselben Symbols — die Preise liegen meist nur wenige Ticks auseinander), nur 1m bis 4h, höchstens die letzten 48 Stunden; die laufende Kerze hinkt bis zu einer halben Minute nach. Wo nichts aufgezeichnet wurde, steht ein Hinweis statt einer Schätzung."
+        "info": "Footprint: je Kerze und Preisstufe links aggressive Verkäufe, rechts aggressive Käufe. Kräftig = Imbalance: Käufe einer Stufe mindestens „Faktor“-mal die Verkäufe eine Stufe tiefer (bzw. umgekehrt); drei übereinander (Balken am Rand) = eine Seite hat den Preis durchgedrückt. Gelb umrahmt: POC der Kerze, darunter das Delta. Weit hineingezoomt Zahlen, sonst Farbflächen.\nQuelle: Einzeltrades der EIGENEN Aufzeichnung (Einstellungen › Live › Recorder) — nur aufgezeichnete Symbole (auf Bitunix/Bitget die Binance-Trades desselben Symbols, meist nur wenige Ticks Preisunterschied), nur 1m bis 4h, höchstens 48 Stunden; die laufende Kerze hinkt bis zu 30 s nach. Ohne Aufzeichnung steht ein Hinweis statt einer Schätzung."
+      },
+      "zonenradar": {
+        "name": "Zonenradar (Lücken, Blöcke, Liquidität)",
+        "kurz": "Zonen",
+        "text": "Kurslücken, Auftragsblöcke mit Breakern, gleiche Hochs/Tiefs und Liquiditätsgriffe als Zonen im Chart.",
+        "info": "Zonenradar: Preiszonen aus der Kerzenstruktur.\n• Lücke: von drei Kerzen bleibt zwischen Kerze 1 und 3 Platz (aufwärts grün, abwärts rot) — der Kurs lief so schnell, dass dort kaum gehandelt wurde; er kommt oft zurück. Ein Schluss jenseits kehrt sie um (gestrichelt, Gegenrolle), der nächste löscht sie.\n• Block: bricht ein Schluss das letzte Swing-Hoch (Tief), ist die letzte Gegenkerze davor der Block — Start der Bewegung. Gebrochen wird er zum Breaker mit Gegenrolle.\n• = Hochs / = Tiefs (gelb gepunktet): zwei fast gleiche Swing-Hochs (Tiefs), dahinter liegen Stops. Weg, sobald ein Docht sie holt.\n• Griff: Docht sticht über ein Swing-Hoch (unter ein Tief), die Kerze schliesst zurück — Liquidität geholt, oft vor einer Gegenbewegung.\nBlasser = schon berührt. Nur geschlossene Kerzen; je Art die jüngsten gültigen."
+      },
+      "profilverschiebung": {
+        "name": "Profilverschiebung (Wert je Swing)",
+        "kurz": "Profil",
+        "text": "Volumenprofil je Swing; Signal, wenn der Handel den vorigen Wertbereich verlässt.",
+        "info": "Profilverschiebung: ein Volumenprofil je Abschnitt von Swing zu Swing — grauer Kasten = Value Area (VAH–VAL, Grossteil des Handels), orange Linie = POC (meistgehandelter Preis). Der laufende Abschnitt (blau gestrichelt) wächst bis zum rechten Rand.\nSignal „Versch. ▲“ (Verschiebung): laufender POC über der vorigen VAH, Kerzenschluss darüber — der Markt akzeptiert höhere Preise; „▼“ gespiegelt unter der VAL. Ein Signal je Abschnitt und Seite, frühestens nach „Mindestkerzen“.\nAus Kerzen geschätzt (Volumen gleichmässig über die Kerzenspanne), nur geschlossene Kerzen; ein Swing gilt erst „Swing-Länge“ Kerzen nach seinem Hoch/Tief. Rechnung wie Strategie „Profilverschiebung“."
       }
     },
     "indParam": {
@@ -6414,7 +6483,38 @@
       "darstellung": "Darstellung",
       "valueArea": "Value Area je Kerze",
       "zonen": "Stapel-Imbalancen als Zone",
-      "kennzahlen": "Kennzahlen-Zeilen (Vol, Δ, Δ %)"
+      "kennzahlen": "Kennzahlen-Zeilen (Vol, Δ, Δ %)",
+      "zrLuecken": "Lücken",
+      "zrLueckeMinAtr": "Mindesthöhe (× ATR)",
+      "zrUmkehren": "Gebrochene Lücke kehrt um",
+      "zrDocht": "Schon ein Docht macht ungültig",
+      "zrBloecke": "Blöcke",
+      "zrBreaker": "Gebrochener Block wird Breaker",
+      "zrSwing": "Swing-Länge (Kerzen je Seite)",
+      "zrGleich": "Liquidität",
+      "zrGleichAtr": "Gleiche Hochs/Tiefs: Toleranz (× ATR)",
+      "zrGriffe": "Liquiditätsgriffe",
+      "zrGriffDocht": "Griff: Docht mind. × Körper",
+      "zrMax": "Höchstens je Art und Seite",
+      "zrBeschriftung": "Beschriftung",
+      "zrFarbeLong": "Farbe aufwärts / Unterstützung",
+      "zrFarbeShort": "Farbe abwärts / Widerstand",
+      "zrFarbeGleich": "Farbe gleiche Hochs/Tiefs",
+      "pvSwing": "Swing-Länge (Kerzen je Seite)",
+      "pvZeilen": "Profilzeilen",
+      "pvVa": "Value Area (%)",
+      "pvMinKerzen": "Mindestkerzen im laufenden Abschnitt",
+      "pvStopArt": "Stop (für die Strategie)",
+      "pvAbschnitte": "Gezeigte Abschnitte (0 = alle)",
+      "pvLaufend": "Laufenden Abschnitt zeigen",
+      "pvSignale": "Signale zeigen",
+      "pvFarbeVa": "Farbe Wertbereich",
+      "pvFarbeLauf": "Farbe laufender Abschnitt",
+      "pvFarbePoc": "Farbe POC",
+      "pvFarbeLong": "Farbe Signal aufwärts",
+      "pvFarbeShort": "Farbe Signal abwärts",
+      "flaeche": "Fläche zum Kurs",
+      "signale": "Signal am Trendwechsel"
     },
     "indWahl": {
       "mrAlles": "Alles",
@@ -6462,7 +6562,10 @@
       "linie": "Linie",
       "aus": "aus",
       "profil": "Profil (Balken)",
-      "zellen": "Zellen"
+      "zellen": "Zellen",
+      "pvStopPoc": "am vorigen POC",
+      "pvStopVa": "jenseits der vorigen Value Area",
+      "pvStopAtr": "ATR-Abstand"
     },
     "indAusgabe": {
       "delta": "Veränderung",
@@ -6803,7 +6906,13 @@
       "baender": "σ-Bänder: aus → ±1σ → ±1σ und ±2σ",
       "smiley": "Smiley wählen",
       "groesse": "Grösse",
-      "spitze": "Pfeilspitze am Ende"
+      "spitze": "Pfeilspitze am Ende",
+      "avwapLaedt": "AVWAP: lade Kerzen bis zum Anker …",
+      "avwapVor": "AVWAP: Die Börse liefert keine Kerzen bis zum Anker zurück",
+      "avwapFehler": "AVWAP: Kerzen bis zum Anker nicht erreichbar – neuer Versuch in 30 s",
+      "avwapZukunft": "AVWAP: Anker liegt nach der letzten Kerze – Linie beginnt, sobald die Zeit erreicht ist",
+      "profilLaedt": "Volumenprofil: lade Kerzen für den Bereich …",
+      "profilLeer": "Volumenprofil: keine Kerzen im Bereich"
     },
     "textEingeben": "Text:",
     "alleLoeschenFrage": "Eine Zeichnung auf {symbol} löschen (auch gesperrte, mit ihren Alarmen)? | {n} Zeichnungen auf {symbol} löschen (auch gesperrte, mit ihren Alarmen)?",
@@ -6836,13 +6945,13 @@
       "zahlen": "Quartalszahlen",
       "sitzungen": "Börsensitzungen",
       "info": {
-        "hebelzonen": "Hebelzonen sind ein MODELL: Aus dem Verlauf des Open Interest (offene Kontrakte) schätzt der Code, wo Positionen eröffnet wurden und bei welchem Kurs sie mit üblichem Hebel liquidiert würden. Unter dem Kurs liegen Long-Liquidationen — erreicht der Kurs sie, wird zwangsweise verkauft. Darüber liegen Short-Liquidationen — dort wird zwangsweise gekauft. Dichte Zonen ziehen den Kurs oft an und beschleunigen Bewegungen. Nur mit Binance als Marktdatenquelle.",
-        "liquidationen": "Liquidationen sind GEMESSEN: Zwangsschliessungen, die die Börse tatsächlich gemeldet hat, in USD je Kerze. Balken nach oben = Shorts wurden liquidiert (Kurs stieg), nach unten = Longs (Kurs fiel). Grosse Ausschläge markieren oft Erschöpfung einer Bewegung. Nur Futures, nur so weit zurück, wie die Aufzeichnung lief (höchstens 7 Tage).",
-        "zahlen": "Senkrechte Linie an jedem bekannten Meldezeitpunkt der Quartalszahlen (die letzten vier und der nächste), dazu als schwache Fläche das Zahlen-Fenster: ein Tag davor bis ein Tag danach — dieselbe Spanne, die Backtest und Papierbetrieb als Zahlen-Tage ausweisen. Der nächste Termin ist gestrichelt und als «voraussichtlich» gekennzeichnet, solange die Firma ihn nicht bestätigt hat. Termine von Yahoo Finance; sind sie unbekannt, zeichnet die Ebene nichts.",
-        "sitzungen": "Hinterlegt die Zeiten ausserhalb der regulären US-Börsensitzung (09:30–16:00 New Yorker Zeit, mit Sommerzeit und US-Feiertagen): türkis = vor- und nachbörslich (04:00–09:30, 16:00–20:00), grau = Nacht, kräftigeres Grau = Wochenende oder Feiertag. Der Future handelt dort weiter, aber dünn — Bewegungen in diesen Stunden haben weniger Umsatz hinter sich. Bis zur Zeiteinheit 4h; eine Kerze, die die reguläre Sitzung berührt, bleibt frei.",
-        "buchPerp": "Ruhende Limit-Orders im Binance-Futures-Buch, über die Zeit als Farbe hinter den Kerzen (dunkel → gelb = mehr Coins), rechts das aktuelle Buch: Käufe türkis, Verkäufe rot, die grössten mit Menge, USD-Wert und wie lange sie schon stehen. Die Mengen veröffentlicht Binance selbst (anonym, Summe je Preis); der Server hört dauernd den Änderungsstrom und kennt so auch Orders weit vom Kurs (±20 %). Grenzen: Orders können jederzeit gelöscht werden — grosse Wände weit weg verschwinden oft, wenn der Kurs näher kommt. Eine Order, die schon vor dem Start der Aufnahme lag und sich nie geändert hat, fehlt; nach einem Neustart füllt sich das Bild über Stunden. Nur Binance, nur BTC und ETH, nur bei eingeschalteter Aufzeichnung (Live-Analyse).",
+        "hebelzonen": "Hebelzonen sind ein MODELL: Aus dem Open-Interest-Verlauf (offene Kontrakte) schätzt der Code, wo Positionen eröffnet wurden und wo sie bei üblichem Hebel liquidiert würden. Unter dem Kurs liegen Long-Liquidationen (dort wird zwangsweise verkauft), darüber Short-Liquidationen (Zwangskäufe). Dichte Zonen ziehen den Kurs oft an und beschleunigen Bewegungen. Nur mit Binance als Marktdatenquelle.",
+        "liquidationen": "Liquidationen sind GEMESSEN: von der Börse tatsächlich gemeldete Zwangsschliessungen, in USD je Kerze. Balken nach oben = Shorts liquidiert (Kurs stieg), nach unten = Longs (Kurs fiel). Grosse Ausschläge markieren oft Erschöpfung einer Bewegung. Nur Futures, nur so weit zurück wie die Aufzeichnung (höchstens 7 Tage).",
+        "zahlen": "Senkrechte Linie an jedem bekannten Termin der Quartalszahlen (die letzten vier und der nächste), dazu als schwache Fläche das Zahlen-Fenster: ein Tag davor bis ein Tag danach — wie die Zahlen-Tage in Backtest und Papierbetrieb. Der nächste Termin ist gestrichelt und «voraussichtlich», bis die Firma ihn bestätigt. Termine von Yahoo Finance; ohne Termine zeichnet die Ebene nichts.",
+        "sitzungen": "Hinterlegt die Zeit ausserhalb der regulären US-Börsensitzung (09:30–16:00 New Yorker Zeit, inkl. Sommerzeit und US-Feiertage): türkis = vor-/nachbörslich (04:00–09:30, 16:00–20:00), grau = Nacht, kräftigeres Grau = Wochenende/Feiertag. Der Future handelt dann dünn weiter — Bewegungen haben weniger Umsatz hinter sich. Bis Zeiteinheit 4h; Kerzen, die die reguläre Sitzung berühren, bleiben frei.",
+        "buchPerp": "Ruhende Limit-Orders im Binance-Futures-Buch: im Verlauf als Farbe hinter den Kerzen (dunkel → gelb = mehr Coins), rechts das aktuelle Buch — Käufe türkis, Verkäufe rot, die grössten mit Menge, USD-Wert und Standdauer. Binance veröffentlicht die Mengen selbst (anonym, Summe je Preis); der Server hört den Änderungsstrom dauernd mit und sieht so auch Orders weit vom Kurs (±20 %). Grenzen: Orders können jederzeit gelöscht werden — ferne grosse Wände verschwinden oft, wenn der Kurs näher kommt. Unveränderte Orders von vor dem Aufnahmestart fehlen; nach einem Neustart füllt sich das Bild über Stunden. Nur Binance, nur BTC und ETH, nur mit eingeschalteter Aufzeichnung (Live-Analyse).",
         "buchSpot": "Dasselbe für das Binance-Spot-Buch — dort liegen viele der grossen Kaufwände (wer echte Coins kaufen will). Mit beiden Schaltern an werden Spot und Perp zusammengezählt.",
-        "orderbuch": "Linien an den Preisen, an denen im Orderbuch JETZT auffällig viel liegt — mindestens das 2,5-Fache der üblichen Menge in der Gegend und so viel, wie dort in etwa zwei Minuten gehandelt wird (Kaufwände türkis unter dem Kurs, Verkaufswände rot darüber; höchstens vier je Seite). Das Schild nennt den USD-Wert und wie viele Minuten Umsatz das ist — eine Wand von 10 min hält länger als eine von 2 min. Eine Auswahl der markanten Stellen, kein Verlauf: sie zeigt nicht, wie lange eine Wand schon steht. Bei BTC und ETH kommen die Linien aus der dauernden Buch-Aufzeichnung und reichen ±15 % um den Kurs — dort zeigt die Orderbuch-Heatmap dasselbe und dazu den Verlauf. Bei allen anderen Coins ist die Grundlage alle 10 Sekunden ein Schnappschuss des Buchs der gewählten Marktdatenquelle (Binance oder Bitget), der nur knapp um den Kurs reicht (bei grossen Coins oft weniger als 1 %); weiter weg sieht diese Ebene nichts. Grenzen: Orders können jederzeit gelöscht werden, grosse Wände verschwinden oft, wenn der Kurs näher kommt (Spoofing)."
+        "orderbuch": "Linien an Preisen mit JETZT auffällig viel im Orderbuch: mindestens das 2,5-Fache der üblichen Menge in der Gegend und so viel, wie dort in etwa zwei Minuten gehandelt wird (Kaufwände türkis unter, Verkaufswände rot über dem Kurs; höchstens vier je Seite). Das Schild nennt USD-Wert und Minuten Umsatz — eine 10-min-Wand hält länger als eine 2-min-Wand. Nur markante Stellen, kein Verlauf: wie lange eine Wand schon steht, zeigt sie nicht. BTC und ETH: Linien aus der dauernden Buch-Aufzeichnung (±15 % um den Kurs); dasselbe plus Verlauf zeigt die Orderbuch-Heatmap. Andere Coins: alle 10 Sekunden ein Schnappschuss des Buchs der gewählten Marktdatenquelle (Binance oder Bitget), nur knapp um den Kurs (bei grossen Coins oft unter 1 %) — weiter weg sieht diese Ebene nichts. Grenzen: Orders können jederzeit gelöscht werden, grosse Wände verschwinden oft, wenn der Kurs näher kommt (Spoofing)."
       },
       "buchPerp": "Orderbuch-Heatmap Perp (BTC/ETH)",
       "buchSpot": "Orderbuch-Heatmap Spot (BTC/ETH)"
@@ -6870,7 +6979,8 @@
         "linie": "Linien-Alarm",
         "zone": "Zonen-Alarm",
         "momentum": "Momentum-Alarm",
-        "lsob": "LSOB-Alarm"
+        "lsob": "LSOB-Alarm",
+        "indikator": "Indikator-Alarm"
       },
       "bedingung": "Auslösen, wenn der Kurs",
       "richtung": {
@@ -6942,6 +7052,48 @@
         "divGross": "Divergenzen an grossen Punkten",
         "divAlle": "allen Divergenzen"
       },
+      "indikator": {
+        "name": {
+          "rsi": "RSI",
+          "macd": "MACD",
+          "trendwaechter": "Trendwächter",
+          "profilverschiebung": "Profilverschiebung",
+          "zonenradar": "Zonenradar"
+        },
+        "menue": {
+          "rsi_zone": "Alarm: überkauft / überverkauft …",
+          "rsi_divergenz": "Alarm: RSI-Divergenz …",
+          "macd_kreuz": "Alarm: Kreuz mit Signallinie …",
+          "macd_null": "Alarm: Kreuz mit Nulllinie …",
+          "macd_divergenz": "Alarm: MACD-Divergenz …",
+          "trendwaechter_wechsel": "Alarm: Trendwechsel (Trendwächter) …",
+          "profilverschiebung_signal": "Alarm: Profilverschiebung …",
+          "zonenradar_luecke": "Alarm: neue Lücke (Zonenradar) …",
+          "zonenradar_block": "Alarm: neuer Block (Zonenradar) …",
+          "zonenradar_griff": "Alarm: Liquiditätsgriff (Zonenradar) …"
+        },
+        "ereignis": {
+          "rsi_zone": "Fallen unter die untere / Steigen über die obere Linie",
+          "rsi_divergenz": "Divergenz Kurs ↔ RSI",
+          "macd_kreuz": "Kreuz MACD-Linie mit Signallinie",
+          "macd_null": "Kreuz MACD-Linie mit Nulllinie",
+          "macd_divergenz": "Divergenz Kurs ↔ MACD",
+          "trendwaechter_wechsel": "Trend kippt (Linie wechselt die Seite)",
+          "profilverschiebung_signal": "Signal „Versch. ▲/▼“ (POC verlässt den vorigen Wertbereich)",
+          "zonenradar_luecke": "Neue Lücke entsteht",
+          "zonenradar_block": "Neuer Block entsteht (Bruch eines Swings)",
+          "zonenradar_griff": "Liquiditätsgriff (Docht über/unter Swing, Schluss zurück)"
+        },
+        "linien": "Linien unten / oben",
+        "unten": "Untere Linie (überverkauft, Long)",
+        "oben": "Obere Linie (überkauft, Short)",
+        "ausChart": "Länge und Divergenz-Arten wie der Indikator in diesem Chart.",
+        "vorgaben": "Einstellungen: Vorgaben des Indikators (RSI 14 bzw. MACD 12/26/9, reguläre Divergenzen).",
+        "hinweis": "Geprüft wird auf dem Server, auch bei geschlossener Seite — nur auf geschlossenen Kerzen, je Symbol, Zeiteinheit und Kerze höchstens eine Meldung. Long = RSI fällt unter die untere Linie, MACD kreuzt nach oben, bullische Divergenz; Short umgekehrt. Eine Divergenz meldet sich erst, wenn der Chart sie zeigt: fünf Kerzen nach ihrem zweiten Wendepunkt.",
+        "vorgabenNeu": "Einstellungen: Vorgaben des Indikators — mit dem Indikator im Chart angelegt gelten seine.",
+        "ausChartNeu": "Einstellungen wie der Indikator in diesem Chart.",
+        "hinweisNeu": "Geprüft wird auf dem Server, auch bei geschlossener Seite — nur auf geschlossenen Kerzen, je Symbol, Zeiteinheit und Kerze höchstens eine Meldung, mit derselben Rechnung wie der Indikator im Chart. Long = Trendwächter kippt aufwärts, Verschiebung ▲, Lücke/Block aufwärts, Griff unter einem Tief; Short umgekehrt. Ein Swing gilt erst einige Kerzen nach seinem Hoch/Tief (Swing-Länge) — Blöcke, Griffe und Profil-Signale melden sich deshalb nie vorher."
+      },
       "momentumHier": "Momentum-Alarm …",
       "lsobHier": "LSOB-Alarm auf diese Box …",
       "lsob": {
@@ -6973,9 +7125,19 @@
         "momentumTitel": "Momentum-Alarm",
         "momentum": "Signalpunkte des Momentum Radar — auf diesem Symbol oder ganzen Watchlists, mehrere Zeiteinheiten.",
         "lsobTitel": "LSOB-Alarm",
+        "rsiTitel": "RSI-Alarm",
+        "rsi": "RSI fällt unter/steigt über eine Linie oder bildet eine Divergenz — auch per Rechtsklick ins RSI-Fenster.",
+        "macdTitel": "MACD-Alarm",
+        "macd": "MACD kreuzt die Signal- oder Nulllinie oder bildet eine Divergenz — auch per Rechtsklick ins MACD-Fenster.",
         "lsob": "Retest oder neue Box des LSOB-Indikators — Symbol oder Watchlists. Auf eine einzelne Box: Rechtsklick auf die Box.",
         "linieTitel": "Linien- und Zonenalarm",
-        "linie": "Zeichnung im Chart auswählen → Glocke in der Stil-Leiste, oder Rechtsklick auf die Zeichnung."
+        "linie": "Zeichnung im Chart auswählen → Glocke in der Stil-Leiste, oder Rechtsklick auf die Zeichnung.",
+        "trendwaechterTitel": "Trendwächter",
+        "trendwaechter": "Meldet, wenn der Trendwächter kippt — auf Symbol oder Watchlists, mehrere Zeiteinheiten.",
+        "profilverschiebungTitel": "Profilverschiebung",
+        "profilverschiebung": "Meldet jedes Signal „Versch. ▲/▼“ — der Handel verlässt den Wertbereich des vorigen Swings.",
+        "zonenradarTitel": "Zonenradar",
+        "zonenradar": "Meldet eine neue Lücke, einen neuen Block oder einen Liquiditätsgriff."
       },
       "wischen": "Ausgelöste entfernen ({n})",
       "wischenTitel": "Alle Alarme löschen, die ausgelöst und sich deshalb selbst abgeschaltet haben (einmalige, LSOB-Box nach dem Bruch). Wiederholende und von Hand ausgeschaltete bleiben.",
@@ -7001,7 +7163,7 @@
       "hebelDuenn": "Hebelzonen: Modell, dünne Datenlage",
       "sollIstTreffer": "Hebelzonen Soll/Ist · Treffer {b} von {n} ({h} h)",
       "sollIstOhne": "Hebelzonen Soll/Ist · ohne Aufzeichnung",
-      "sollIstInfo": "Rechts je Preiszone ein Balken: rot = Longs (Zwangsverkäufe), türkis = Shorts (Zwangskäufe). Ohne „Abgeholte“ zeigt er nur, was laut Modell (aus dem Open Interest) JETZT noch offen ist — die erwarteten Liquidationen; was der Kurs schon abgeräumt hat, fällt weg. Mit „Abgeholte“: blass die ganze Vorhersage im Fenster (offen plus schon abgeräumt), kräftig, wie viel dort wirklich liquidiert wurde (eigene Aufzeichnung, Binance); ✓ bestätigt, ○ leer — nur für Zonen, die der Kurs durchlaufen hat, dazu die Trefferquote. In einer abgeholten Zone kann neue Masse entstehen, wenn dort wieder Positionen eröffnet werden. Das Ist ist relativ: Binance meldet höchstens eine Liquidation pro Sekunde.",
+      "sollIstInfo": "Rechts je Preiszone ein Balken: rot = Longs (Zwangsverkäufe), türkis = Shorts (Zwangskäufe).\nOhne „Abgeholte“: nur, was laut Modell (aus dem Open Interest) JETZT noch offen ist — erwartete Liquidationen; Abgeräumtes fällt weg.\nMit „Abgeholte“: blass die ganze Vorhersage im Fenster (offen plus abgeräumt), kräftig das tatsächlich Liquidierte (eigene Aufzeichnung, Binance); ✓ bestätigt, ○ leer — nur für durchlaufene Zonen, dazu die Trefferquote. Abgeholte Zonen können sich mit neuen Positionen wieder füllen. Das Ist ist relativ: Binance meldet höchstens eine Liquidation pro Sekunde.",
       "hebelKeine": "Hebelzonen: keine",
       "momentumTf": "Momentum nur auf 5m/15m/1h/4h/1d/1w",
       "titel": {
@@ -7029,7 +7191,7 @@
       "abgeholtAusTitel": "Abgeholte Zonen ausblenden — nur noch offene, erwartete Liquidationen zeigen"
     },
     "ki": {
-      "hinweis": "Die KI vermisst den sichtbaren Chart vollständig (Niveaus, Trendlinien, Zonen, Volumenprofile, Kanäle, höhere Zeiteinheit) und zeichnet nur, was jetzt zählt — gestrichelt; übernehmen macht es zu eigenen Zeichnungen. Mit geht ein Bild des sichtbaren Charts samt deinen Zeichnungen (nur an Anbieter, die Bilder verstehen) — ohne Kontowerte: Positionsrechner nur mit Liq-Linie und Warnung, Journal-Trades nur mit R, offene Positionen nur mit Long/Short (ohne Menge und Ergebnis).",
+      "hinweis": "Die KI vermisst den sichtbaren Chart (Niveaus, Trendlinien, Zonen, Volumenprofile, Kanäle, höhere Zeiteinheit) und zeichnet gestrichelt nur, was jetzt zählt; übernehmen macht daraus eigene Zeichnungen. Mit geht ein Bild des Charts samt deinen Zeichnungen (nur an Anbieter, die Bilder verstehen), ohne Kontowerte: Positionsrechner nur mit Liq-Linie und Warnung, Journal-Trades nur mit R, offene Positionen nur als Long/Short (ohne Menge und Ergebnis).",
       "bedingungen": "Bedingungen",
       "wenn": "Wenn",
       "vorschlaege": "Vorschläge",
@@ -7144,7 +7306,18 @@
     "indAktiv": "Aktiv in diesem Chart",
     "indHinzu": "Hinzufügen",
     "zeiteinheit": "Zeiteinheit",
-    "radarSchnell": {"titel": "Im Radar anzeigen", "welle": "Momentum", "fluss": "Geldfluss", "spot": "Spot", "futures": "Futures", "signale": "Signale"},
+    "tfRad": {
+      "favoriten": "Favoriten",
+      "fertig": "Fertig"
+    },
+    "radarSchnell": {
+      "titel": "Im Radar anzeigen",
+      "welle": "Momentum",
+      "fluss": "Geldfluss",
+      "spot": "Spot",
+      "futures": "Futures",
+      "signale": "Signale"
+    },
     "indGruppe": {
       "mrWelle": "Momentum",
       "mrFluss": "Geldfluss",
@@ -7182,7 +7355,13 @@
       "divergenz": "Divergenzen",
       "cvdQuelle": "CVD-Quelle",
       "cvdAnzeige": "Darstellung",
-      "cvdMa": "Signal-MA"
+      "cvdMa": "Signal-MA",
+      "zrLuecke": "Lücken",
+      "zrBlock": "Blöcke und Breaker",
+      "zrLiq": "Liquidität",
+      "zrBild": "Darstellung",
+      "pvKern": "Rechnung",
+      "pvBild": "Darstellung"
     },
     "indHilfe": {
       "mrAnsicht": "Schnellwahl: stellt die Schalter darunter in einem Griff. «Nur Geldfluss» zeigt Balken, Spot-Linie und 4h-Leiste ohne Welle und Signale.",
@@ -7306,6 +7485,16 @@
       "s_dopen": "Eröffnungskurs des Tages"
     },
     "mbox": {
+      "emaUeber": "Kurs über der EMA 50 (4h) — stützt Long",
+      "emaUnter": "Kurs unter der EMA 50 (4h) — stützt Short",
+      "emaUnbekannt": "EMA 50 (4h) noch unbekannt",
+      "swingHoch": "Swing-Hoch",
+      "swingTief": "Swing-Tief",
+      "trend": "Trend übergeordnet",
+      "trendAuf": "Aufwärts",
+      "trendAb": "Abwärts",
+      "trendGemischt": "uneinheitlich",
+      "tipTrend": "Übergeordneter Trend je Zeitebene (Woche, Tag, 4h), auf geschlossenen Kerzen. HH/HL = höheres Hoch/höheres Tief, LH/LL = tieferes Hoch/tieferes Tief — verglichen werden die letzten zwei bestätigten Swing-Punkte. Rechts die Lage des Kurses zur EMA 50 und EMA 200 (▲ darüber, ▼ darunter, — zu wenig Kerzen). «Aufwärts» oder «Abwärts» steht nur da, wenn Hochs, Tiefs und EMA 50 dasselbe sagen; sonst «uneinheitlich».",
       "titel": "Momentum Radar",
       "trenner": "Ziehen: Höhe der Box (Doppelklick: zurücksetzen)",
       "zu": "Box einklappen",
@@ -7324,9 +7513,9 @@
       "zNeutral": "neutral",
       "tipSwing": "Liest Tag, 4h und 1h. Zeigen mindestens zwei davon in dieselbe Richtung und keine dagegen, steht hier ein Setup. Das Urteil beschreibt den Markt, nicht den offenen Chart.",
       "tipDay": "Dasselbe für 15m und 5m, für den Handel innerhalb eines Tages. Welche Zeile die Kopfzeile bestimmt: bis 15m Day, darüber Swing.",
-      "tipHerkunft": "Rechts die Aufteilung des Handelsvolumens zwischen Perpetual und Spotmarkt. Links das Urteil: ein Signal ist erst die VERSCHIEBUNG des Verhältnisses gegen seinen Schnitt der letzten 200 Kerzen (1,5-mal so schief, drei Kerzen am Stück). „Spot-Anteil hoch\" sagt nichts über die Richtung — dahinter steht, ob der Spot kauft oder verkauft.",
+      "tipHerkunft": "Rechts die Aufteilung des Handelsvolumens zwischen Perpetual und Spotmarkt. Links das Urteil: ein Signal ist erst die VERSCHIEBUNG des Verhältnisses Futures zu Spot gegen seinen Schnitt der letzten 200 Kerzen — mehr als 1,15-mal so viel Futures wie üblich heisst „Futures ungewöhnlich hoch\", entsprechend weniger „Spot über üblich\". Gewertet wird nur, wenn auch Geld fliesst (Geldfluss mindestens ±5); sonst gilt die Aufteilung als normal. „Spot über üblich\" sagt nichts über die Richtung — dahinter steht, ob der Spot kauft oder verkauft.",
       "tipVwap": "Steht der Kurs über oder unter dem Wochen- und Monats-VWAP? Das Umfeld: der Radar sagt WANN, diese Zeile, ob das grosse Bild passt. Rechts der Geldfluss als Zahl (violett = Futures treiben).",
-      "tipStruktur": "BOS = Bruch eines Hochs/Tiefs IN Trendrichtung, CHoCH = Bruch GEGEN die bisherige Richtung. Dahinter das gebrochene Niveau, wie viele Kerzen her, und die Lage zur EMA50 — gerechnet auf 4h.",
+      "tipStruktur": "BOS = Bruch eines Hochs/Tiefs IN Trendrichtung, CHoCH = Bruch GEGEN die bisherige Richtung. Dahinter das gebrochene Niveau, wie viele Kerzen her, und die Lage zur EMA50 — gerechnet auf 4h. Maus über BOS/CHoCH: im Chart stehen das Niveau, das gebrochene Swing-Hoch/-Tief (Pfeil) und die Bruchkerze (Punkt).",
       "tipTf": "Wo steht die Welle dieser Zeitebene? Long-Zone unter −50, Short-Zone über +50 (Grenze einstellbar), „fast\" = 70 % des Weges dorthin. Gelesen nur über geschlossene Kerzen.",
       "zeitebenen": "Zeitebenen"
     },
@@ -7440,7 +7629,7 @@
       "zuruecksetzen": "Vorgaben"
     },
     "volumenBreite": "Breite nach Volumen",
-    "volumenBreiteInfo": "Die Körperbreite jeder Kerze folgt ihrem Volumen: viel Umsatz = breit, wenig = schmal. Wie bei TradingView: eine ruhige Kerze ist einen halben Kerzenabstand breit, die mit dem grössten Volumen im sichtbaren Bereich zwei Abstände (sie ragt über die Nachbarn), dazwischen im Verhältnis; beim Scrollen und Zoomen passt sich das an. Gilt für dieses Panel; auch oben in der Kopfleiste in der Kerzenansicht umschaltbar.",
+    "volumenBreiteInfo": "Die Körperbreite jeder Kerze folgt ihrem Volumen: viel Umsatz = breit, wenig = schmal. Wie bei TradingView: ruhige Kerze = halber Kerzenabstand, die volumenstärkste im sichtbaren Bereich = zwei Abstände (ragt über die Nachbarn), dazwischen anteilig; passt sich beim Scrollen und Zoomen an. Gilt für dieses Panel; auch in der Kopfleiste (Kerzenansicht) umschaltbar.",
     "kerzenArt": {
       "titel": "Kerzenansicht",
       "normal": "Kerzen",
@@ -7509,7 +7698,17 @@
       "waendeFern": "Orderbuch-Wände aus dem gesammelten Buch (±15 %, seit {seit})",
       "waendeFernKeine": "Orderbuch: keine Wand in ±15 % (gesammelt seit {seit})"
     },
-    "botHier": "Bot-Vorlage hier starten …"
+    "botHier": "Bot-Vorlage hier starten …",
+    "schild": {
+      "luecke": "Lücke",
+      "lueckeUm": "Lücke ↺",
+      "block": "Block",
+      "breaker": "Breaker",
+      "gleichHoch": "= Hochs",
+      "gleichTief": "= Tiefs",
+      "griff": "Griff",
+      "versch": "Versch."
+    }
   },
   "rechtliches": {
     "quellcodeText": "AutarkTrade ist freie Software (AGPL-3.0). Den Quellcode dieser Fassung gibt es hier:",
@@ -7676,7 +7875,9 @@
       "marktdatenAusText": "Öffentliche Marktdaten sind ausgeschaltet — {was} gibt es deshalb nicht.",
       "zuEinstellungen": "Einstellungen › Datenquellen",
       "ohneFreigabe": "{quelle}: abgeschaltet",
-      "ohneFreigabeText": "Die Nutzungsbedingungen dieser Quelle erlauben die automatische Nutzung nicht oder nur eingeschränkt. Sie läuft nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen)."
+      "ohneFreigabeText": "Die Nutzungsbedingungen dieser Quelle erlauben die automatische Nutzung nicht oder nur eingeschränkt. Sie läuft nur mit dem Schalter „Quellen mit eingeschränkten Nutzungsbedingungen\" (Einstellungen › Datenquellen).",
+      "eingestellt": "{quelle}: vom Anbieter eingestellt",
+      "eingestelltText": "Der Anbieter hat diese Schnittstelle selbst abgeschaltet. Die Funktion liefert nichts mehr, bis es einen Ersatz gibt."
     },
     "faehigkeit": {
       "kerzen": "Kerzen (Futures)",

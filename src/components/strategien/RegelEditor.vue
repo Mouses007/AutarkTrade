@@ -674,6 +674,14 @@ const sortiert = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1])
                                         </select>
                                     </div>
                                 </template>
+                                <template v-else-if="ind.type === 'trendWaechter'">
+                                    <div class="reihe">
+                                        <ZahlOderParam :ziel="ind" feld="period" :standard="10"
+                                            :titel="t('strategies.periodLabel')" :params="parameterNamen" @aendern="pruefen" />
+                                        <ZahlOderParam :ziel="ind" feld="mult" :standard="3" :schritt="0.1"
+                                            :titel="t('strategies.twMult')" :params="parameterNamen" @aendern="pruefen" />
+                                    </div>
+                                </template>
                                 <template v-else-if="['stochK','stochD'].includes(ind.type)">
                                     <div class="reihe">
                                         <ZahlOderParam :ziel="ind" feld="period" :standard="14"

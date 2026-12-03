@@ -81,6 +81,9 @@ Indikatoren (Feld "type"): ${BAUSTEINE.indikatoren.join(', ')}
     optional "basis": ${BAUSTEINE.bollBasis.join(' oder ')} (Vorgabe sma)
   - adx/plusDI/minusDI: "period" (Wilder)
   - stochK/stochD: "period", optional "smoothK" und "smoothD" (Vorgabe je 3)
+  - trendWaechter: "period" (ATR-Länge, üblich 10) und "mult" (Faktor, üblich 3) —
+    Stopplinie im ATR-Abstand: im Aufwärtstrend unter dem Kurs, im Abwärtstrend
+    darüber. Als Trendfilter: close gt (long) bzw. close lt (short) diese Linie.
 Auslöser (signal.type): ${BAUSTEINE.signale.join(', ')}
   - pivotHigh/pivotLow: "left" und "right" (Kerzen links/rechts zur Bestätigung)
   - crossUp/crossDown: "a" und "b" (zwei Referenzen, die sich kreuzen)

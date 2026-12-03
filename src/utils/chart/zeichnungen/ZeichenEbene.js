@@ -25,11 +25,16 @@ import {
 } from './geometrie.js'
 import { werkzeug, stilFuer, mindestPunkte, PFAD_MAX } from './werkzeuge.js'
 import { volumenprofil } from '../../../../shared/volumenprofil.js'
-import { ankerVwap } from '../../../../shared/indicators.js'
+import { ankerVwap, ankerVwapSummen } from '../../../../shared/indicators.js'
 import { rechnePosition } from '../../../../shared/tradeRechner.js'
 
 const ANKER = 5
-const TREFFER = 6
+const TREFFER_MAUS = 6
+// Am Finger grösser: eine 1-px-Linie mit ±6 px trifft man mit dem Daumen kaum
+const TREFFER_FINGER = 12
+// Erst ab dieser Bewegung wird aus Antippen ein Ziehen — sonst verschob jedes Fingerzittern die Zeichnung und speicherte das
+const ZIEH_AB_MAUS = 3
+const ZIEH_AB_FINGER = 8
 // Zeichnungen mit eigener Beschriftung: Doppelklick oder Klick aufs Label öffnet den Textstil
 const TEXT_TYPEN = ['text', 'horizontale', 'strahlH', 'rechteck', 'trendlinie', 'kanal', 'avwap', 'volprofil', 'pfeil']
 /** Werkzeuge, die mit Kerzenpreisen rechnen — im Indikator-Fenster gesperrt. */
@@ -60,8 +65,9 @@ export class ZeichenEbene {
      * @param {object} o.rueckruf      { neu, aendern, auswahl, werkzeugFertig, textBearbeiten, kiKlick }
      * @param {function} o.formatPreis
      */
-    constructor({ huelle, chart, serie, rueckruf, formatPreis }) {
+    constructor({ huelle, chart, serie, rueckruf, formatPreis, texte }) {
         this.huelle = huelle
+        this.texte = texte || {}
         this.chart = chart
         this.serie = serie
         this.rueckruf = rueckruf
@@ -247,7 +253,28 @@ export class ZeichenEbene {
         this.requestUpdate()
     }
 
+    /** Wartet das Profil mit diesen Punkten noch auf nachgeladene Kerzen? */
+    profilLaedt(pk) {
+        const von = Math.min(pk[0].t, pk[1].t), bis = Math.max(pk[0].t, pk[1].t)
+        const k = `${von}|${bis}`
+        return !!this._profilAngefragt?.has(k) && !this._profilKerzen?.has(k) && !this._profilFehler?.has(k)
+    }
+
+    /** Nachladen scheiterte (Netz): Hinweis „keine Kerzen", nach 30 s darf es neu fragen. */
+    profilKerzenFehler(von, bis) {
+        const k = `${von}|${bis}`
+        this._profilFehler ??= new Set()
+        this._profilFehler.add(k)
+        this.requestUpdate()
+        setTimeout(() => { this._profilFehler?.delete(k); this._profilAngefragt?.delete(k); this.requestUpdate() }, 30000)
+    }
+
     leereProfilKerzen() {
+        this._profilFehler?.clear()
+        this._avVorlauf?.clear()
+        this._avAngefragt?.clear()
+        this._avCache?.clear()
+        this._avFehler?.clear()
         this._profilKerzen?.clear()
         this._profilAngefragt?.clear()
         this._vpCache?.clear()
@@ -468,7 +495,7 @@ export class ZeichenEbene {
     bildPunkte(z, pk) {
         const s = z.stil || {}
         if (!s.fortlaufend || s.rechts || !this.zeiten.length) return pk
-        return fortlaufendePunkte(z.typ, pk, this.zeiten[this.zeiten.length - 1], (t) => this.zuL(t), s.skala === 'log')
+        return fortlaufendePunkte(z.typ, pk, this.zeiten[this.zeiten.length - 1], (t) => this.zuL(t), this.fenster == null && this.skala === 'log')
     }
 
     // ── Anker und Treffer ────────────────────────────────────────────────
@@ -507,6 +534,13 @@ export class ZeichenEbene {
                     { x: xa, y: ym }, { x: xb, y: ym }, { x: xm, y: ya }, { x: xm, y: yb },
                 ]
             }
+            case 'volprofil': {
+                // Übernommene KI-Profile tragen Preis 0 (nur ihr Zeitbereich zählt): Griffe dann auf
+                // Höhe der Profilmitte statt weit unter dem Bild (auf Log-Skala gar nicht definiert)
+                const vp = pk.some((q) => !(q.p > 0)) ? this.profilFuer(pk, stilFuer(z)) : null
+                const ym = vp ? Y((vp.oben + vp.unten) / 2) : 40
+                return pk.map((q) => ({ x: X(q.t), y: q.p > 0 ? Y(q.p) : ym }))
+            }
             // Pinsel: keine Anfasspunkte (bis zu 200 Punkte) — er wird nur als Ganzes verschoben
             case 'pinsel': return []
             // Smiley: kein Anker (er verdeckte das Gesicht) — gezogen wird es als Ganzes
@@ -539,7 +573,7 @@ export class ZeichenEbene {
         const reihe = [...offen.filter((z) => !z.gesperrt), ...offen.filter((z) => z.gesperrt)]
         const ausgewaehlt = reihe.find((z) => z.id === this.auswahlId)
         if (ausgewaehlt && !ausgewaehlt.gesperrt && this.vollstaendig(ausgewaehlt)) {
-            const a = this.ankerVon(ausgewaehlt, breite).findIndex((q) => q.x != null && q.y != null && Math.hypot(q.x - x, q.y - y) <= ANKER + 3)
+            const a = this.ankerVon(ausgewaehlt, breite).findIndex((q) => q.x != null && q.y != null && Math.hypot(q.x - x, q.y - y) <= ANKER + ((this._treffer || TREFFER_MAUS) > TREFFER_MAUS ? 9 : 3))
             if (a >= 0) return { z: ausgewaehlt, anker: a }
         }
         for (const z of reihe) if (this.trifft(z, x, y, breite)) return { z, anker: null }
@@ -561,6 +595,7 @@ export class ZeichenEbene {
     }
 
     trifftRoh(z, x, y, breite) {
+        const TREFFER = this._treffer || TREFFER_MAUS
         const pk = this.bildPunkte(z, this.punkteVon(z))
         const s = stilFuer(z)
         const X = (t) => this.zuX(t)
@@ -601,7 +636,9 @@ export class ZeichenEbene {
             case 'volprofil': {
                 const x1 = X(Math.min(pk[0].t, pk[1].t)), x2 = X(Math.max(pk[0].t, pk[1].t))
                 const vp = this.profilFuer(pk, s)
-                if (x1 == null || x2 == null || !vp) return false
+                if (x1 == null || x2 == null) return false
+                // Ohne Profil: der gestrichelte Rahmen (die beiden Senkrechten) ist die Klickfläche
+                if (!vp) return Math.abs(x - x1) <= TREFFER || Math.abs(x - x2) <= TREFFER
                 return imRechteck(x, y, x1, this.zuY(vp.oben), x2, this.zuY(vp.unten), TREFFER)
             }
             case 'fib': {
@@ -726,9 +763,13 @@ export class ZeichenEbene {
     // ── Bedienung ────────────────────────────────────────────────────────
     zeigerUnten(e) {
         if (e.button !== undefined && e.button !== 0) return
+        this._treffer = e.pointerType === 'touch' ? TREFFER_FINGER : TREFFER_MAUS
         const { x, y, innen, key } = this.lokal(e)
         if (key === undefined) return
-        this.setzeGeste(key)
+        // Fadenkreuz-Modus mit stehendem Kreuz: es bleibt in SEINEM Fenster, wo der Finger liegt, ist egal
+        // (sonst sprang es ins RSI-Fenster, sobald man unterhalb des Kerzenbereichs schob)
+        const kreuzModus = this.werkzeugTyp && this.fadenkreuzAn && e.pointerType === 'touch' && !werkzeug(this.werkzeugTyp)?.frei
+        if (!(kreuzModus && this.kreuz)) this.setzeGeste(key)
         // Werkzeuge, die mit Kerzenpreisen rechnen, gibt es im Indikator-Fenster nicht
         if (this.werkzeugTyp && this.fenster != null && NUR_KURS.includes(this.werkzeugTyp)) return
         if (this.werkzeugTyp && werkzeug(this.werkzeugTyp)?.frei) {
@@ -799,10 +840,10 @@ export class ZeichenEbene {
         }
         this.rueckruf.kiKlick?.(null)
         if (this.auswahlId !== t.z.id) { this.auswahlId = t.z.id; this.rueckruf.auswahl?.(t.z.id); this.requestUpdate() }
-        if (t.z.gesperrt) {
-            if (t.schild) { this.verschlucke = true; e.stopPropagation(); e.preventDefault(); this.oeffneEinstellungen(t.z) }
-            return
-        }
+        // Gesperrt: nur auswählen (die Stil-Leiste mit dem Schloss erscheint). Ein Klick auf Linie oder
+        // Beschriftung öffnet die Einstellungen NICHT — sonst gingen sie bei jedem versehentlichen
+        // Klick auf (Wunsch 25.11.2026); über „T" in der Stil-Leiste bleiben sie erreichbar.
+        if (t.z.gesperrt) return
         this.verschlucke = true
         e.stopPropagation()
         e.preventDefault()
@@ -811,10 +852,12 @@ export class ZeichenEbene {
             id: t.z.id, anker: t.anker, typ: t.z.typ,
             L0: this.chart.timeScale().coordinateToLogical(x), p0: this.vonY(y),
             orig: this.punkteVon(t.z).map((q) => ({ ...q })), bewegt: false, schild: !!t.schild, x0: x, y0: y,
+            schwelle: e.pointerType === 'touch' ? ZIEH_AB_FINGER : ZIEH_AB_MAUS,
         }
     }
 
     zeigerBewegt(e) {
+        if (!this.ziehen) this._treffer = e.pointerType === 'touch' ? TREFFER_FINGER : TREFFER_MAUS
         const { x, y, innen, key } = this.lokal(e)
         if (!this.strich && !this.alarmZug && !this.finger && !this.ziehen && !this.entwurf) {
             if (key === undefined) { if (this.fang) { this.fang = null; this.requestUpdate() } return }
@@ -859,6 +902,7 @@ export class ZeichenEbene {
         else if (this.fang) { this.fang = null; this.requestUpdate() }
         if (this.ziehen) {
             e.stopPropagation()
+            if (!this.ziehen.bewegt && Math.hypot(x - this.ziehen.x0, y - this.ziehen.y0) < this.ziehen.schwelle) return
             const neu = this.gezogen(x, y, e.shiftKey, this.magnetFuer(e))
             if (neu) {
                 this.ziehen.bewegt = true
@@ -921,8 +965,8 @@ export class ZeichenEbene {
         // pointercancel (Touch-Geste vom Browser übernommen, Fenster verliert den Fokus)
         // ist ein Abbruch, kein Loslassen — die halbe Ziehvorschau wurde sonst gespeichert.
         // Ein Klick aufs Label (kaum bewegt) ist kein Verschieben — sonst schöbe ein Zittern die Zeichnung
-        const { x: ux, y: uy } = this.lokal(e)
-        const nurGeklickt = z.schild && Math.hypot(ux - z.x0, uy - z.y0) < 4
+        // Antippen (unter der Zieh-Schwelle) setzt `bewegt` gar nicht erst
+        const nurGeklickt = z.schild && !z.bewegt
         if (z.bewegt && neu && e.type !== 'pointercancel' && !nurGeklickt) this.rueckruf.aendern?.(z.id, { punkte: neu })
         else {
             this.vorschau.delete(z.id)
@@ -1247,24 +1291,78 @@ export class ZeichenEbene {
     }
 
     /**
-     * Anchored VWAP ab dem Anker (zwischengespeichert). `ab` = Index der Kerze, in der
-     * der Anker liegt; `null`, wenn er vor den geladenen Kerzen liegt (`vor: true`) —
-     * dann gäbe es nur eine falsche Linie ab der ersten geladenen Kerze.
+     * Anchored VWAP ab dem Anker (zwischengespeichert). `ab` = Index der Kerze, ab der
+     * die Linie gezeichnet wird.
+     *
+     * Liegt der Anker vor den geladenen Kerzen (im 5m reichen 1000 Kerzen nur
+     * 3,5 Tage zurück), holt der Chart die Kerzen vom Anker bis zur ersten
+     * geladenen nach (`rueckruf.avwapVorlauf`). Ihre Summen gehen als Startwert
+     * in die Rechnung, die Linie beginnt dann an der ersten geladenen Kerze —
+     * mit dem richtigen Wert, nicht neu ab dort. Bis dahin `{ ab: null, laedt: true }`;
+     * reicht die Börse nicht bis zum Anker zurück, `{ ab: null, vor: true }`.
      */
     avwapFuer(pk, s) {
         const k = this.kerzen
         if (!k.length) return null
         const t0 = pk[0].t
+        const k0 = k[0].t
         const letzte = k[k.length - 1]
-        const schluessel = `av|${t0}|${s.baender || 0}|${k.length}|${k[0].t}|${letzte.t}|${letzte.c}|${letzte.v}`
+        const vorlauf = this._avVorlauf?.get(t0)
+        const schluessel = `av|${t0}|${s.baender || 0}|${k.length}|${k0}|${letzte.t}|${letzte.c}|${letzte.v}|${vorlauf ? vorlauf.bis + ':' + vorlauf.kerzen.length : '-'}`
         this._avCache ??= new Map()
         if (this._avCache.has(schluessel)) return this._avCache.get(schluessel)
+        // Anker nach dem Ende der laufenden Kerze (Klick rechts der Daten): es gibt noch nichts zu
+        // rechnen — sonst begänne die Linie mit jeder neuen Kerze von vorn bei der neuesten
+        const iv = k.length > 1 ? letzte.t - k[k.length - 2].t : 0
+        if (iv > 0 && t0 >= letzte.t + iv) return { ab: null, zukunft: true }
         let ab = null
         for (let i = k.length - 1; i >= 0; i--) if (k[i].t <= t0) { ab = i; break }
-        const av = ab == null ? { ab: null, vor: true } : { ab, ...ankerVwap(k, ab, { baender: Number(s.baender) || 0 }) }
+        let av
+        if (ab != null) av = { ab, ...ankerVwap(k, ab, { baender: Number(s.baender) || 0 }) }
+        else if (!vorlauf || vorlauf.bis < k0) {
+            this._avAngefragt ??= new Set()
+            const anfrage = `${t0}|${k0}`
+            // Netzfehler: Hinweis, nach 30 s ein neuer Versuch (nicht erst nach Symbol-/Zeiteinheit-Wechsel)
+            const fehler = this._avFehler?.get(anfrage)
+            if (fehler) {
+                if (Date.now() - fehler < 30000) return { ab: null, fehler: true }
+                this._avFehler.delete(anfrage)
+                this._avAngefragt.delete(anfrage)
+            }
+            // Nicht beim Ziehen des Ankers: sonst eine Anfrage je Mausbewegung — nach dem Loslassen
+            if (!this.ziehen && !this._avAngefragt.has(anfrage)) { this._avAngefragt.add(anfrage); this.rueckruf.avwapVorlauf?.(t0, k0) }
+            return { ab: null, laedt: true }
+        } else {
+            const vk = vorlauf.kerzen
+            let i0 = -1
+            for (let i = vk.length - 1; i >= 0; i--) if (vk[i].t <= t0) { i0 = i; break }
+            if (i0 < 0) av = { ab: null, vor: true }
+            else {
+                // Nur Kerzen, die ganz vor der ersten geladenen enden — gröbere
+                // Vorlauf-Kerzen sonst doppelt gezählt (nach Zurückscrollen).
+                const teil = vk.slice(i0).filter((x) => x.t + vorlauf.iv <= k0)
+                av = { ab: 0, ...ankerVwap(k, 0, { baender: Number(s.baender) || 0, start: ankerVwapSummen(teil) }) }
+            }
+        }
         if (this._avCache.size > 50) this._avCache.clear()
         this._avCache.set(schluessel, av)
         return av
+    }
+
+    /** Vorlauf eines AVWAP-Ankers liess sich nicht laden (Netz) — `avwapFuer` meldet es und fragt später neu. */
+    avwapVorlaufFehler(anker, bis) {
+        this._avFehler ??= new Map()
+        this._avFehler.set(`${anker}|${bis}`, Date.now())
+        this.requestUpdate()
+        setTimeout(() => this.requestUpdate(), 30500)
+    }
+
+    /** Vorlauf-Kerzen eines AVWAP-Ankers (`ChartPanel.ladeAvwapVorlauf`). */
+    setzeAvwapVorlauf(anker, vorlauf) {
+        this._avVorlauf ??= new Map()
+        if (this._avVorlauf.size > 20) this._avVorlauf.clear()
+        this._avVorlauf.set(anker, vorlauf)
+        this.requestUpdate()
     }
 
     /** Polylinie über die Kerzen ab `ab` (Werte je Kerze, `null` = Lücke). */
@@ -1289,9 +1387,10 @@ export class ZeichenEbene {
      * die Anker der Auswahl: die bleiben voll sichtbar, sonst fände man sie nicht.
      */
     zeichneEine(ctx, z, pk, breite, hoehe, ausgewaehlt) {
-        const d = Number(z.stil?.deckkraft)
+        const d = z.stil?.deckkraft == null || z.stil.deckkraft === '' ? NaN : Number(z.stil.deckkraft)
         ctx.save()
-        if (Number.isFinite(d) && d > 0 && d < 1) ctx.globalAlpha *= d
+        // Nie unter 10 % — auch nicht 0 aus einer alten Sicherung oder einem API-Aufruf: unsichtbar fände man sie nicht wieder
+        if (Number.isFinite(d) && d < 1) ctx.globalAlpha *= Math.max(0.1, d)
         // Je Zeichnung abgefangen: ein Fehler in einer soll die übrigen, den Entwurf und das Fadenkreuz nicht mitnehmen
         try { this.zeichneInhalt(ctx, z, pk, breite, hoehe, ausgewaehlt) } catch { /* diese eine fehlt im Bild */ } finally { ctx.restore() }
         if (ausgewaehlt) { try { this.zeichneAnker(ctx, z, breite) } catch { /* ohne Anker */ } }
@@ -1330,8 +1429,10 @@ export class ZeichenEbene {
                 const av = this.avwapFuer(pk, s)
                 if (!av) return
                 if (av.ab == null) {
-                    // Anker liegt vor den geladenen Kerzen: lieber sagen als falsch zeichnen
-                    this.beschriftung(ctx, 'AVWAP: Anker vor den geladenen Kerzen — weiter zurückscrollen', 6, 16, s.farbe, { hinten: 'rgba(0,0,0,0.55)' })
+                    // Anker vor den geladenen Kerzen: Vorlauf lädt noch, oder die Börse reicht nicht so weit — lieber sagen als falsch zeichnen
+                    const text = av.laedt ? this.texte.avwapLaedt : av.fehler ? this.texte.avwapFehler : av.zukunft ? this.texte.avwapZukunft : this.texte.avwapVor
+                    // Unten links neben dem Logo, nicht oben: dort liegt die Legende (Symbol, OHLC) und überdeckte den Text
+                    if (text) this.beschriftung(ctx, text, 56, hoehe - 14, s.farbe, { hinten: 'rgba(0,0,0,0.55)' })
                     return
                 }
                 const band = { ...s, breite: 1, strich: 'gestrichelt' }
@@ -1412,7 +1513,17 @@ export class ZeichenEbene {
             case 'volprofil': {
                 const x1 = X(Math.min(pk[0].t, pk[1].t)), x2 = X(Math.max(pk[0].t, pk[1].t))
                 const vp = this.profilFuer(pk, s)
-                if (fehlt(x1, x2) || !vp) return
+                if (fehlt(x1, x2)) return
+                if (!vp) {
+                    // Keine Kerzen (noch nicht geladen, Netzfehler, Bereich hinter der letzten Kerze):
+                    // Rahmen und Hinweis statt nichts — sonst liesse sich die Zeichnung nur noch über die Liste finden
+                    const farbe = !s.farbe || s.farbe.toLowerCase() === '#26a69a' ? HAUSFARBE : s.farbe
+                    this.linie(ctx, x1, 0, x1, hoehe, { farbe: mitAlpha(farbe, 0.5), breite: 1, strich: 'gestrichelt' })
+                    this.linie(ctx, x2, 0, x2, hoehe, { farbe: mitAlpha(farbe, 0.5), breite: 1, strich: 'gestrichelt' })
+                    const text = this.profilLaedt(pk) ? this.texte.profilLaedt : this.texte.profilLeer
+                    if (text) this.beschriftung(ctx, text, Math.min(x1, x2) + 4, 30, farbe, { hinten: 'rgba(0,0,0,0.45)' })
+                    return
+                }
                 const yo = Y(vp.oben), yu = Y(vp.unten)
                 if (fehlt(yo, yu)) return
                 // Kein Hintergrund und einfarbige Balken (Nutzerwunsch 22.10.2026): ein
@@ -1423,8 +1534,8 @@ export class ZeichenEbene {
                 const max = Math.max(...vp.zeilen.map((r) => r.summe))
                 const lang = Math.max(60, (x2 - x1) * 0.4)
                 // Eigene Deckkraft nur der Balken (Stil-Leiste, unter den Farben); Linien und Schilder bleiben
-                const bd = Number(s.balkenDeckkraft)
-                const balken = bd > 0 && bd < 1 ? Math.max(0.1, bd) : 1
+                const bd = s.balkenDeckkraft == null || s.balkenDeckkraft === '' ? NaN : Number(s.balkenDeckkraft)
+                const balken = Number.isFinite(bd) && bd < 1 ? Math.max(0.1, bd) : 1
                 for (let i = 0; i < vp.zeilen.length; i++) {
                     const r = vp.zeilen[i]
                     const ya = Y(r.bis), yb = Y(r.von)
@@ -1440,7 +1551,7 @@ export class ZeichenEbene {
                     if (fehlt(y)) return
                     this.linie(ctx, x1, y, ende, y, { farbe, breite: 1, strich })
                     // Die Linie selbst ist auch Klickfläche: ein Klick ohne Ziehen öffnet die Einstellungen wie ihre Beschriftung
-                    if (this._schildVon && this._schilder) this._schilder.push({ z: this._schildVon, x: Math.min(x1, ende), y: y - TREFFER, w: Math.abs(ende - x1), h: 2 * TREFFER })
+                    if (this._schildVon && this._schilder) this._schilder.push({ z: this._schildVon, x: Math.min(x1, ende), y: y - TREFFER_MAUS, w: Math.abs(ende - x1), h: 2 * TREFFER_MAUS })
                     this.beschriftung(ctx, `${text} ${this.formatPreis(p)}`, Math.min(ende, breite) - 4, y - 3, farbe, { rechtsbuendig: true, hinten: 'rgba(0,0,0,0.45)' })
                 }
                 if (s.marken !== false) {
@@ -1714,7 +1825,14 @@ export class ZeichenEbene {
             if (z.typ === 'horizontale' || z.typ === 'strahlH') aus.push(etikett(pk[0].p, s.farbe))
             else if (z.id === this.auswahlId) {
                 if (z.typ === 'position') { aus.push(etikett(pk[1].p, '#26a69a')); aus.push(etikett(pk[2].p, '#ff6960')); aus.push(etikett(pk[0].p, '#787b86')) }
-                else if (z.typ !== 'vertikale' && z.typ !== 'pinsel' && z.typ !== 'emoji') for (const q of pk) aus.push(etikett(q.p, '#29b6f6'))
+                else if (z.typ === 'avwap') {
+                    // Beim AVWAP zählt nur die Zeit; der Klickpreis ist zufällig — an der Achse steht sein Wert am Anker
+                    const av = this.avwapFuer(pk, s)
+                    if (av?.ab != null && Number.isFinite(av.vwap?.[av.ab])) aus.push(etikett(av.vwap[av.ab], '#29b6f6'))
+                } else if (z.typ !== 'vertikale' && z.typ !== 'pinsel' && z.typ !== 'emoji') {
+                    // Übernommene KI-Profile tragen Preis 0 (nur ihr Zeitbereich zählt)
+                    for (const q of pk) if (!(z.typ === 'volprofil' && !(q.p > 0))) aus.push(etikett(q.p, '#29b6f6'))
+                }
             }
         }
         // Fadenkreuz (Touch): sein Preis an der Achse — mit Magnet der Fangpreis, an dem der Punkt landet

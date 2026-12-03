@@ -72,7 +72,7 @@
  * detect() ist eine REINE Funktion: keine DB, kein Netz, kein Date.now().
  */
 
-import { pivotHighs, pivotLows, ema, obv, emaSerie, smaSerie, stochRsi, tagGesperrt, macd, sma } from './indicators.js'
+import { pivotHighs, pivotLows, ema, obv, emaSerie, smaSerie, stochRsi, tagGesperrt, macd, sma, trendWaechter } from './indicators.js'
 
 export const DETECTOR_VERSION = 1
 
@@ -86,6 +86,7 @@ export const INVALID_REASONS = {
     WOCHENTAG_GESPERRT: 'weekday_blocked',
     MACD_FILTER: 'macd_filter',
     MACRO_FILTER: 'macro_ma_filter',
+    TREND_WAECHTER: 'trend_guard_filter',
 }
 
 const params = [
@@ -171,6 +172,15 @@ const params = [
         options: [{ value: 'ema', labelKey: 'strategies.trendlinien_breakout.maEma' },
                   { value: 'sma', labelKey: 'strategies.trendlinien_breakout.maSma' }],
     },
+    // Trendwächter (ATR-Stopplinie, `trendWaechter`): Long nur, wenn die Signalkerze im
+    // Aufwärtstrend des Wächters schliesst, Short nur im Abwärtstrend.
+    // GEMESSEN 26.11.2026 (BTC/ETH/SOL, 4h und 1h, je zwei Jahre 2022–24 und 2024–26, 10/3):
+    // Ø R besser in 8 von 12 Läufen, Drawdown kleiner in 10 von 12 — aber 2022–24 auf 4h
+    // nicht bestätigt (BTC besser, ETH gleich, SOL schlechter), und profitabel wird dadurch
+    // kein Lauf, der es ohne nicht war. Er dämpft Verluste, schafft keine Kante. Vorgabe aus.
+    { key: 'trendWaechterFilter', type: 'boolean', default: false, group: 'confirm' },
+    { key: 'twLaenge', type: 'integer', default: 10, min: 2, max: 100, step: 1, group: 'confirm' },
+    { key: 'twFaktor', type: 'number', default: 3, min: 0.5, max: 10, step: 0.1, group: 'confirm' },
 
     // ── Struktur (Higher High / Lower Low) ────────────────────────
     { key: 'pivotLinks', type: 'integer', default: 5, min: 1, max: 30, step: 1, group: 'structure' },
@@ -397,6 +407,7 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [] }) {
         p.obvLaenge, p.emaSlow, p.stochRsiLaenge + p.stochLaenge,
         p.macdFilter !== 'aus' ? p.macdSlow + p.macdSignal : 0,
         p.macroFilter !== 'aus' ? p.macroLaenge : 0,
+        p.trendWaechterFilter ? 3 * p.twLaenge : 0,
     ) + p.pivotLinks + p.pivotRechts + 5
     if (!Array.isArray(candles) || candles.length < mindestens) {
         return { setups, events, diagnostics }
@@ -411,6 +422,9 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [] }) {
         : null
     const macdReihe = p.macdFilter !== 'aus'
         ? macd(candles, { fast: p.macdFast, slow: p.macdSlow, signal: p.macdSignal, line: p.macdLinie })
+        : null
+    const twRichtung = p.trendWaechterFilter
+        ? trendWaechter(candles, { period: p.twLaenge, mult: p.twFaktor }).richtung
         : null
     const hochs = pivotHighs(candles, p.pivotLinks, p.pivotRechts)
     const tiefs = pivotLows(candles, p.pivotLinks, p.pivotRechts)
@@ -471,6 +485,9 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [] }) {
                     : (long ? candles[i].c > m : candles[i].c < m)
                 if (!ok) { reject(INVALID_REASONS.MACRO_FILTER, key); continue }
             }
+
+            // Trendwächter: Richtung an der (geschlossenen) Signalkerze. Ohne Wert kein Handel.
+            if (twRichtung && twRichtung[i] !== (long ? 1 : -1)) { reject(INVALID_REASONS.TREND_WAECHTER, key); continue }
 
             if (macdReihe) {
                 const v = macdReihe[i]

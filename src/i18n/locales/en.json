@@ -241,7 +241,7 @@
     "alle": "Crypto and stocks",
     "krypto": "Crypto only",
     "aktien": "Stocks only",
-    "info": "Separates trades on stock futures and stock tokens from coins. Stocks behave differently (exchange hours, earnings), so a separate evaluation is worthwhile. Older trades are recognised via the list of titles; anything not listed there counts as crypto."
+    "info": "Separates trades on stock futures and stock tokens from coins. Stocks behave differently (exchange hours, earnings), so a separate evaluation is worthwhile. Older trades are recognised via the list of titles; anything missing there counts as crypto."
   },
   "options": {
     "daily": "Daily",
@@ -1248,15 +1248,15 @@
       "geminiImageModel": "Which Gemini image model paints the share card — the alternative to FLUX.\nBoth need their own key and are billed by that provider, not through the AI settings.",
       "liveRamp": "The colour scale of the order book heat map.\nViridis and Magma are perceptually uniform — equal colour steps mean equal differences in size. A rainbow scale is not, and there the eye invents edges where there are none.",
       "dbPort": "The default is 5432. If PostgreSQL runs in a container with a remapped port (often 5433 on a NAS), that is the port that belongs here, not the internal one.",
-      "boersenLinks": "Controls only WHICH links are shown — not whether a coin is actually listed there. Bitunix/Bitget/Pionex still only appear when the coin is actually listed there; the chart (formerly TradingView) always appears if checked.",
+      "boersenLinks": "Controls only WHICH links are shown — not whether a coin is listed there. Bitunix/Bitget/Pionex still only appear when the coin is listed there; the chart (formerly TradingView) always appears if checked.",
       "speicher": "Display only: database space per module, including indexes. Expand a row to see the individual tables. Recordings and screenshots grow fastest — automatic cleanup (retention) runs independently; this view shows whether it works.",
       "laermfilter": "Switches off the sources marked as noise: they are neither fetched nor displayed.\nActs at fetch time — items already stored stay put. Not to be confused with the quiet filter below, which filters by words.",
       "wortfilter": "Filters by keyword rather than by source: items containing one of the words disappear from the list and the briefing.\nActs at display time, not at fetch time — so changing the word list retroactively changes what you see.",
-      "fokusfilter": "The mirror image of the quiet filter: instead of excluding, it only lets through items that contain one of the keywords — e.g. 'Bitcoin' and 'BTC' for a pure BTC focus.\nLeft empty means 'no focus', not 'nothing gets through'. One of the fields a News Profile (under AI · News) captures.",
-      "newsProfile": "A profile captures, at creation, exactly the values currently set on this page — rhythm, topics, length, model choice, mail recipient, exclude/focus filters, and which sources are active.\n'Apply' writes all of that back; the mail recipient and model choice visibly change along with it if the profile differs — no silent switch.",
+      "fokusfilter": "The mirror image of the quiet filter: instead of excluding, it only lets through items containing one of the keywords — e.g. 'Bitcoin' and 'BTC' for a pure BTC focus.\nEmpty means 'no focus', not 'nothing gets through'. One of the fields a News Profile (under AI · News) captures.",
+      "newsProfile": "A profile captures, at creation, exactly the values currently set on this page — rhythm, topics, length, model choice, mail recipient, exclude/focus filters and active sources.\n'Apply' writes all of that back; if mail recipient or model choice differ in the profile, they visibly change along — no silent switch.",
       "mailSicherheit": "TLS encrypts from the first second (port 465); STARTTLS begins unencrypted and switches over (port 587).\nWhich one works is decided by the provider. Gmail and Outlook also need an app password — the normal account password is rejected for SMTP.",
-      "newsRhythmus": "When the briefing is written by itself: daily, weekly, on selected weekdays (e.g. Mon–Fri or Mon/Wed/Fri) or not at all.\n\"On selected days\": the briefing is written only on the chosen days at the set hour and covers the time since the previous chosen day — so after Mon–Fri, Monday also covers the weekend.\n\"Manual only\" does not mean never — the interim notes below run independently, and the button on the news page always works.",
-      "mailSchrift": "Applies to the text of notification e-mails. A mailbox has no browser-style zoom — the size is fixed when the mail is sent and cannot be changed while reading.\nChanges take effect with the next mail; use \"Send test mail\" to see the result right away."
+      "newsRhythmus": "When the briefing is written by itself: daily, weekly, on selected weekdays (e.g. Mon–Fri or Mon/Wed/Fri) or not at all.\n\"On selected days\": only on the chosen days at the set hour, each covering the time since the previous chosen day — so with Mon–Fri, Monday also covers the weekend.\n\"Manual only\" does not mean never: the interim notes below run independently, and the button on the news page always works.",
+      "mailSchrift": "Applies to the text of notification e-mails. A mailbox has no browser-style zoom — the size is fixed when sent and cannot be changed while reading.\nChanges take effect with the next mail; use \"Send test mail\" to see the result right away."
     },
     "secretKeyLabel": "Secret Key",
     "possibleCausesLabel": "Possible causes:",
@@ -1393,7 +1393,7 @@
     "profilBildUnlesbar": "The picture cannot be read.",
     "esp32HauptLabel": "Main key (phone app, widget, desklet)",
     "modeAktien": "Stocks (work in progress)",
-    "modeAktienInfo": "Enables the crypto ↔ stocks switch in the header and syncs twice a day which stocks are tradable at Binance, Bitget, Bitunix, Pionex and Bitpanda.\nThe «Stocks» market has so far: newcomer radar, stock radar, the instrument list with a page per instrument (price, key figures, analysts) and the chart with its own layouts and watchlists. The market radar still shows crypto data.\nOnly public lists and prices are read; key figures come from Yahoo Finance and need the switch «Sources with restricted terms of use».\nOff: the switch and the stock pages disappear, nothing is fetched, and backtest, paper trading and chart treat every symbol as a coin again (no exchange sessions, no split adjustment).",
+    "modeAktienInfo": "Enables the crypto ↔ stocks switch in the header and syncs twice a day which stocks are tradable at Binance, Bitget, Bitunix, Pionex and Bitpanda.\nThe «Stocks» market so far: newcomer radar, stock radar, the instrument list with a page per instrument (price, key figures, analysts) and the chart with its own layouts and watchlists. The market radar stays on crypto data.\nOnly public lists and prices are read; key figures from Yahoo Finance need the switch «Sources with restricted terms of use».\nOff: switch and stock pages disappear, nothing is fetched; backtest, paper trading and chart treat every symbol as a coin again (no exchange sessions, no split adjustment).",
     "sprache": {
       "titel": "Voice input",
       "einleitung": "How the microphone in the AI chats (coach, chart chat, bot planner) turns speech into text.",
@@ -3143,6 +3143,8 @@
     "ind_minusDI": "−DI (downward pressure)",
     "ind_stochK": "Stochastic %K",
     "ind_stochD": "Stochastic %D",
+    "ind_trendWaechter": "Trend Guard (ATR stop line)",
+    "twMult": "factor",
     "macdFast": "fast",
     "macdSlow": "slow",
     "macdSignalP": "signal",
@@ -3270,6 +3272,9 @@
       "macroKurs": "Price above/below the slow line",
       "macroLaenge": "Length of the slow line",
       "macroTyp": "Type of slow line",
+      "trendWaechterFilter": "Only with the Trend Guard (long above, short below the line)",
+      "twLaenge": "Trend Guard: ATR length",
+      "twFaktor": "Trend Guard: factor",
       "ausbruchFarbe": "Breakout candle must close in direction (green/red)"
     },
     "reason_no_pivot_anchor": "No confirmed higher high / lower low as anchor",
@@ -3280,6 +3285,7 @@
     "reason_weekday_blocked": "Entry fell on a blocked weekday",
     "reason_macd_filter": "Rejected by the MACD filter",
     "reason_macro_ma_filter": "Against the higher-level trend",
+    "reason_trend_guard_filter": "Against the Trend Guard",
     "reason_phantom_window_edge": "Phantom: level was already consumed (detector bug up to v1, cleaned up)",
     "set_and_forget": {
       "groupZones": "Zones",
@@ -3398,7 +3404,52 @@
     "reason_htf_data_missing": "Higher-timeframe candles missing",
     "reason_no_zone_at_price": "No zone at the price",
     "reason_no_target_zone": "No target zone in the trade direction",
-    "reason_entry_before_confirm": "Entry before confirmation"
+    "reason_entry_before_confirm": "Entry before confirmation",
+    "profilverschiebung": {
+      "swingLaenge": "Swing length (candles per side)",
+      "zeilen": "Profile rows",
+      "vaProzent": "Value area (%)",
+      "minKerzen": "Minimum candles in running section",
+      "trendWaechterFilter": "Only with the Trend Guard (long above, short below the line)",
+      "twLaenge": "Trend Guard: ATR length",
+      "twFaktor": "Trend Guard: factor",
+      "direction": "Direction",
+      "dirBoth": "Long and short",
+      "dirLong": "Long only",
+      "dirShort": "Short only",
+      "scanWindowCandles": "Search window (candles)",
+      "stopArt": "Stop",
+      "stopPoc": "at previous POC",
+      "stopVa": "beyond previous value area",
+      "stopAtr": "Stop distance (× ATR, ATR stop)",
+      "stopPufferAtr": "Stop buffer (× ATR)",
+      "tpRR": "Target (R)",
+      "breakEvenAtR": "Break-even from (R)",
+      "maxHoldCandles": "Max. holding time (candles, 0 = none)",
+      "stopAtrOpt": "ATR distance"
+    },
+    "zonen_ruecklauf": {
+      "zonenArt": "Zones",
+      "artBeide": "Gaps and blocks",
+      "artLuecke": "Gaps only",
+      "artBlock": "Blocks only",
+      "swingLaenge": "Swing length (candles per side)",
+      "minHoeheAtr": "Minimum zone height (× ATR)",
+      "trendWaechterFilter": "Only with the Trend Guard (long above, short below the line)",
+      "twLaenge": "Trend Guard: ATR length",
+      "twFaktor": "Trend Guard: factor",
+      "direction": "Direction",
+      "dirBoth": "Long and short",
+      "dirLong": "Long only",
+      "dirShort": "Short only",
+      "maxWarteKerzen": "Limit valid (candles)",
+      "scanWindowCandles": "Search window (candles)",
+      "stopPufferAtr": "Stop buffer beyond zone (× ATR)",
+      "tpRR": "Target (R)",
+      "breakEvenAtR": "Break-even from (R, 0 = off)",
+      "maxHoldCandles": "Max. holding time (candles, 0 = none)"
+    },
+    "reason_zone_too_small": "Zone too small (below minimum height)"
   },
   "levmap": {
     "title": "Liquidation zones",
@@ -3576,7 +3627,7 @@
       "oiDelta": "OI 24h",
       "priceDelta": "Price 24h",
       "source": "Binance account ratio for {symbol} (hourly, 48 hours) — only available with Binance as market data source. It counts ACCOUNTS, not capital — a whale weighs the same as a tiny account. Together with open interest and price it yields the reading below.",
-      "info": "How many accounts sit long vs. short, together with the change in open interest and price.\nIt counts accounts, not capital — the ratio mostly reflects retail. A skewed ratio plus growing OI means one side is loading up and getting vulnerable to a reversal."
+      "info": "How many accounts sit long vs. short, plus the change in open interest and price.\nIt counts accounts, not capital — the ratio mostly reflects retail. Skewed ratio plus growing OI: one side is loading up and getting vulnerable to a reversal."
     },
     "rsi": {
       "title": "RSI heatmap",
@@ -3597,7 +3648,7 @@
       "sourceMcap": "Wilder RSI(14) from closed candles of the selected market data source. Each dot is one market, ordered left to right by market cap (CoinGecko). The dashed line is the average — it shows whether a reading fits the market or fights it. Clicking a dot sets the symbol for the live views.",
       "ownHint": "Only the markets you traded yourself over the last 90 days",
       "openBoerse": "→ Open on {boerse}",
-      "info": "How overbought or oversold each individual market is right now.\nThe dashed line is the average — and it is the real yardstick here: an oversold coin while the average is low is not its own story, it's just the whole market."
+      "info": "How overbought or oversold each market is right now.\nThe dashed line is the average and the real yardstick: an oversold coin while the average is low is not its own story, it's just the whole market."
     },
     "markt": {
       "title": "Market overview",
@@ -3628,7 +3679,7 @@
       "band_grund": "Basement",
       "caveat": "This is a curve fitted to the past, not a forecast. The bands shift with every new price — what reads as \"cheap\" today may be the middle in a year. Useful as a multi-year mood gauge, not as a trading signal.",
       "params": "ln(price) ≈ {a} · ln(days since genesis) + {b}, residual spread {s}, {n} points",
-      "info": "Where the Bitcoin price sits long-term relative to its historical range, from \"sell-off\" to \"bubble\".\nThe bands shift with every new price — what reads as \"cheap\" today can be the middle in a year. A mood gauge across years, too coarse for a single trading decision.",
+      "info": "Where the Bitcoin price sits long-term within its historical range, from \"sell-off\" to \"bubble\".\nThe bands shift with every new price — \"cheap\" today can be the middle in a year. A mood gauge across years, too coarse for single trading decisions.",
       "seit": "Price series from {datum} (daily candles of the market data source). The series from 2009 (blockchain.info) only runs with the \"sources with restricted terms of use\" switch (Settings › Data sources) — over the shorter span the curve comes out flatter."
     },
     "top": "Top",
@@ -3677,7 +3728,7 @@
       "domFromPrice": "from price moves",
       "domHint": "Dominance on its own cannot be read: it rises even when only prices fall. Only the split shows whether money actually moved.",
       "source": "Stablecoin flow is the change in USDT and USDC supply (CoinGecko, your own key) — deliberately not \"USDT dominance\", which rises mechanically whenever crypto falls and then merely repeats the price drop. Inflow or outflow shows real money entering or leaving the market. The dominance decomposition uses total market cap from our own daily CoinGecko snapshots and appears once enough days have been recorded.",
-      "info": "The view from outside the crypto market: US equity futures, the dollar index, stablecoin flow.\nThe headline is the CORRELATION BTC↔Nasdaq, not the price. Colour shows tailwind or headwind FOR crypto — a rising dollar is therefore red, even though the dollar itself is \"up\".\nEquities and the dollar come from Yahoo Finance and only run with the \"sources with restricted terms of use\" switch (Settings › Data sources); without it the stablecoin flow remains.",
+      "info": "The view from outside the crypto market: US equity futures, the dollar index, stablecoin flow.\nThe headline is the CORRELATION BTC↔Nasdaq, not the price. Colour shows tailwind or headwind FOR crypto — a rising dollar is therefore red.\nEquities and the dollar come from Yahoo Finance and need the \"sources with restricted terms of use\" switch (Settings › Data sources); otherwise only the stablecoin flow remains.",
       "indizesEntfernt": "Equity futures and dollar index off (Yahoo Finance, \"sources with restricted terms of use\" switch (Settings › Data sources))",
       "domWaechst": "The stablecoin dominance decomposition appears once our own daily snapshots of the total market have two points about 30 days apart.",
       "sourceMitIndizes": "Equities as FUTURES (ES/NQ/RTY), not cash indices: the index stands still overnight and on weekends while the future trades nearly around the clock — only that makes the comparison with the non-stop crypto market honest. Colour shows tailwind or headwind FOR CRYPTO, not the direction of the market itself: a rising dollar is therefore red. Stablecoin flow is the change in USDT and USDC supply — deliberately not \"USDT dominance\", which rises arithmetically whenever crypto falls and merely restates the price drop. Inflow or outflow, by contrast, shows real money entering or leaving the market. The Russell 2000 sits next to the Nasdaq as a cross-check: if both move together it is a liquidity or rates move that reaches crypto too; if only the Nasdaq moves it is rotation into a few large caps and rarely carries over.",
@@ -3783,12 +3834,12 @@
       "worst": "Weakest",
       "summary": "{besser} of {n} large altcoins beat Bitcoin over {tage} days. BTC itself: {btc}.",
       "source": "Computed from daily candles of the market data source for the largest coins with a perpetual market (selected by CoinGecko market cap), measured against BTC over the same window. The 25 and 75 thresholds come from the original index — they are set, not derived. Clicking a row sets the symbol for the live views.",
-      "info": "Whether altcoins or Bitcoin itself are currently leading the market.\nAbove 75 = altcoin season (alt longs have a tailwind), below 25 = bitcoin season (alts often lag BTC then, even while rising). The thresholds are set, not derived.",
+      "info": "Whether altcoins or Bitcoin are currently leading the market.\nAbove 75 = altcoin season (alt longs have a tailwind), below 25 = bitcoin season (alts often lag BTC then, even while rising). The thresholds are set, not derived.",
       "basisUmsatz": "Without a CoinGecko key: counting the 50 highest-volume perpetuals instead of the 50 largest coins."
     },
     "bewertung": {
       "title": "Bitcoin valuation",
-      "info": "Where the Bitcoin price stands measured against its own history.\nIt is compared with three prices: realized price (average cost basis of all coins), the 200-week average and the cost basis of short-term holders. The rank says on what percentage of past days Bitcoin was valued lower.\nA placement in the past, not a forecast.",
+      "info": "Where the Bitcoin price stands measured against its own history.\nCompared with realized price (average cost basis of all coins), the 200-week average and the cost basis of short-term holders. The rank: on what percentage of past days Bitcoin was valued lower.\nA placement in the past, not a forecast.",
       "wartet": "Fetching data",
       "hoeher": "Valued higher on {pct} % of days since {jahr}",
       "ohneGesamt": "The overall value follows once the long-term series are in",
@@ -3841,7 +3892,7 @@
       "premiumLang": "Coinbase premium (BTC)",
       "premiumStand": "As of {tag}: {wert} · 7-day average {w7} · 30-day {w30}.",
       "premiumInfo": "Above zero, buyers on Coinbase pay more than on Binance — demand from the US. A single day says little; the sign over several days is what counts.",
-      "info": "How much Bitcoin institutions hold through spot ETFs, and whether daily flows are adding to or draining that.\nShows whether big money is currently building or reducing its position — a sustained multi-day outflow carries more weight than a single red day.\nAlso shows the daily flow of the Ethereum ETFs and the Coinbase premium: whether BTC is pricier on Coinbase than on Binance."
+      "info": "How much Bitcoin institutions hold through spot ETFs, and whether daily flows are adding or draining.\nShows whether big money is currently building or reducing its position — a multi-day outflow weighs more than a single red day.\nAlso the daily flow of the Ethereum ETFs and the Coinbase premium: whether BTC is pricier on Coinbase than on Binance."
     },
     "wal": {
       "title": "Whale Moves",
@@ -3855,7 +3906,7 @@
         "aus": "Away from an exchange — potential accumulation",
         "unbekannt": "Direction unknown"
       },
-      "info": "Large crypto transactions from our own Telegram sources (Whale Alert, Lookonchain, …), detected automatically — no extra network call.\nRed = movement toward an exchange (potential sell pressure), green = movement away from an exchange (potential accumulation). Wallet-to-wallet moves stay grey because the direction isn't guessed there.\nTelegram only runs with the \"sources with restricted terms of use\" switch (Settings › Data sources) — Telegram prohibits reading public channels this way; without the switch the tile says \"off\"."
+      "info": "Large crypto transactions, detected automatically from our own Telegram sources (Whale Alert, Lookonchain, …) — no extra network call.\nRed = toward an exchange (potential sell pressure), green = away from an exchange (potential accumulation), grey = wallet to wallet (direction isn't guessed).\nTelegram only runs with the \"sources with restricted terms of use\" switch (Settings › Data sources), since Telegram prohibits reading public channels this way; otherwise the tile shows \"off\"."
     },
     "status_aus": "Source off",
     "mcapErsatz": "Market cap needs your own CoinGecko key — sorted by 24h volume instead."
@@ -4939,7 +4990,7 @@
       "autoRest": "{n} automatic runs left today",
       "autoDeckel": "Daily cap reached — button only until tomorrow",
       "autoNurSitzung": "Only runs while a session has been started.",
-      "info": "The tile for the trading day: what is left to be had this afternoon?\nIt reads different numbers than the overall situation — the day range and how much of a usual range is already used up, marks from the previous day, session VWAP, session phase, upcoming events, mechanics on 15 minutes and 1 hour, live liquidations.\nIt states conditions (\"holds as long as …\") and marks at which the reading becomes void — but no entries, exits or price targets."
+      "info": "The tile for the trading day: what is left to be had this afternoon?\nIt reads different numbers than the overall situation: the day range and how much of a usual range is used up, previous-day marks, session VWAP, session phase, upcoming events, mechanics on 15 min and 1 h, live liquidations.\nIt states conditions (\"holds as long as …\") and marks at which the reading becomes void — no entries/exits, no price targets."
     },
     "ansicht": {
       "raster": "Grid",
@@ -4989,7 +5040,7 @@
       "warn_fomc": "FOMC decision",
       "warn_schluss": "US close, market-on-close",
       "warn_cme": "CME break, thin books",
-      "info": "Which trading session is running, and how long until the next important market mark — US open, FOMC, US close.\nThese windows are often the most volatile and expensive moments to enter or exit; knowing them lets you close a position deliberately before one, or open after."
+      "info": "Which trading session is running and how long until the next important market mark — US open, FOMC, US close.\nThese windows are often the most volatile and expensive moments to enter or exit; knowing them lets you close a position deliberately before one, or open after."
     },
     "start": "Start live trading",
     "sitzung": {
@@ -5024,7 +5075,7 @@
       "keineKerzen": "No candles in range",
       "alt": "{min} min old",
       "verzoegertCa": "approx. {min} min delayed",
-      "info": "How US equity futures and the dollar are moving right now, while crypto keeps trading.\nCrypto often tracks the risk appetite of traditional markets — falling futures and a rising dollar are usually headwinds, even while the crypto price itself still looks calm.\nThe candles come from Yahoo Finance and only run with the \"sources with restricted terms of use\" switch (Settings › Data sources); without it the card says \"off\"."
+      "info": "How US equity futures and the dollar are moving while crypto keeps trading.\nCrypto often tracks the risk appetite of traditional markets — falling futures and a rising dollar are usually headwinds, even while the crypto price still looks calm.\nCandles from Yahoo Finance, only with the \"sources with restricted terms of use\" switch (Settings › Data sources); otherwise the card shows \"off\"."
     },
     "liq": {
       "title": "Liquidations (live)",
@@ -5040,7 +5091,7 @@
       "keinSammelstrom": "Collector off: only individually recorded symbols deliver events.",
       "quellenHinweis": "Binance throttles to one event per second per symbol — a sample, not a full count. Bybit does not throttle.",
       "bybitStill": "Bybit has not delivered anything yet",
-      "info": "The most recent forced liquidations in real time — what the market is flushing out right now.\nA sudden burst on one side (many longs or many shorts in quick succession) often marks the exact moment a move runs out of fuel."
+      "info": "The most recent forced liquidations in real time — what the market is flushing out right now.\nA sudden burst on one side (many longs or shorts in quick succession) often marks the exact moment a move runs out of fuel."
     },
     "bookmapKopf": {
       "pause": "Pause",
@@ -5064,7 +5115,7 @@
       "korFehlt": "stability unknown",
       "korTitel": "Rank correlation with the previous run: 1 = the order repeats, 0 = it changes completely. It measures persistence, not accuracy — with hourly runs it is high by construction because the candles overlap. Whether the list is any good is shown by the outcome tracking in Coin Radar → history.",
       "waehlen": "Set {s} as this window's symbol",
-      "info": "The ten highest-scoring perpetuals from the last completed coin radar run. This tile only reads — it never triggers a run.\nScore 0–100 from movement, participation, trend and cost; ATR is the average range of one candle of the main timeframe (default 1 h) as a percentage of price, RVOL the volume of the last candle against the average of the 20 before. Clicking a row sets the symbol for the whole window."
+      "info": "The ten top-scoring perpetuals of the last completed coin radar run. This tile only reads, it never starts a run.\nScore 0–100 from movement, participation, trend and cost; ATR = average candle range of the main timeframe (default 1 h) in % of price, RVOL = volume of the last candle against the average of the 20 before. Clicking a row sets the symbol for the whole window."
     },
     "kalender": {
       "title": "Events",
@@ -5079,7 +5130,7 @@
       "impact_medium": "medium impact",
       "impact_low": "low impact",
       "impact_holiday": "holiday",
-      "info": "When the next important economic release is due, with a countdown — from the calendars of the Federal Reserve, the U.S. Bureau of Economic Analysis and Eurostat. With the \"sources with restricted terms of use\" switch (Settings › Data sources) ForexFactory is added.\nA high-impact event is a good reason not to open a new position just before it — the move afterwards is often too fast for a clean entry."
+      "info": "Next important economic release with a countdown — from the calendars of the Federal Reserve, the U.S. Bureau of Economic Analysis and Eurostat; with the \"sources with restricted terms of use\" switch (Settings › Data sources) also from ForexFactory.\nJust before a high-impact event, better not open a new position — the move afterwards is often too fast for a clean entry."
     },
     "positionen": {
       "title": "Positions & plan",
@@ -5112,7 +5163,7 @@
       "hinweis": "Applies immediately in the tiles and on the standalone Liquidity and Liquidations pages alike — it is the same map, not a copy."
     },
     "bookmap": {
-      "info": "Binance's order book in real time as a heat map: where liquidity sits and where it suddenly disappears.\nA wall that appears just ahead of the price and pulls away again is often not real interest but bait — liquidity that stays put once the price reaches it is more trustworthy."
+      "info": "Binance's order book in real time as a heat map: where liquidity sits and where it suddenly disappears.\nA wall that appears just ahead of the price and pulls away again is often bait rather than real interest — liquidity that stays put once the price reaches it is more trustworthy."
     },
     "hebelkarte": {
       "info": "A model of where leveraged positions would be liquidated — a map of the other side's stops.\nClusters of liquidation prices often act like a magnet: the price gets drawn toward them because triggering them creates fresh movement of its own."
@@ -5139,7 +5190,7 @@
     },
     "momentum": {
       "title": "Momentum Radar",
-      "info": "A WaveTrend wave on six timeframes, cross-checked with volume-weighted money flow.\nTop: the history of the chosen timeframe (dots = signals, large = higher timeframes agree, diamond = extreme, rails = signals of higher timeframes, bottom strip = 4h money flow). Below: the panel — state per timeframe, SWING and DAY setup, volume origin (spot vs futures), VWAP and 4h structure.\nComputed on closed candles only. The radar says WHEN, not WHERE — the level comes from the VWAP.",
+      "info": "WaveTrend wave on six timeframes, cross-checked with volume-weighted money flow.\nTop: the history of the chosen timeframe (dots = signals, large = higher timeframes agree, diamond = extreme, rails = signals of higher timeframes, bottom strip = 4h money flow). Below: the panel — state per timeframe, SWING/DAY setup, volume origin (spot/futures), VWAP, 4h structure.\nClosed candles only. The radar says WHEN, not WHERE — the VWAP gives the level.",
       "welle": "Wave",
       "fluss": "Money flow",
       "status_long": "LOOK FOR LONG",
@@ -5366,7 +5417,7 @@
     "spalteNote": "Score",
     "spalteNoteHilfe": "The overall opportunity score — how much is going on, combined from movement, activity, trend and holding cost.\nA high score only means \"something is happening here\", not \"you can get in and out cheaply\" — that's what the execution score next to it is for.",
     "spalteRundlauf": "Round trip bp",
-    "spalteRundlaufHilfe": "What entry and exit cost together, in basis points. For scale: BTC sits at about 0.01.\nOn a scalp with a small target, a high round-trip can make the whole trade unprofitable before it even runs.",
+    "spalteRundlaufHilfe": "What entry and exit cost together, in basis points. For scale: BTC sits at about 0.01.\nOn a scalp with a small target, a high round-trip can make the trade unprofitable before it even runs.",
     "spalteRvol": "RVOL",
     "spalteRvolHilfe": "Shows whether something unusual is happening right now, compared with the coin's own normal state.\nAbove 2.0 a coin counts as \"in play\" — the basis for the filter of the same name above.",
     "spalteSpread": "Spread bp",
@@ -5396,7 +5447,7 @@
     "gelistetAuf": "Tradable as a perpetual on {b}",
     "listungUnbekannt": "Listing unavailable: {b}. The row stays — a source outage is no proof the coin is missing there.",
     "spalteBtc": "BTC",
-    "spalteBtcHilfe": "Whether the coin moves in lockstep with Bitcoin (in percent) or has a story of its own.\nFor a Bitcoin-based chart read, a high value is the precondition for the thesis to even transfer — at a low value, the coin moves independently of Bitcoin's next step.",
+    "spalteBtcHilfe": "Whether the coin moves in lockstep with Bitcoin (in percent) or has a story of its own.\nFor a Bitcoin-based chart read, a high value is the precondition for the thesis to transfer at all — at a low value, the coin moves independently of Bitcoin's next step.",
     "spalteBeta": "β",
     "spalteBetaHilfe": "When Bitcoin moves 1 %, this coin moves β % on average.\nAbove 1 it amplifies a BTC move — size the position down accordingly; below 1 it dampens it.",
     "zerfallHilfe": "Careful: the co-movement broke down within the window — first half {a} %, second half {b} %. The figure beside it averages both.",
@@ -5726,7 +5777,7 @@
     "titel": "Project check",
     "noteTitel": "Substance score 0–100: website, domain age, GitHub",
     "keineNoteTitel": "Too little checkable for a score",
-    "info": "What stands behind the token, gathered without keys: the website (sections such as roadmap and tokenomics, does it show the right contract address, placeholder text, site builder), the domain age (RDAP), the GitHub account (maintained, earlier projects with stars) (the pump.fun creator record is gone). Starts at 50, points for and against. What could not be checked (bot protection, TLD without RDAP) costs nothing. No guarantee: a good website is cheap.",
+    "info": "What stands behind the token, checked without keys: website (sections such as roadmap and tokenomics, correct contract address, placeholder text, site builder), domain age (RDAP), GitHub account (maintained, earlier projects with stars); the pump.fun creator record is gone. Starts at 50, points for and against. Whatever can't be checked (bot protection, TLD without RDAP) costs nothing. No guarantee: a good website is cheap.",
     "geprueftAm": "checked {z}",
     "pruefen": "Check project",
     "neuPruefen": "check again",
@@ -5746,7 +5797,7 @@
     "erstellerBilanz": "{n} other coins, {g} through the curve, {h} in the last 24 h",
     "erstellerBeste": "best valuation USD {m}",
     "erstellerBeispiele": "Completed",
-    "infoFrei": "What stands behind the token, gathered without keys: the website (sections such as roadmap and tokenomics, does it show the right contract address, placeholder text, site builder), the domain age (RDAP), the GitHub account (maintained, earlier projects with stars) and for pump.fun tokens the other coins of the same wallet — creators who got one through the curve before succeed far more often than the base rate of about 1 %; those launching dozens produce mass goods. Starts at 50, points for and against. What could not be checked (bot protection, TLD without RDAP) costs nothing. No guarantee: a good website is cheap.",
+    "infoFrei": "What stands behind the token, checked without keys:\n– website: roadmap, tokenomics, correct contract address, placeholder text, site builder\n– domain age (RDAP)\n– GitHub account: maintained, earlier projects with stars\n– for pump.fun tokens the other coins of the same wallet: creators who got one through the curve before succeed far more often than the base rate of about 1 %; those launching dozens produce mass goods.\nStarts at 50, points for and against. What cannot be checked (bot protection, TLD without RDAP) costs nothing. No guarantee: a good website is cheap.",
     "noteTitelFrei": "Substance score 0–100: website, domain age, GitHub, creator history"
   },
   "abverkauf": {
@@ -5991,9 +6042,15 @@
       },
       "ema": {
         "name": "Exponential Moving Average (EMA)",
-        "info": "EMA (exponential moving average): weights recent candles more than the SMA and reacts faster.\nUp to three EMAs of this timeframe (default 21/50/200) and three EMAs of higher timeframes (dashed, e.g. EMA 50 on 4h or 1d). The MTF line only uses higher candles that had closed by the close of the chart candle — the running higher candle only counts on the last candle with the current price (no look-ahead).\nPrice above the EMAs with the EMAs in order (21 over 50 over 200) = clean uptrend; an EMA of a higher timeframe often acts as support or resistance.",
+        "info": "EMA (exponential moving average): weights recent candles more than the SMA and reacts faster.\nUp to three EMAs of this timeframe (default 21/50/200) plus three from higher ones (dashed, e.g. EMA 50 on 4h or 1d). These MTF lines only use higher candles that had closed by the close of the chart candle; the running one only counts on the last candle with the current price — no look-ahead.\nPrice above EMAs in order (21 over 50 over 200) = clean uptrend; higher-timeframe EMAs often act as support/resistance.",
         "kurz": "EMA",
         "text": "Weights recent candles more, reacts faster than the SMA."
+      },
+      "trendwaechter": {
+        "name": "Trend Guard",
+        "info": "Trend Guard: stop line at factor × ATR (length) from the candle midpoint. Uptrend: green below price, only rises; downtrend: red above, only falls. When a candle closes beyond the line, the trend flips and the line changes sides. Usable as a trend filter (longs only above green, shorts only below red) or trailing stop. Small factor = tighter, flips more often; large = calmer, flips later. The running candle can still flip it until it closes.",
+        "kurz": "TG",
+        "text": "ATR stop line: green below price in an uptrend, red above in a downtrend."
       },
       "bb": {
         "name": "Bollinger Bands",
@@ -6009,67 +6066,67 @@
       },
       "rsi": {
         "name": "RSI",
-        "info": "RSI (relative strength): ratio of up to down moves over the last n candles, 0–100.\nAbove 70 overbought, below 30 oversold (filled green/red) — in a trend it stays there for long, which is not a reversal signal by itself. Above 50 = upward momentum.\nRed/green lines marked “Div” show divergences: price makes a new high (low), the RSI does not.\nThe table shows zone, since when, trend and the cross with the moving line.",
+        "info": "RSI (relative strength): ratio of up to down moves over the last n candles, 0–100.\nAbove 70 overbought, below 30 oversold (filled green/red) — in a trend it stays there for long, not a reversal signal by itself. Above 50 = upward momentum.\nRed/green lines marked “Div” = divergences: price makes a new high (low), the RSI does not.\nThe table shows zone, since when, trend and the cross with the moving line.",
         "kurz": "RSI",
         "text": "Wilder's relative strength, 0–100; marks at 70 and 30."
       },
       "macd": {
         "name": "MACD",
-        "info": "MACD: distance of a fast to a slow EMA (blue), its signal line (orange) and the histogram as the difference.\nMACD above zero = fast EMA above slow (uptrend). MACD above signal = short-term upward momentum.\nHistogram in four colours: strong = momentum growing, pale = fading — this often precedes a cross.\nThe table shows trend, position vs signal, momentum and the latest crosses.",
+        "info": "MACD: distance of a fast to a slow EMA (blue), plus signal line (orange) and histogram as the difference.\nMACD above zero = fast EMA above slow (uptrend). MACD above signal = short-term upward momentum.\nHistogram in four colours: strong = momentum growing, pale = fading — often precedes a cross.\nThe table shows trend, position vs signal, momentum and the latest crosses.",
         "kurz": "MACD",
         "text": "Distance between two EMAs, signal line and histogram."
       },
       "stoch": {
         "name": "Stochastic",
-        "info": "Stochastic: where the close sits within the high–low range of the last n candles, 0–100. %K (blue) is the value, %D (orange) its average.\nAbove 80 / below 20 = at the top / bottom of the range (filled green/red). %K crossing %D in the extreme zone often marks a short-term turn.\n“Div” lines mark divergences to price. The table shows zone, %K vs %D and the last cross.",
+        "info": "Stochastic: where the close sits within the high–low range of the last n candles, 0–100. %K (blue) is the value, %D (orange) its average.\nAbove 80 / below 20 = top / bottom of the range (filled green/red). %K crossing %D in the extreme zone often marks a short-term turn.\n“Div” lines = divergences to price. The table shows zone, %K vs %D and the last cross.",
         "kurz": "Stoch",
         "text": "Where the close sits within the range of the last n candles, 0–100."
       },
       "stochRsi": {
         "name": "Stochastic RSI",
-        "info": "Stochastic RSI: the stochastic applied to the RSI instead of price — where the RSI sits within its own range.\nFaster and more extreme than the stochastic and often pinned at 0 or 100: early on momentum turns, but with more false signals.\nFilled green/red above 80 / below 20, “Div” lines for divergences, the table with zone, %K vs %D and cross.",
+        "info": "Stochastic RSI: the stochastic applied to the RSI instead of price — where the RSI sits within its own range.\nFaster and more extreme than the stochastic, often pinned at 0 or 100: early on momentum turns, but with more false signals.\nFilled green/red above 80 / below 20, “Div” lines for divergences; table with zone, %K vs %D and cross.",
         "kurz": "StochRSI",
         "text": "Stochastic applied to the RSI instead of price — hits the extremes more often."
       },
       "atr": {
         "name": "ATR",
-        "info": "ATR (Average True Range): average range of a candle over the last n candles, gaps included — how far price typically moves. No direction.\nLine colour: blue = quiet, grey = normal, orange = elevated, red = high (rank among the last 200 candles).\nThe table shows ATR in % of price, stop distances at 1/1.5/2 ATR and how much of a usual day has already run.",
+        "info": "ATR (Average True Range): mean candle range over the last n candles incl. gaps — how far price typically moves, without direction.\nLine colour: blue = quiet, grey = normal, orange = elevated, red = high (rank among the last 200 candles).\nTable: ATR in % of price, stop distances at 1/1.5/2 ATR and how much of a usual day has already run.",
         "kurz": "ATR",
         "text": "Average true range — how much price moves per candle."
       },
       "adx": {
         "name": "ADX / DMI",
-        "info": "ADX/DMI: the ADX (thick) measures trend strength without direction, +DI (green) and −DI (red) show who is pushing.\nBackground: grey below 20 = no trend, tinted from 25 = trend. The ADX line is grey without trend, green with buying, red with selling pressure.\nRising ADX = trend gaining strength; falling ADX above 40 = often exhaustion. The table sums this up in a reading.",
+        "info": "ADX/DMI: the ADX (thick) measures trend strength without direction, +DI (green) and −DI (red) show who is pushing.\nBackground: grey below 20 = no trend, tinted from 25 = trend. The ADX line is grey without trend, green with buying, red with selling pressure.\nRising ADX = trend gaining strength; falling ADX above 40 = often exhaustion. The table sums this up.",
         "kurz": "ADX",
         "text": "Trend strength (ADX) and direction (+DI/−DI); mark at 25."
       },
       "mfi": {
         "name": "Money Flow Index",
-        "info": "MFI (Money Flow Index): an RSI with volume — the share of money that flowed on rising prices, 0–100.\nAbove 80 / below 20 = overbought / oversold (filled), above 50 = net inflow.\n“Div” lines: price makes a new high (low), money flow does not follow. The table shows zone, flow, trend and divergence.",
+        "info": "MFI (Money Flow Index): an RSI with volume — share of money that flowed on rising prices, 0–100.\nAbove 80 / below 20 = overbought / oversold (filled), above 50 = net inflow.\n“Div” lines: price makes a new high (low), money flow does not follow. Table: zone, flow, trend, divergence.",
         "kurz": "MFI",
         "text": "Volume-weighted RSI, 0–100."
       },
       "obv": {
         "name": "On Balance Volume",
-        "info": "OBV (On Balance Volume): adds the volume of rising candles and subtracts that of falling ones. The level itself means nothing — it depends on where the history starts; the direction counts.\nColour: green = OBV rising over 20 candles, red = falling, orange = price and OBV moving against each other (distribution or accumulation).\nThe table shows the net volume of the last 20 candles and whether it confirms price.",
+        "info": "OBV (On Balance Volume): adds the volume of rising candles, subtracts that of falling ones. The level itself is meaningless (depends on where the history starts) — the direction counts.\nColour: green = OBV rising over 20 candles, red = falling, orange = price and OBV moving against each other (distribution or accumulation).\nThe table shows the net volume of the last 20 candles and whether it confirms price.",
         "kurz": "OBV",
         "text": "Cumulative volume signed by price change — the direction matters, not the level."
       },
       "volSma": {
         "name": "Volume with average",
-        "info": "Volume with average: bars per candle, green on rising, red on falling candles; strong when volume is at least twice the average of the previous candles. The line is the moving average.\nThe table shows the relative volume of the last candle, the running candle so far, the rank and the volume trend.",
+        "info": "Volume with average: bars per candle, green on rising, red on falling candles; strong at least twice the average of the previous candles. The line is the moving average.\nThe table shows relative volume of the last candle, the running candle so far, rank and volume trend.",
         "kurz": "Vol",
         "text": "Volume in its own pane with a moving average."
       },
       "oi": {
         "name": "Open interest",
-        "info": "Open interest: number of open futures contracts (area), below it the change per candle (green = positions added, red = closed).\nMeaningful only with price: price ↑ OI ↑ = new longs, price ↑ OI ↓ = short covering, price ↓ OI ↑ = new shorts, price ↓ OI ↓ = long exit. The table shows this for the last candle and 20 candles.",
+        "info": "Open interest: number of open futures contracts (area), below it the change per candle (green = positions added, red = closed).\nMeaningful only with price: price ↑ OI ↑ = new longs, price ↑ OI ↓ = short covering, price ↓ OI ↑ = new shorts, price ↓ OI ↓ = long exit. Table: all this for the last candle and 20 candles.",
         "kurz": "OI",
         "text": "Open contracts (Binance, hourly, last ~21 days) — OI rising with price means new positions. The bars below show the change per candle: green = positions added, red = positions closed."
       },
       "longShort": {
         "name": "Long share of accounts",
-        "info": "Long share of accounts (Binance, hourly): how many accounts are long — sentiment, not volume.\nArea green above 50, red below; the line turns orange when the share is extreme against its own history (rank ≥ 90 or ≤ 10): crowding on one side is fuel for a squeeze the other way.\nThe table shows share, rank and change over 20 candles.",
+        "info": "Long share of accounts (Binance, hourly): how many accounts are long — sentiment, not volume.\nArea green above 50, red below; the line turns orange at an extreme share against its own history (rank ≥ 90 or ≤ 10): crowding on one side is fuel for a squeeze the other way.\nTable: share, rank, change over 20 candles.",
         "kurz": "Long %",
         "text": "Share of Binance accounts holding a long (hourly) — sentiment, not volume."
       },
@@ -6081,7 +6138,7 @@
       },
       "funding": {
         "name": "Funding",
-        "info": "Funding: payment between longs and shorts per funding time in percent (Binance). Positive = longs pay shorts.\nBar colour: muted = normal (about 0.01 % per 8 h), orange = elevated, red = high (longs crowded), violet = negative (shorts crowded).\nThe table shows the last payment, the sum over 24 h and 7 days and the annualised rate — the cost of holding a position.",
+        "info": "Funding: payment between longs and shorts per funding time in % (Binance). Positive = longs pay shorts.\nBar colour: muted = normal (about 0.01 % per 8 h), orange = elevated, red = high (longs crowded), violet = negative (shorts crowded).\nTable: last payment, sum over 24 h and 7 days, annualised rate — the cost of holding a position.",
         "kurz": "Funding %",
         "text": "Funding rate per payment in percent (Binance, 180 days); several payments within one candle are summed."
       },
@@ -6089,7 +6146,7 @@
         "name": "Momentum Radar",
         "kurz": "Momentum",
         "text": "Wave (WaveTrend) and money flow from the live-trading momentum radar — only 5m, 15m, 1h, 4h.",
-        "info": "Momentum Radar — what the colours mean:\nLIGHT BLUE AREA = the wave (WaveTrend), dark blue behind it = its signal line (3-candle average, hence only slightly offset). The narrow STRIP between them shows direction: green = wave above the signal line, momentum turns up; red = below, it turns down.\nBARS = money flow per candle: green in, red out, violet = only futures are driving, the move runs on leverage. WHITE LINE = spot money flow; below the bars means futures are ahead.\nLINES: ±50 (bold, adjustable under Settings › Chart & analysis › Market radar · tiles) overbought/oversold, ±100 extreme, 0 dashed.\nDOTS on the wave: green = look for longs, red = look for shorts; large = higher timeframes plus money flow back the signal (≥ 60 %). Orange diamond = extreme beyond ±100, exhausted, no entry.\nRAILS at +115 (short) and −115 (long): signals of the higher timeframes — 1h orange small, 4h violet, day white, week yellow large.\nDIV line: divergence between wave and price (red bearish, green bullish).\nCOLOUR BAR at the bottom: money flow of the last closed 4h candle (green in, red out).\nClosed candles only. The radar says WHEN, not WHERE.\nVIEW: every layer can be hidden in the indicator settings; the buttons next to the title (Momentum, Flow, Spot, Futures, Signals) switch with one tap; the quick pick sets “Everything”, “Momentum only” or “Money flow only”."
+        "info": "Momentum Radar — the colours:\nLIGHT BLUE AREA = wave (WaveTrend), dark blue behind it = signal line (3-candle average, hence slightly offset). The STRIP between them shows direction: green = wave above signal line, momentum turns up; red = below, turns down.\nBARS = money flow per candle: green in, red out, violet = only futures driving (move on leverage). WHITE LINE = spot money flow; below the bars = futures ahead.\nLINES: ±50 overbought/oversold (bold, adjustable under Settings › Chart & analysis › Market radar · tiles), ±100 extreme, 0 dashed.\nDOTS on the wave: green = look for longs, red = look for shorts; large = higher timeframes plus money flow back it (≥ 60 %). Orange diamond = extreme beyond ±100, exhausted, no entry.\nRAILS at +115 (short) / −115 (long): signals of higher timeframes — 1h orange small, 4h violet, day white, week yellow large.\nDIV line: wave/price divergence (red bearish, green bullish).\nCOLOUR BAR at the bottom: money flow of the last closed 4h candle (green in, red out).\nClosed candles only. The radar says WHEN, not WHERE.\nVIEW: each layer can be hidden (indicator settings); the buttons next to the title (Momentum, Flow, Spot, Futures, Signals) switch with one tap; the quick pick sets “Everything”, “Momentum only” or “Money flow only”."
       },
       "vwapVector": {
         "name": "VWAP Vector",
@@ -6111,7 +6168,7 @@
       },
       "lsobCv": {
         "name": "LSOB",
-        "info": "LSOB (Liquidity Sweep Order Block): a box forms at a pivot high (short) or low (long) that exceeds the previous one — liquidity was taken there. The box is the whole candle.\nIt becomes invalid when a candle body penetrates beyond the tolerance; a signal (drop) comes on the first retest: wick in the box, body stays outside. Optionally a warning line in front of it.\nRight-click a box to set an alert on exactly that box.",
+        "info": "LSOB (Liquidity Sweep Order Block): box at a pivot high (short) or low (long) that exceeds the previous one — liquidity was taken there. The box spans the whole candle.\nInvalid once a body penetrates beyond the tolerance. Signal (drop) on the first retest: wick in the box, body outside. Optionally with a warning line in front.\nRight-click a box to set an alert on exactly that box.",
         "kurz": "LSOB",
         "text": "Liquidity sweep boxes at pivot highs/lows that exceed the previous pivot; box = whole candle, invalid when a body penetrates beyond the tolerance; signal on the first retest; pre-warn line."
       },
@@ -6125,19 +6182,19 @@
         "name": "VRVP (visible range volume profile)",
         "kurz": "VRVP",
         "text": "Volume profile over the visible candles, on the right edge.",
-        "info": "VRVP – Visible Range Volume Profile: how much volume traded at which price, over exactly the candles currently in view. Scrolling or zooming recalculates it. Bars from the right edge inwards, stronger inside the value area, red the POC (price with the most volume).\nEstimated from candles: each candle's volume is spread evenly over its range, buy/sell by candle colour. \"Total\" shows the whole volume per row, \"Up/Down\" buying and selling side by side, \"Delta\" the surplus."
+        "info": "VRVP – Visible Range Volume Profile: volume per price over exactly the candles in view; scrolling or zooming recalculates it. Bars from the right edge inwards, stronger inside the value area, red the POC (price with the most volume).\nEstimated from candles: each candle's volume spread evenly over its range, buy/sell by candle colour. \"Total\" = whole volume per row, \"Up/Down\" = buying and selling side by side, \"Delta\" = surplus."
       },
       "cvd": {
         "name": "CVD (Cumulative Volume Delta)",
         "kurz": "CVD",
         "text": "Aggressive buys minus sells, cumulated — own pane.",
-        "info": "CVD – Cumulative Volume Delta: per candle aggressive buy volume minus aggressive sell volume, cumulated — REAL delta from the buy volume Binance ships with each candle (not ±volume by candle colour). As candles it also shows the delta's high and low within each candle (from 1m candles): a long upper wick = bought and sold back. Price up but CVD not: aggressors are not buying along; CVD falling while price rises: limit buyers absorb market sells. Reset per day or week (subtle column at each restart), scale USD or coins, a signal MA restarting after each reset. Divergences at price pivots, only within one section and confirmed by closed candles only. If the chart shows Bitunix or Bitget, “CVD always from Binance” fetches the data there."
+        "info": "CVD – Cumulative Volume Delta: aggressive buys minus sells per candle, cumulated — REAL delta from the buy volume Binance ships with each candle (not ±volume by candle colour). As candles also with the delta's high/low per candle (from 1m candles): long upper wick = bought and sold back.\nPrice up, CVD not: aggressors are not buying along. CVD falling while price rises: limit buyers absorb market sells.\nReset per day or week (subtle column at each restart), scale USD or coins, signal MA restarts after each reset. Divergences at price pivots, only within one section, confirmed by closed candles only. On Bitunix/Bitget, “CVD always from Binance” fetches the data there."
       },
       "deltaVol": {
         "name": "Delta volume (buy / sell)",
         "kurz": "Delta vol",
         "text": "Volume per candle split into aggressive buys (up) and sells (down).",
-        "info": "Delta volume: each candle's volume split into aggressive buys (green, up) and aggressive sells (red, down); the yellow line is the delta (buy − sell). Unlike ordinary volume bars coloured by candle colour, it shows who actually pushed — a green candle with a red delta is a warning. Binance only."
+        "info": "Delta volume: each candle's volume split into aggressive buys (green, up) and sells (red, down); the yellow line is the delta (buy − sell). Unlike ordinary volume bars (coloured by candle colour only), it shows who actually pushed — green candle with red delta = warning. Binance only."
       },
       "sessionVp": {
         "name": "Session volume profile (per day/week)",
@@ -6149,7 +6206,19 @@
         "name": "Footprint (buy/sell per price level)",
         "kurz": "Footprint",
         "text": "Buys and sells per price level in every candle, with imbalance — from our own recording.",
-        "info": "Footprint: per price level in every candle, aggressive sells on the left, aggressive buys on the right. Highlighted is an imbalance — buys at a level at least “factor” times the sells one level lower (or vice versa); three stacked (bar at the edge) mean one side pushed the price through. Yellow box: the candle's POC; below it the delta. Zoomed in far you see numbers, otherwise colour cells.\nFrom the individual trades of OUR OWN recording (Settings › Live › Recorder) — only recorded symbols (on a Bitunix or Bitget chart it shows the Binance trades of the same symbol — prices are usually a few ticks apart), only 1m to 4h, at most the last 48 hours; the running candle lags up to half a minute. Where nothing was recorded a notice appears instead of an estimate."
+        "info": "Footprint: per candle and price level, aggressive sells left, aggressive buys right. Highlighted = imbalance: buys at a level at least “factor” times the sells one level lower (or vice versa); three stacked (bar at the edge) = one side pushed the price through. Yellow box: the candle's POC, below it the delta. Zoomed in far you see numbers, otherwise colour cells.\nSource: individual trades of OUR OWN recording (Settings › Live › Recorder) — only recorded symbols (on Bitunix/Bitget the Binance trades of the same symbol, usually only a few ticks apart), only 1m to 4h, at most 48 hours; the running candle lags up to 30 s. Without a recording a notice appears instead of an estimate."
+      },
+      "zonenradar": {
+        "name": "Zone Radar (gaps, blocks, liquidity)",
+        "kurz": "Zones",
+        "text": "Price gaps, order blocks with breakers, equal highs/lows and liquidity grabs as zones on the chart.",
+        "info": "Zone Radar: price zones from candle structure.\n• Gap: of three candles, space remains between candle 1 and 3 (up green, down red) — price moved so fast that little traded there; it often returns. A close beyond flips it (dashed, opposite role); the next one removes it.\n• Block: when a close breaks the last swing high (low), the last opposite candle before it is the block — where the move started. Broken, it becomes a breaker with the opposite role.\n• = Highs / = Lows (yellow dotted): two almost level swing highs (lows), stops rest beyond. Gone once a wick takes them.\n• Grab: a wick pierces a swing high (low), the candle closes back — liquidity taken, often before a counter move.\nPaler = already touched. Closed candles only; the most recent valid ones per type."
+      },
+      "profilverschiebung": {
+        "name": "Profile Shift (value per swing)",
+        "kurz": "Profile",
+        "text": "Volume profile per swing; signal when trading leaves the previous value area.",
+        "info": "Profile Shift: a volume profile per section from swing to swing — grey box = value area (VAH–VAL, most of the trading), orange line = POC (most traded price). The running section (blue dashed) grows to the right edge.\nSignal “Shift ▲”: running POC above the previous VAH, candle closing above it — the market accepts higher prices; “▼” mirrored below the VAL. One signal per section and side, at the earliest after “minimum candles”.\nEstimated from candles (volume spread evenly over the candle range), closed candles only; a swing counts only “swing length” candles after its high/low. Same calculation as the “Profile Shift” strategy."
       }
     },
     "indParam": {
@@ -6414,7 +6483,38 @@
       "darstellung": "Display",
       "valueArea": "Value area per candle",
       "zonen": "Stacked imbalances as zone",
-      "kennzahlen": "Summary rows (vol, Δ, Δ %)"
+      "kennzahlen": "Summary rows (vol, Δ, Δ %)",
+      "zrLuecken": "Gaps",
+      "zrLueckeMinAtr": "Minimum height (× ATR)",
+      "zrUmkehren": "Broken gap flips",
+      "zrDocht": "A wick already invalidates",
+      "zrBloecke": "Blocks",
+      "zrBreaker": "Broken block becomes breaker",
+      "zrSwing": "Swing length (candles per side)",
+      "zrGleich": "Liquidity",
+      "zrGleichAtr": "Equal highs/lows: tolerance (× ATR)",
+      "zrGriffe": "Liquidity grabs",
+      "zrGriffDocht": "Grab: wick at least × body",
+      "zrMax": "At most per type and side",
+      "zrBeschriftung": "Labels",
+      "zrFarbeLong": "Colour up / support",
+      "zrFarbeShort": "Colour down / resistance",
+      "zrFarbeGleich": "Colour equal highs/lows",
+      "pvSwing": "Swing length (candles per side)",
+      "pvZeilen": "Profile rows",
+      "pvVa": "Value area (%)",
+      "pvMinKerzen": "Minimum candles in running section",
+      "pvStopArt": "Stop (for the strategy)",
+      "pvAbschnitte": "Sections shown (0 = all)",
+      "pvLaufend": "Show running section",
+      "pvSignale": "Show signals",
+      "pvFarbeVa": "Value area colour",
+      "pvFarbeLauf": "Running section colour",
+      "pvFarbePoc": "POC colour",
+      "pvFarbeLong": "Signal up colour",
+      "pvFarbeShort": "Signal down colour",
+      "flaeche": "Fill to price",
+      "signale": "Signal on trend change"
     },
     "indWahl": {
       "mrAlles": "Everything",
@@ -6462,7 +6562,10 @@
       "linie": "Line",
       "aus": "off",
       "profil": "Profile (bars)",
-      "zellen": "Cells"
+      "zellen": "Cells",
+      "pvStopPoc": "at previous POC",
+      "pvStopVa": "beyond previous value area",
+      "pvStopAtr": "ATR distance"
     },
     "indAusgabe": {
       "delta": "Change",
@@ -6803,7 +6906,13 @@
       "baender": "σ bands: off → ±1σ → ±1σ and ±2σ",
       "smiley": "Choose smiley",
       "groesse": "Size",
-      "spitze": "Arrowhead at the end"
+      "spitze": "Arrowhead at the end",
+      "avwapLaedt": "AVWAP: loading candles back to the anchor …",
+      "avwapVor": "AVWAP: the exchange has no candles back to the anchor",
+      "avwapFehler": "AVWAP: candles back to the anchor not reachable – retrying in 30 s",
+      "avwapZukunft": "AVWAP: anchor lies after the last candle – the line starts once that time is reached",
+      "profilLaedt": "Volume profile: loading candles for the range …",
+      "profilLeer": "Volume profile: no candles in the range"
     },
     "textEingeben": "Text:",
     "alleLoeschenFrage": "Delete one drawing on {symbol} (locked ones too, with their alerts)? | Delete {n} drawings on {symbol} (locked ones too, with their alerts)?",
@@ -6836,13 +6945,13 @@
       "zahlen": "Earnings",
       "sitzungen": "Trading sessions",
       "info": {
-        "hebelzonen": "Leverage zones are a MODEL: from the open-interest history the code estimates where positions were opened and at which price they would be liquidated at common leverage. Below the price sit long liquidations — reaching them forces selling. Above sit short liquidations — forced buying. Dense zones often attract the price and speed up moves. Binance market data only.",
-        "liquidationen": "Liquidations are MEASURED: forced closures the exchange actually reported, in USD per candle. Bars up = shorts liquidated (price rose), down = longs (price fell). Large spikes often mark exhaustion of a move. Futures only, only as far back as the recording ran (at most 7 days).",
-        "zahlen": "A vertical line at every known earnings release (the last four and the next one), plus the earnings window as a faint area: one day before to one day after — the same span backtest and paper trading report as earnings days. The next date is dashed and marked “expected” until the company has confirmed it. Dates from Yahoo Finance; if they are unknown, the layer draws nothing.",
-        "sitzungen": "Shades the time outside the regular US session (09:30–16:00 New York time, with daylight saving and US holidays): turquoise = pre-market and after-hours (04:00–09:30, 16:00–20:00), grey = overnight, stronger grey = weekend or holiday. The future keeps trading there, but thinly — moves in these hours have less volume behind them. Up to the 4h timeframe; a candle that touches the regular session stays clear.",
-        "buchPerp": "Resting limit orders in the Binance futures book, over time as colour behind the candles (dark → yellow = more coins); on the right the current book: bids teal, asks red, the largest with size, USD value and how long they have been standing. Binance publishes the quantities itself (anonymous, total per price); the server listens to the change stream continuously and therefore also knows orders far from the price (±20 %). Limits: orders can be cancelled at any time — large walls far away often vanish as the price approaches. An order placed before the recording started that never changed is missing; after a restart the picture fills over hours. Binance only, BTC and ETH only, only with recording switched on (Live analysis).",
+        "hebelzonen": "Leverage zones are a MODEL: from the open-interest history (open contracts) the code estimates where positions were opened and where they would be liquidated at common leverage. Below the price sit long liquidations (forced selling), above it short liquidations (forced buying). Dense zones often attract the price and speed up moves. Binance market data only.",
+        "liquidationen": "Liquidations are MEASURED: forced closures actually reported by the exchange, in USD per candle. Bars up = shorts liquidated (price rose), down = longs (price fell). Large spikes often mark exhaustion of a move. Futures only, only as far back as the recording (at most 7 days).",
+        "zahlen": "A vertical line at every known earnings date (the last four and the next one), plus the earnings window as a faint area: one day before to one day after — like the earnings days in backtest and paper trading. The next date is dashed and “expected” until the company confirms it. Dates from Yahoo Finance; without dates the layer draws nothing.",
+        "sitzungen": "Shades the time outside the regular US session (09:30–16:00 New York time, incl. daylight saving and US holidays): turquoise = pre-market/after-hours (04:00–09:30, 16:00–20:00), grey = overnight, stronger grey = weekend/holiday. The future keeps trading thinly then — moves have less volume behind them. Up to the 4h timeframe; candles touching the regular session stay clear.",
+        "buchPerp": "Resting limit orders in the Binance futures book: over time as colour behind the candles (dark → yellow = more coins), on the right the current book — bids teal, asks red, the largest with size, USD value and time standing. Binance publishes the quantities itself (anonymous, total per price); the server listens to the change stream continuously and so also sees orders far from the price (±20 %). Limits: orders can be cancelled at any time — distant large walls often vanish as the price approaches. Unchanged orders from before recording started are missing; after a restart the picture fills over hours. Binance only, BTC and ETH only, only with recording switched on (Live analysis).",
         "buchSpot": "The same for the Binance spot book — many of the large bid walls sit there (people buying real coins). With both switches on, spot and perp are added up.",
-        "orderbuch": "Lines at the prices where the order book holds an unusually large amount RIGHT NOW — at least 2.5× the usual size nearby and as much as trades there in about two minutes (bid walls teal below the price, ask walls red above; at most four per side). The label gives the USD value and how many minutes of turnover that is — a 10-min wall holds longer than a 2-min one. A selection of the notable spots, not a history: it does not show how long a wall has been there. For BTC and ETH the lines come from the continuous book recording and reach ±15 % around the price — there the order book heatmap shows the same plus the history. For all other coins the basis is a snapshot of the book of the chosen market-data source (Binance or Bitget) every 10 seconds that only reaches just around the price (for large coins often less than 1 %); further away this layer sees nothing. Limits: orders can be cancelled at any time, large walls often vanish as the price gets closer (spoofing)."
+        "orderbuch": "Lines at prices with an unusually large amount in the order book RIGHT NOW: at least 2.5× the usual size nearby and as much as trades there in about two minutes (bid walls teal below, ask walls red above the price; at most four per side). The label gives the USD value and minutes of turnover — a 10-min wall holds longer than a 2-min one. Notable spots only, no history: it does not show how long a wall has been there. BTC and ETH: lines from the continuous book recording (±15 % around the price); the order book heatmap shows the same plus the history. Other coins: a snapshot of the chosen market-data source's book (Binance or Bitget) every 10 seconds, only just around the price (for large coins often under 1 %) — further away this layer sees nothing. Limits: orders can be cancelled at any time, large walls often vanish as the price gets closer (spoofing)."
       },
       "buchPerp": "Order book heatmap perp (BTC/ETH)",
       "buchSpot": "Order book heatmap spot (BTC/ETH)"
@@ -6870,7 +6979,8 @@
         "linie": "Line alert",
         "zone": "Zone alert",
         "momentum": "Momentum alert",
-        "lsob": "LSOB alert"
+        "lsob": "LSOB alert",
+        "indikator": "Indicator alert"
       },
       "bedingung": "Trigger when price",
       "richtung": {
@@ -6942,6 +7052,48 @@
         "divGross": "divergences at large dots",
         "divAlle": "all divergences"
       },
+      "indikator": {
+        "name": {
+          "rsi": "RSI",
+          "macd": "MACD",
+          "trendwaechter": "Trend Guard",
+          "profilverschiebung": "Profile Shift",
+          "zonenradar": "Zone Radar"
+        },
+        "menue": {
+          "rsi_zone": "Alert: overbought / oversold …",
+          "rsi_divergenz": "Alert: RSI divergence …",
+          "macd_kreuz": "Alert: cross with signal line …",
+          "macd_null": "Alert: cross with zero line …",
+          "macd_divergenz": "Alert: MACD divergence …",
+          "trendwaechter_wechsel": "Alert: trend flip (Trend Guard) …",
+          "profilverschiebung_signal": "Alert: profile shift …",
+          "zonenradar_luecke": "Alert: new gap (Zone Radar) …",
+          "zonenradar_block": "Alert: new block (Zone Radar) …",
+          "zonenradar_griff": "Alert: liquidity grab (Zone Radar) …"
+        },
+        "ereignis": {
+          "rsi_zone": "Drop below the lower / rise above the upper line",
+          "rsi_divergenz": "Divergence price ↔ RSI",
+          "macd_kreuz": "MACD line crosses signal line",
+          "macd_null": "MACD line crosses zero line",
+          "macd_divergenz": "Divergence price ↔ MACD",
+          "trendwaechter_wechsel": "Trend flips (line changes sides)",
+          "profilverschiebung_signal": "Signal “Shift ▲/▼” (POC leaves the previous value area)",
+          "zonenradar_luecke": "New gap forms",
+          "zonenradar_block": "New block forms (swing broken)",
+          "zonenradar_griff": "Liquidity grab (wick beyond swing, close back)"
+        },
+        "linien": "Lines lower / upper",
+        "unten": "Lower line (oversold, long)",
+        "oben": "Upper line (overbought, short)",
+        "ausChart": "Length and divergence types as the indicator in this chart.",
+        "vorgaben": "Settings: indicator defaults (RSI 14 or MACD 12/26/9, regular divergences).",
+        "hinweis": "Checked on the server, also with the page closed — closed candles only, at most one message per symbol, timeframe and candle. Long = RSI drops below the lower line, MACD crosses up, bullish divergence; short the other way. A divergence is reported only once the chart shows it: five candles after its second turning point.",
+        "vorgabenNeu": "Settings: indicator defaults — created from the indicator on the chart, its settings apply.",
+        "ausChartNeu": "Settings as the indicator on this chart.",
+        "hinweisNeu": "Checked on the server, even with the page closed — closed candles only, at most one alert per symbol, timeframe and candle, with the same calculation as the indicator on the chart. Long = Trend Guard flips up, Shift ▲, gap/block up, grab below a low; short the other way. A swing counts only a few candles after its high/low (swing length) — blocks, grabs and profile signals therefore never alert earlier."
+      },
       "momentumHier": "Momentum alert …",
       "lsobHier": "LSOB alert on this box …",
       "lsob": {
@@ -6973,9 +7125,19 @@
         "momentumTitel": "Momentum alert",
         "momentum": "Signal dots of the Momentum Radar — on this symbol or whole watchlists, several timeframes.",
         "lsobTitel": "LSOB alert",
+        "rsiTitel": "RSI alert",
+        "rsi": "RSI drops below/rises above a line or forms a divergence — also by right-clicking the RSI pane.",
+        "macdTitel": "MACD alert",
+        "macd": "MACD crosses the signal or zero line or forms a divergence — also by right-clicking the MACD pane.",
         "lsob": "Retest or new box of the LSOB indicator — symbol or watchlists. On a single box: right-click the box.",
         "linieTitel": "Line and zone alert",
-        "linie": "Select a drawing in the chart → bell in the style bar, or right-click the drawing."
+        "linie": "Select a drawing in the chart → bell in the style bar, or right-click the drawing.",
+        "trendwaechterTitel": "Trend Guard",
+        "trendwaechter": "Alerts when the Trend Guard flips — on a symbol or watchlists, several timeframes.",
+        "profilverschiebungTitel": "Profile Shift",
+        "profilverschiebung": "Alerts on every “Shift ▲/▼” signal — trading leaves the previous swing's value area.",
+        "zonenradarTitel": "Zone Radar",
+        "zonenradar": "Alerts on a new gap, a new block or a liquidity grab."
       },
       "wischen": "Remove triggered ({n})",
       "wischenTitel": "Delete every alert that fired and therefore switched itself off (one-time, LSOB box after the break). Repeating and manually paused ones stay.",
@@ -7001,7 +7163,7 @@
       "hebelDuenn": "Leverage zones: model, thin data",
       "sollIstTreffer": "Leverage zones expected/actual · hits {b} of {n} ({h} h)",
       "sollIstOhne": "Leverage zones expected/actual · not recorded",
-      "sollIstInfo": "One bar per price zone on the right: red = longs (forced sells), teal = shorts (forced buys). Without “Swept” it shows only what the model (from open interest) expects to be still open NOW; what price already swept is left out. With “Swept”: faint = the whole prediction in the window (open plus swept), strong = what was actually liquidated there (own recording, Binance); ✓ confirmed, ○ empty — only for zones price passed through, plus the hit rate. A swept zone can fill again when new positions are opened there. Actual values are relative: Binance reports at most one liquidation per second.",
+      "sollIstInfo": "One bar per price zone on the right: red = longs (forced sells), teal = shorts (forced buys).\nWithout “Swept”: only what the model (from open interest) expects to be still open NOW; already swept is left out.\nWith “Swept”: faint = the whole prediction in the window (open plus swept), strong = what was actually liquidated (own recording, Binance); ✓ confirmed, ○ empty — only for zones price passed through, plus the hit rate. Swept zones can refill with new positions. Actual values are relative: Binance reports at most one liquidation per second.",
       "hebelKeine": "Leverage zones: none",
       "momentumTf": "Momentum only on 5m/15m/1h/4h/1d/1w",
       "titel": {
@@ -7029,7 +7191,7 @@
       "abgeholtAusTitel": "Hide swept zones — show only open, expected liquidations"
     },
     "ki": {
-      "hinweis": "The AI measures the visible chart completely (levels, trendlines, zones, volume profiles, channels, higher timeframe) and draws only what matters now — dashed; adopting turns it into your own drawings. An image of the visible chart with your drawings goes along (only to providers that understand images) — without account figures: position calculator with liq line and warning only, journal trades with R only, open positions with long/short only (no size, no P&L).",
+      "hinweis": "The AI measures the visible chart (levels, trendlines, zones, volume profiles, channels, higher timeframe) and draws, dashed, only what matters now; adopting turns it into your own drawings. An image of the chart with your drawings goes along (only to providers that understand images), without account figures: position calculator with liq line and warning only, journal trades with R only, open positions as long/short only (no size, no P&L).",
       "bedingungen": "Conditions",
       "wenn": "If",
       "vorschlaege": "Suggestions",
@@ -7144,7 +7306,18 @@
     "indAktiv": "Active in this chart",
     "indHinzu": "Add",
     "zeiteinheit": "Timeframe",
-    "radarSchnell": {"titel": "Show in radar", "welle": "Momentum", "fluss": "Flow", "spot": "Spot", "futures": "Futures", "signale": "Signals"},
+    "tfRad": {
+      "favoriten": "Favourites",
+      "fertig": "Done"
+    },
+    "radarSchnell": {
+      "titel": "Show in radar",
+      "welle": "Momentum",
+      "fluss": "Flow",
+      "spot": "Spot",
+      "futures": "Futures",
+      "signale": "Signals"
+    },
     "indGruppe": {
       "mrWelle": "Momentum",
       "mrFluss": "Money flow",
@@ -7182,7 +7355,13 @@
       "divergenz": "Divergences",
       "cvdQuelle": "CVD source",
       "cvdAnzeige": "Display",
-      "cvdMa": "Signal MA"
+      "cvdMa": "Signal MA",
+      "zrLuecke": "Gaps",
+      "zrBlock": "Blocks and breakers",
+      "zrLiq": "Liquidity",
+      "zrBild": "Display",
+      "pvKern": "Calculation",
+      "pvBild": "Display"
     },
     "indHilfe": {
       "mrAnsicht": "Quick pick: sets the switches below in one go. “Money flow only” shows bars, spot line and 4h bar without wave and signals.",
@@ -7306,6 +7485,16 @@
       "s_dopen": "Daily open price"
     },
     "mbox": {
+      "emaUeber": "Price above the EMA 50 (4h) — supports long",
+      "emaUnter": "Price below the EMA 50 (4h) — supports short",
+      "emaUnbekannt": "EMA 50 (4h) not known yet",
+      "swingHoch": "Swing high",
+      "swingTief": "Swing low",
+      "trend": "Higher-timeframe trend",
+      "trendAuf": "Up",
+      "trendAb": "Down",
+      "trendGemischt": "mixed",
+      "tipTrend": "Higher-timeframe trend per timeframe (week, day, 4h), on closed candles. HH/HL = higher high/higher low, LH/LL = lower high/lower low — the last two confirmed swing points are compared. On the right the price against EMA 50 and EMA 200 (▲ above, ▼ below, — too few candles). “Up” or “Down” only shows when highs, lows and EMA 50 agree; otherwise “mixed”.",
       "titel": "Momentum Radar",
       "trenner": "Drag: box height (double-click: reset)",
       "zu": "Collapse box",
@@ -7324,9 +7513,9 @@
       "zNeutral": "neutral",
       "tipSwing": "Reads day, 4h and 1h. If at least two point the same way and none against, there is a setup. Describes the market, not the open chart.",
       "tipDay": "The same for 15m and 5m, for intraday trading. Up to 15m the header follows Day, above it Swing.",
-      "tipHerkunft": "Right: split of trading volume between perpetual and spot. Left: the verdict — a signal is only a SHIFT of the ratio against its 200-candle average (1.5× as skewed, three candles in a row). \"Spot share high\" says nothing about direction; it is followed by whether spot buys or sells.",
+      "tipHerkunft": "Right: split of trading volume between perpetual and spot. Left: the verdict — a signal is only a SHIFT of the futures-to-spot ratio against its 200-candle average: more than 1.15× the usual futures share means \"futures unusually high\", correspondingly less means \"spot above usual\". It only counts when money is actually flowing (money flow at least ±5); otherwise the split is treated as normal. \"Spot above usual\" says nothing about direction; it is followed by whether spot buys or sells.",
       "tipVwap": "Is price above or below the weekly and monthly VWAP? The radar says WHEN, this row whether the big picture fits. Right: money flow as a number (violet = futures driving).",
-      "tipStruktur": "BOS = break of a high/low WITH the trend, CHoCH = break AGAINST it. Then the broken level, how many candles ago, and the position relative to EMA50 — computed on 4h.",
+      "tipStruktur": "BOS = break of a high/low WITH the trend, CHoCH = break AGAINST it. Then the broken level, how many candles ago, and the position relative to EMA50 — computed on 4h. Hover BOS/CHoCH: the chart shows the level, the broken swing high/low (arrow) and the break candle (dot).",
       "tipTf": "Where is the wave of this timeframe? Long zone below −50, short zone above +50 (boundary adjustable), \"near\" = 70 % of the way. Closed candles only.",
       "zeitebenen": "Timeframes"
     },
@@ -7440,7 +7629,7 @@
       "zuruecksetzen": "Defaults"
     },
     "volumenBreite": "Width by volume",
-    "volumenBreiteInfo": "Each candle's body width follows its volume: high turnover = wide, low = narrow. As on TradingView: a quiet candle is half a bar spacing wide, the one with the highest volume in view two spacings (it overlaps its neighbours), the rest in proportion; it adapts while scrolling and zooming. Applies to this panel; also switchable in the candle view menu in the header.",
+    "volumenBreiteInfo": "Each candle's body width follows its volume: high turnover = wide, low = narrow. As on TradingView: quiet candle = half a bar spacing, the highest-volume one in view = two spacings (overlapping its neighbours), the rest in proportion; adapts while scrolling and zooming. Applies to this panel; also switchable in the header (candle view menu).",
     "kerzenArt": {
       "titel": "Candle view",
       "normal": "Candles",
@@ -7509,7 +7698,17 @@
       "waendeFern": "Order book walls from the collected book (±15 %, for {seit})",
       "waendeFernKeine": "Order book: no wall within ±15 % (collected for {seit})"
     },
-    "botHier": "Start bot template here …"
+    "botHier": "Start bot template here …",
+    "schild": {
+      "luecke": "Gap",
+      "lueckeUm": "Gap ↺",
+      "block": "Block",
+      "breaker": "Breaker",
+      "gleichHoch": "= Highs",
+      "gleichTief": "= Lows",
+      "griff": "Grab",
+      "versch": "Shift"
+    }
   },
   "rechtliches": {
     "quellcodeText": "AutarkTrade is free software (AGPL-3.0). The source code of this version is available here:",
@@ -7676,7 +7875,9 @@
       "marktdatenAusText": "Public market data is switched off — so {was} is unavailable.",
       "zuEinstellungen": "Settings › Data sources",
       "ohneFreigabe": "{quelle}: switched off",
-      "ohneFreigabeText": "The terms of this source do not allow automated use, or only with restrictions. It only runs with the switch \"Sources with restricted terms of use\" (Settings › Data sources)."
+      "ohneFreigabeText": "The terms of this source do not allow automated use, or only with restrictions. It only runs with the switch \"Sources with restricted terms of use\" (Settings › Data sources).",
+      "eingestellt": "{quelle}: discontinued by the provider",
+      "eingestelltText": "The provider has shut down this interface. The feature returns nothing until there is a replacement."
     },
     "faehigkeit": {
       "kerzen": "Candles (futures)",

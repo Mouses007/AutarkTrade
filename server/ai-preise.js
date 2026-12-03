@@ -27,10 +27,15 @@ export const PREISE = {
     'claude-opus-5-5': [4, 20],
     'claude-sonnet-5': [2, 10],
     'claude-haiku-5-5': [0.1, 0.5],
+    'claude-fable-5-2': [8, 40],
+    'claude-fable-5.2': [8, 40],      // OpenRouter-Schreibweise (anthropic/claude-fable-5.2)
     'claude-fable': [10, 50],
     'claude-opus': [5, 25],
     'claude-sonnet': [3, 15],
     'claude-haiku': [1, 5],
+    'gpt-6.2-astra': [8, 40],
+    'gpt-6.2-sol': [2, 10],
+    'gpt-6.1-terra': [1, 5],
     'gpt-6.1-sol': [2, 10],
     'gpt-6-astra': [10, 50],
     'gpt-6-sol': [2, 10],
@@ -46,8 +51,11 @@ export const PREISE = {
     'gemini-3.1-flash-lite': [0.25, 1.5],
     'gemini-2.5-flash-lite': [0.1, 0.4],
     'gemini-3.1-pro': [2, 12],
-    // Einführungspreis bis 30.11.2026, danach 4/20.
-    'gemini-4-argon': [2, 10],
+    // Seit 01.12.2026 (Einführungspreis 2/10 bis 30.11.).
+    'gemini-4-argon': [4, 20],
+    'gemini-4-carbon': [4, 20],
+    'gemini-4-neon': [3, 15],
+    'gemini-4-hydrogen': [1.5, 7.5],
     'gemini-3.8-flash': [0.75, 3.75],
     'gemini-3.7-flash': [0.75, 3.75],
     'gemini-3.6-flash': [0.75, 3.75],
@@ -73,6 +81,7 @@ export const PREISE = {
     'sonar-reasoning-pro': [2, 8],
     'sonar-pro': [3, 15],
     'sonar': [1, 1],
+    'qwen4-max': [1.5, 4.5],
     'qwen3.8-max': [2, 6],
     'qwen3.8-flash': [0.15, 0.47],
     'qwen3.7-max': [2.5, 7.5],          // Alibaba nennt keinen öffentlichen Listenpreis
@@ -88,9 +97,11 @@ export const PREISE = {
     // Kimi, GLM und MiniMax — Listenpreise Stand August 2026. Ohne Eintrag
     // würde ihr Verbrauch mit 0 verbucht, und die Übersicht zeigte einen
     // Anbieter, der angeblich nichts kostet.
+    // kimi-k3.1-pro: Listenpreis nicht lesbar (01.12.2026) — fällt über `includes` auf kimi-k3
     'kimi-k3': [3, 15],
     'kimi-k2.7': [0.95, 4],
     'kimi-k2.6': [0.95, 4],
+    'glm-5.3-flash': [0.15, 0.5],
     'glm-5.3': [1.4, 4.4],
     'glm-5.2': [0.6, 2.2],
     'glm-5.1': [0.6, 2],
@@ -124,7 +135,8 @@ export const PREISE = {
     'mistral/mistral-small': [0.15, 0.6],
     'xai/grok-4.6': [2, 6],
     'xai/grok-4.5': [2, 6],
-    'google/gemini-4-argon': [2, 10],
+    'google/gemini-4-hydrogen': [1.5, 7.5],
+    'google/gemini-4-argon': [4, 20],
     'google/gemini-3.5-flash': [1.5, 9],
     'perplexity/sonar-pro': [3, 15],
     'perplexity/sonar': [1, 1],

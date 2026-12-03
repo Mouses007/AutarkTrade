@@ -47,7 +47,7 @@ watch(() => props.zeichnung.id, () => { eigene = eigeneAus(props.zeichnung.stil)
 const stand = { get text() { return eigene.text } }
 function stil(patch) {
     eigene = { ...eigene, ...patch }
-    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), ...eigene } })
+    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), ...eigene } }, props.zeichnung.id)
 }
 let uhr = null
 function tippen() {

@@ -13,7 +13,7 @@ import {
     pvsra, emaHoehereTf, periodenPoc, vektorZonen, swingFaecher, dochtLevel, dailyOpen, engulfing, zigzag,
     candlePocs, periodeVon, rechneVwapVector,
 } from './chart/vwapVector.js'
-import { swingAnker, ema, atr, ankerVwap } from '../../shared/indicators.js'
+import { swingAnker, ema, atr, ankerVwap, ankerVwapSummen } from '../../shared/indicators.js'
 import { vorgaben, rechneIndikator, ausgabenVon, vwapVectorQuellen, saubereParams, intrabarTf } from './chart/indikatorRegister.js'
 
 let bestanden = 0
@@ -212,6 +212,12 @@ console.log('\nRegister\n')
     const sig = Math.sqrt((100 * 100 + 300 * 289 + 36) / 401 - m * m)
     check('AVWAP: 1σ-Band aus gewichteten Momenten', Math.abs(b.oben1[2] - (m + sig)) < 1e-9 && b.oben2[2] === null)
     check('AVWAP: Anker ausserhalb → alles leer', ankerVwap(r, 5).vwap.every((x) => x === null) && ankerVwap(r, -1).vwap.every((x) => x === null))
+    // Anker vor den geladenen Kerzen: Summen des Vorlaufs als Start = dieselbe Linie wie über alles gerechnet
+    const lang = Array.from({ length: 40 }, (_, i) => k(i, 100 + i, 102 + i + (i % 3), 98 + i - (i % 4), 101 + i, 10 + (i * 7) % 13))
+    const ganz = ankerVwap(lang, 5, { baender: 2 })
+    const spaet = ankerVwap(lang.slice(20), 0, { baender: 2, start: ankerVwapSummen(lang.slice(5, 20)) })
+    check('AVWAP: Vorlauf-Summen als Start = durchgehend gerechnet', spaet.vwap.every((x, i) => Math.abs(x - ganz.vwap[i + 20]) < 1e-9) && spaet.oben2.every((x, i) => Math.abs(x - ganz.oben2[i + 20]) < 1e-9))
+    check('AVWAP: leere Startsummen ändern nichts', ankerVwap(r, 0, { baender: 1, start: ankerVwapSummen([]) }).vwap[2] === b.vwap[2])
 }
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)

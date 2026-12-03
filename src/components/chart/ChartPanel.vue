@@ -23,7 +23,7 @@ import KerzenFarbFelder from './KerzenFarbFelder.vue'
 import { VolumenKerzenZeichnung } from '../../utils/chart/volumenKerzen.js'
 import {
     createChart, CandlestickSeries, HistogramSeries, CrosshairMode, PriceScaleMode, LineStyle, ColorType,
-    createTextWatermark,
+    createTextWatermark, createSeriesMarkers,
 } from 'lightweight-charts'
 import { ladeKerzen, LiveKerze, RestKerze, fuegeZusammen, INTERVALL_MS, istRestQuelle, QUELLEN_MAX, boerseFuer } from '../../utils/chart/kerzenQuelle.js'
 import { autoStufe } from '../../../shared/footprint.js'
@@ -91,7 +91,7 @@ const props = defineProps({
     // (Form: shared/strategieChart.js) — gezeichnet von der InstanzEbene.
     strategieDaten: { type: Object, default: null },
 })
-const emit = defineEmits(['botHier', 'fokus', 'kreuz', 'bereich', 'kerzen', 'indikator', 'werkzeugFertig', 'alarmAufZeichnung', 'alarmBeiPreis', 'alarmMomentum', 'alarmLsob', 'alarmVerschieben', 'alarmAendern', 'alarmBearbeiten', 'alleLoeschen', 'panel', 'vollbild', 'strategieKlick'])
+const emit = defineEmits(['botHier', 'fokus', 'kreuz', 'bereich', 'kerzen', 'indikator', 'werkzeugFertig', 'alarmAufZeichnung', 'alarmBeiPreis', 'alarmMomentum', 'alarmLsob', 'alarmIndikator', 'alarmVerschieben', 'alarmAendern', 'alarmBearbeiten', 'alleLoeschen', 'panel', 'vollbild', 'strategieKlick'])
 const { t, te, locale } = useI18n()
 // Legende: Wert einer Wahl (VWAP-Anker, Preisquelle) übersetzt statt roh («usOpen»)
 const wahlText = (w) => (te('chart.indWahl.' + w) ? t('chart.indWahl.' + w) : null)
@@ -339,6 +339,7 @@ function baueChart() {
         chart: c,
         serie: ks,
         formatPreis: (p) => ks.priceFormatter().format(p),
+        texte: { avwapLaedt: t('chart.stil.avwapLaedt'), avwapVor: t('chart.stil.avwapVor'), avwapFehler: t('chart.stil.avwapFehler'), avwapZukunft: t('chart.stil.avwapZukunft'), profilLaedt: t('chart.stil.profilLaedt'), profilLeer: t('chart.stil.profilLeer') },
         rueckruf: {
             neu: zeichnungNeu,
             aendern: (id, patch) => aendere(props.panel.symbol, id, patch),
@@ -357,6 +358,7 @@ function baueChart() {
             alarmVerschoben: (id, p) => { alarmMenue.value = null; emit('alarmVerschieben', { id, preis: Number(p.toFixed(preisStellen.value)) }) },
             alarmKlick: (id, x, y) => { kontext.value = null; alarmMenue.value = { id, x, y } },
             profilKerzen: ladeProfilKerzen,
+            avwapVorlauf: ladeAvwapVorlauf,
         },
     })
     zeigeKi()
@@ -1192,10 +1194,14 @@ function rechtsklick(e) {
     const hoehe = chart.value?.panes()[0]?.getHeight() ?? r.height
     if (y < 0) return
     if (y > hoehe) {
-        // Unter dem Kurs: im Fenster des Momentum Radar einen Momentum-Alarm anbieten.
-        if (!momentumFensterBei(y)) return
+        // Unter dem Kurs: im Fenster des Momentum Radar einen Momentum-Alarm anbieten,
+        // im RSI- oder MACD-Fenster einen Indikator-Alarm (Zone, Kreuz, Divergenz).
+        const f = fensterBei(y)
+        if (!f) return
         e.preventDefault()
-        kontext.value = { x: Math.max(4, Math.min(e.clientX - r.left, r.width - 190)), y: Math.max(4, Math.min(y, r.height - 60)), momentum: true }
+        const ort = { x: Math.max(4, Math.min(e.clientX - r.left, r.width - 230)), y: Math.max(4, Math.min(y, r.height - 150)) }
+        if (f.typ === 'momentum') kontext.value = { ...ort, momentum: true }
+        else if (INDIKATOR_ALARME[f.typ]) kontext.value = { ...ort, indikator: { typ: f.typ, id: f.id } }
         return
     }
     const preis = kerzenSerie.value?.coordinateToPrice(y)
@@ -1210,7 +1216,13 @@ function rechtsklick(e) {
     let zeichnung = null
     try {
         const l = ebene?.lokal(e)
-        const tr = l?.innen && l.key === null ? ebene.imFenster(null, () => ebene.trefferTest(l.x, l.y)) : null
+        // Auch die Beschriftung und die nach rechts verlängerten Linien eines Volumenprofils (POC/VAH/VAL)
+        // zählen — sie liegen ausserhalb des Profil-Bereichs, den der Treffer-Test prüft.
+        // `schildTreffer` liefert die Zeichnung selbst, `trefferTest` {z, anker} — beides auf {z} bringen
+        const tr = l?.innen && l.key === null ? ebene.imFenster(null, () => {
+            const sz = ebene.trefferTest(l.x, l.y) ? null : ebene.schildTreffer(l.x, l.y)
+            return ebene.trefferTest(l.x, l.y) || (sz && !sz.ki ? { z: sz } : null)
+        }) : null
         if (tr?.z) zeichnung = { id: tr.z.id, gesperrt: !!tr.z.gesperrt, alarm: ALARM_TYPEN.includes(tr.z.typ), z: tr.z }
     } catch { /* ohne Treffer */ }
     // Zeit unter dem Zeiger (für „Position hier"); rechts der Daten null → letzte Kerze
@@ -1220,18 +1232,26 @@ function rechtsklick(e) {
     const lsob = zeichner?.lsobBoxBei(zeit, preis) || null
     // Liegt eine Linie des VWAP Vector darunter (Candle POC, POC D, D-Open, Fib)? Dann Alarm genau auf ihrem Preis.
     const niveau = zeichner?.niveauBei(e.clientX - r.left, y) || null
-    kontext.value = { x: Math.max(4, x), y: Math.max(4, yMenue), preis, zeichnung, zeit, lsob, niveau }
+    // Kursfenster-Indikatoren mit eigenem Alarm (Trendwächter, Profilverschiebung, Zonenradar), die gerade sichtbar sind
+    const kursAlarme = (props.panel.indikatoren || []).filter((x) => x.sichtbar !== false && KURS_ALARME[x.typ])
+        .flatMap((x) => KURS_ALARME[x.typ].map((e) => ({ typ: x.typ, id: x.id, ereignis: e })))
+    kontext.value = { x: Math.max(4, x), y: Math.max(4, yMenue), preis, zeichnung, zeit, lsob, niveau, kursAlarme }
 }
 
-/** Liegt y (px im Panel) im Fenster eines Momentum-Radar-Indikators? */
-function momentumFensterBei(y) {
+/** Indikatoren mit eigenem Alarm im Rechtsklick ihres Fensters, und welche Ereignisse sie anbieten. */
+const INDIKATOR_ALARME = { rsi: ['zone', 'divergenz'], macd: ['kreuz', 'null', 'divergenz'] }
+/** Dasselbe für Indikatoren im Kursfenster: ihr Alarm steht im Rechtsklick des Kurses. */
+const KURS_ALARME = { trendwaechter: ['wechsel'], profilverschiebung: ['signal'], zonenradar: ['luecke', 'block', 'griff'] }
+
+/** In welchem Indikator-Fenster liegt y (px im Panel)? { typ, id } oder null. */
+function fensterBei(y) {
     const panes = chart.value?.panes() || []
     for (const f of zeichner?.fensterTitel() || []) {
-        if (f.typ !== 'momentum') continue
+        if (f.typ !== 'momentum' && !INDIKATOR_ALARME[f.typ]) continue
         const fenster = panes.find((_, i) => panes.slice(0, i).reduce((s, q) => s + q.getHeight() + 1, 0) === f.oben)
-        if (fenster && y >= f.oben && y < f.oben + fenster.getHeight()) return true
+        if (fenster && y >= f.oben && y < f.oben + fenster.getHeight()) return { typ: f.typ, id: f.id }
     }
-    return false
+    return null
 }
 
 /** Rechtsklick „Bot-Vorlage hier": eine gespeicherte Bot-Vorlage an diesen Preis setzen (Start-Dialog in Chart.vue). */
@@ -1449,6 +1469,10 @@ watch(() => props.magnet, (m) => ebene?.setzeMagnet(m))
 watch(fadenkreuzTouch, (an) => ebene?.setzeFadenkreuz(an, istTouchGeraet()))
 watch(() => props.panel.symbol, () => { auswahlId.value = null; ebene?.setzeAuswahl(null) })
 
+// Entf, während die neue Zeichnung noch gespeichert wird (sie ist erst danach ausgewählt):
+// der Wunsch wird gemerkt und nach dem Speichern ausgeführt, statt still verloren zu gehen
+let anlegenLaeuft = 0
+let loeschenNachAnlegen = false
 async function zeichnungNeu({ typ, punkte, stil: vorgabeStil = {} }) {
     // Mit dem zuletzt benutzten Stil dieses Werkzeugs starten, nicht mit den Werksfarben.
     let stil = { ...letzterStil(typ), ...vorgabeStil }
@@ -1459,7 +1483,11 @@ async function zeichnungNeu({ typ, punkte, stil: vorgabeStil = {} }) {
         if (!text) return
         stil = { ...stil, text: text.slice(0, 200) }
     }
-    const z = await legeAn({ symbol: props.panel.symbol, typ, punkte, stil, sichtbarAuf: null, gesperrt: false, versteckt: false })
+    anlegenLaeuft++
+    loeschenNachAnlegen = false
+    let z
+    try { z = await legeAn({ symbol: props.panel.symbol, typ, punkte, stil, sichtbarAuf: null, gesperrt: false, versteckt: false }) } finally { anlegenLaeuft-- }
+    if (z && loeschenNachAnlegen) { loeschenNachAnlegen = false; loesche(props.panel.symbol, z.id); return }
     if (z) { auswahlId.value = z.id; ebene?.setzeAuswahl(z.id) }
     // Neue Position: gleich den Rechner öffnen — Grösse/Verlust und Hebel gehören zum Anlegen
     if (z && typ === 'position') oeffneRechner(z.id)
@@ -1496,15 +1524,21 @@ function textBearbeiten(id) {
 }
 watch(auswahlId, (id) => { if (textOffen.value && textOffen.value !== id) textOffen.value = null })
 
-function aendereAuswahl(patch) {
-    if (!ausgewaehlt.value) return
-    if (patch.stil) merkeStil(ausgewaehlt.value.typ, patch.stil)
-    aendere(props.panel.symbol, ausgewaehlt.value.id, patch)
-    if (patch.versteckt) { auswahlId.value = null; ebene?.setzeAuswahl(null) }
+// `id` sagt die Stil-Leiste/TextStil/Rechner selbst mit: ein verzögertes Speichern (Text nach 300 ms,
+// Deckkraft nach 150 ms) kam sonst nach einem Auswahlwechsel bei der NEU ausgewählten Zeichnung an.
+function aendereAuswahl(patch, id = auswahlId.value) {
+    const z = alleZeichnungen.value.find((q) => q.id === id)
+    if (!z) return
+    if (patch.stil) merkeStil(z.typ, patch.stil)
+    aendere(props.panel.symbol, z.id, patch)
+    if (patch.versteckt && auswahlId.value === z.id) { auswahlId.value = null; ebene?.setzeAuswahl(null) }
 }
 
-function loescheAuswahl() {
-    if (!ausgewaehlt.value || ausgewaehlt.value.gesperrt) return false
+// Entf-Taste: gesperrte bleiben (Schutz vor Versehen). Der Mülleimer der Stil-Leiste ist ein bewusster
+// Klick und löscht auch gesperrte — wie der Mülleimer in der Zeichnungsliste (vorher tat er stumm nichts).
+function loescheAuswahl(auchGesperrt = false) {
+    if (!ausgewaehlt.value && anlegenLaeuft > 0) { loeschenNachAnlegen = true; return true }
+    if (!ausgewaehlt.value || (ausgewaehlt.value.gesperrt && auchGesperrt !== true)) return false
     loesche(props.panel.symbol, ausgewaehlt.value.id)
     auswahlId.value = null
     ebene?.setzeAuswahl(null)
@@ -1900,7 +1934,9 @@ async function ladeNeu() {
  * wären zehntausende Kerzen.
  */
 const PROFIL_TF = ['1m', '5m', '15m', '1h', '4h', '1d']
-async function ladeProfilKerzen(von, bis) {
+
+/** Kerzen von `von` bis `bis` (Zeiteinheit wie oben beschrieben) — `null`, wenn inzwischen neu geladen wurde. */
+async function ladeBereichKerzen(von, bis) {
     const nr = ladeNummer
     const { symbol, markt, interval } = props.panel
     const boerse = boerseVon()
@@ -1909,21 +1945,70 @@ async function ladeProfilKerzen(von, bis) {
     const tf = (bis - von) / ivChart <= 1500 ? interval
         : PROFIL_TF.find((x) => INTERVALL_MS[x] >= ivChart && (bis - von) / INTERVALL_MS[x] <= 1500) || '1d'
     const iv = INTERVALL_MS[tf] || ivChart
-    try {
-        let liste = []
-        let ende = bis + iv - 1
-        for (let i = 0; i < 12; i++) {
-            const seite = await ladeKerzen({ symbol, markt, interval: tf, endTime: ende, limit: max, boerse })
-            if (nr !== ladeNummer) return
-            if (!seite.length) break
-            liste = fuegeZusammen(seite, liste)
-            if (liste[0].t <= von) break
-            ende = liste[0].t - 1
-        }
-        ebene?.setzeProfilKerzen(von, bis, liste.filter((k) => k.t >= von && k.t <= bis))
-    } catch {
-        // Ohne Kerzen bleibt das Profil auf dieser Zeiteinheit leer, wie bisher.
+    let liste = []
+    let ende = bis + iv - 1
+    for (let i = 0; i < 12; i++) {
+        const seite = await ladeKerzen({ symbol, markt, interval: tf, endTime: ende, limit: max, boerse })
+        if (nr !== ladeNummer) return null
+        if (!seite.length) break
+        liste = fuegeZusammen(seite, liste)
+        if (liste[0].t <= von) break
+        ende = liste[0].t - 1
     }
+    return { liste, iv }
+}
+
+async function ladeProfilKerzen(von, bis) {
+    try {
+        const r = await ladeBereichKerzen(von, bis)
+        if (r) ebene?.setzeProfilKerzen(von, bis, r.liste.filter((k) => k.t >= von && k.t <= bis))
+    } catch {
+        // Netzfehler: die Zeichnung zeigt ihren Rahmen mit Hinweis und fragt nach 30 s neu
+        ebene?.profilKerzenFehler(von, bis)
+    }
+}
+
+/**
+ * Vorlauf eines Anchored VWAP, dessen Anker vor den geladenen Kerzen liegt:
+ * die Kerzen vom Anker bis zur ersten geladenen (`ZeichenEbene.avwapFuer`).
+ */
+async function ladeAvwapVorlauf(anker, bis) {
+    const nr = ladeNummer
+    let r
+    try { r = await ladeBereichKerzen(anker, bis) } catch {
+        // Netzfehler ist nicht „die Börse reicht nicht so weit": die Zeichnung meldet es und fragt später neu
+        if (nr === ladeNummer) ebene?.avwapVorlaufFehler(anker, bis)
+        return
+    }
+    if (!r || nr !== ladeNummer) return
+    // Nur ganze Kerzen vor der ersten geladenen (eine gröbere reicht sonst in den Chart hinein)
+    let liste = r.liste.filter((k) => k.t + r.iv <= bis)
+    const ivChart = INTERVALL_MS[props.panel.interval] || 60000
+    if (r.iv > ivChart && liste.length) {
+        /*
+         * Gröbere Vorlauf-Kerzen (über 1500 Chart-Kerzen) sind an den Rändern ungenau: die mit
+         * dem Anker zählte ganz, auch vor dem Anker; die Lücke zwischen der letzten ganzen und der
+         * ersten geladenen Kerze fehlte. Beide Ränder deshalb in feineren Kerzen nachholen.
+         */
+        let i0 = -1
+        for (let i = liste.length - 1; i >= 0; i--) if (liste[i].t <= anker) { i0 = i; break }
+        const lueckeAb = liste[liste.length - 1].t + r.iv
+        try {
+            if (i0 >= 0 && liste[i0].t < anker) {
+                const kopfEnde = liste[i0].t + r.iv
+                const f = await ladeBereichKerzen(anker, kopfEnde - 1)
+                if (!f || nr !== ladeNummer) return
+                const kopf = f.liste.filter((k) => k.t + f.iv > anker && k.t + f.iv <= kopfEnde)
+                if (kopf.length) liste = [...kopf, ...liste.slice(i0 + 1)]
+            }
+            if (lueckeAb < bis) {
+                const f = await ladeBereichKerzen(lueckeAb, bis - 1)
+                if (!f || nr !== ladeNummer) return
+                liste = [...liste.filter((k) => k.t < lueckeAb), ...f.liste.filter((k) => k.t >= lueckeAb && k.t + f.iv <= bis)]
+            }
+        } catch { /* Ränder grob lassen: besser leicht ungenau als gar keine Linie */ }
+    }
+    ebene?.setzeAvwapVorlauf(anker, { kerzen: liste, iv: 0, bis })
 }
 
 async function ladeAeltere() {
@@ -2163,7 +2248,50 @@ onBeforeUnmount(() => {
 watch(() => props.strategieDaten, (d) => instanzEbene?.setzeDaten(d))
 function hebeStrategieHervor(schluessel) { instanzEbene?.hebeHervor(schluessel) }
 
+/*
+ * Struktur-Niveau der Momentum-Box (BOS/CHoCH auf 4h): solange die Maus dort über dem
+ * Symbol steht, liegt das gebrochene Niveau als gestrichelte Linie im Chart — nur
+ * Anzeige, keine Zeichnung, nichts wird gespeichert.
+ */
+let strukturLinie = null
+let strukturMarken = null
+/*
+ * Dazu zwei Marken: die Kerze des gebrochenen Swing-Hochs/-Tiefs und die Bruchkerze (die erste,
+ * die jenseits schloss). Beide sind 4h-Kerzen; auf einer anderen Zeiteinheit liegt die Marke auf der
+ * Chart-Kerze, in der die 4h-Kerze beginnt (`kerzeBei`) — auf 1d also auf dem Tag.
+ */
+function zeigeStruktur(st) {
+    if (strukturLinie) { try { kerzenSerie.value?.removePriceLine(strukturLinie) } catch { /* Serie schon weg */ } strukturLinie = null }
+    if (strukturMarken) { try { strukturMarken.detach() } catch { /* Serie schon weg */ } strukturMarken = null }
+    if (!st || !Number.isFinite(st.level) || !kerzenSerie.value) return
+    const farbe = st.richtung > 0 ? '#69f0ae' : '#ff8a80'
+    const name = `${st.choch ? 'CHoCH' : 'BOS'} ${st.richtung > 0 ? '▲' : '▼'}`
+    strukturLinie = kerzenSerie.value.createPriceLine({
+        price: st.level, color: farbe, lineWidth: 2, lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true, title: `${name} 4h`,
+    })
+    // Bruch nach oben: ein Swing-HOCH wurde gebrochen (Marke darüber), nach unten ein Swing-TIEF (darunter)
+    const oben = st.richtung > 0
+    const marken = []
+    const pivot = Number.isFinite(st.pivotT) ? kerzeBei(st.pivotT) : null
+    const bruch = Number.isFinite(st.bruchT) ? kerzeBei(st.bruchT) : null
+    if (pivot) {
+        marken.push({
+            time: zuLwc(pivot.t), position: oben ? 'aboveBar' : 'belowBar', color: farbe,
+            shape: oben ? 'arrowDown' : 'arrowUp', text: t(oben ? 'chart.mbox.swingHoch' : 'chart.mbox.swingTief'),
+        })
+    }
+    if (bruch) {
+        marken.push({ time: zuLwc(bruch.t), position: oben ? 'belowBar' : 'aboveBar', color: farbe, shape: 'circle', text: name })
+    }
+    if (marken.length) {
+        marken.sort((a, b) => a.time - b.time)
+        try { strukturMarken = createSeriesMarkers(kerzenSerie.value, marken) } catch { /* ältere Kerzen nicht geladen */ }
+    }
+}
+
 defineExpose({
+    zeigeStruktur,
     hebeStrategieHervor,
     chart, kerzenSerie, kerzen, zuLwc, vonLwc, kerzeBei,
     setzeKreuz, setzeZeitraum, sichtbarerZeitraum, zurJetztzeit, bildschirmfoto, ladeNeu,
@@ -2250,7 +2378,7 @@ defineExpose({
         <ZeichnungStil v-if="ausgewaehlt" :zeichnung="ausgewaehlt" :interval="panel.interval"
             :alarm-moeglich="ALARM_TYPEN.includes(ausgewaehlt.typ) && !ausgewaehlt.stil?.fenster" :rechner-offen="rechnerFenster?.id === ausgewaehlt.id"
             @rechner="rechnerFenster?.id === ausgewaehlt.id ? (rechnerFenster = null) : oeffneRechner(ausgewaehlt.id)"
-            @aendere="aendereAuswahl" @loesche="loescheAuswahl" @text="textOffen = textOffen === ausgewaehlt.id ? null : ausgewaehlt.id"
+            @aendere="aendereAuswahl" @loesche="loescheAuswahl(true)" @text="textOffen = textOffen === ausgewaehlt.id ? null : ausgewaehlt.id"
             @alarm="emit('alarmAufZeichnung', fuerAlarm(ausgewaehlt))" />
         <TextStil v-if="textOffen && ausgewaehlt?.id === textOffen" :zeichnung="ausgewaehlt" @aendere="aendereAuswahl" @schliesse="textOffen = null" />
         <PositionsRechner v-if="rechnerFenster && ausgewaehlt?.id === rechnerFenster.id && ausgewaehlt.stil?.rechner" :zeichnung="rechnerZeichnung" :mmr="mmr"
@@ -2300,6 +2428,12 @@ defineExpose({
                 <div class="kopfzeile">{{ t('chart.ind.momentum.name') }}</div>
                 <button @click="kontext = null; emit('alarmMomentum')"><Symbol name="glocke" /> {{ t('chart.alarm.momentumHier') }}</button>
             </template>
+            <template v-else-if="kontext.indikator">
+                <div class="kopfzeile">{{ t('chart.alarm.indikator.name.' + kontext.indikator.typ) }}</div>
+                <button v-for="e in INDIKATOR_ALARME[kontext.indikator.typ]" :key="e"
+                    @click="emit('alarmIndikator', { ...kontext.indikator, ereignis: e }); kontext = null">
+                    <Symbol name="glocke" /> {{ t('chart.alarm.indikator.menue.' + kontext.indikator.typ + '_' + e) }}</button>
+            </template>
             <template v-else>
             <div class="kopfzeile">{{ kerzenSerie?.priceFormatter().format(kontext.preis) }}</div>
             <template v-if="kontext.zeichnung">
@@ -2315,6 +2449,8 @@ defineExpose({
             <button @click="alarmHier"><Symbol name="glocke" /> {{ t('chart.alarm.hier') }}</button>
             <button v-if="kontext.lsob" @click="emit('alarmLsob', kontext.lsob); kontext = null">
                 <Symbol name="glocke" /> {{ t('chart.alarm.lsobHier') }}</button>
+            <button v-for="ka in kontext.kursAlarme || []" :key="ka.id + ka.ereignis" @click="emit('alarmIndikator', ka); kontext = null">
+                <Symbol name="glocke" /> {{ t('chart.alarm.indikator.menue.' + ka.typ + '_' + ka.ereignis) }}</button>
             <button @click="positionHier('long')"><Symbol name="hoch" /> {{ t('chart.rechner.longHier') }}</button>
             <button @click="positionHier('short')"><Symbol name="runter" /> {{ t('chart.rechner.shortHier') }}</button>
             <button v-if="coinAusSymbol(panel.symbol)" @click="botHier"><Symbol name="rakete" /> {{ t('chart.botHier') }}</button>
@@ -2324,7 +2460,7 @@ defineExpose({
             <button :title="t('chart.einpassenAllesInfo')" @click="emit('indikator', { aktion: 'einpassenAlles' }); kontext = null">
                 <Symbol :name="panel.einpassenAlles ? 'haken' : 'quadrat'" /> {{ t('chart.einpassenAlles') }}</button>
             <hr />
-            <!-- Fragt nach (Chart.vue) und lässt gesperrte Zeichnungen stehen — wie der Mülleimer in der Werkzeugleiste. -->
+            <!-- Fragt nach (Chart.vue) und löscht auch gesperrte — der Knopf ist für den Neuanfang. -->
             <button class="gefahr" @click="kontext = null; emit('alleLoeschen')"><Symbol name="muell" /> {{ t('chart.wzKurz.alleZeichnungenLoeschen') }}</button>
             </template>
         </div>

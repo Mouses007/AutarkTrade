@@ -125,6 +125,58 @@ export function atr(candles, period = 14) {
     return out
 }
 
+/**
+ * Trendwächter: eine Stopplinie im Abstand `mult` × ATR von der Kerzenmitte (H+L)/2.
+ *
+ * Im Aufwärtstrend liegt die Linie UNTER dem Kurs und steigt nur, sie fällt nie.
+ * Im Abwärtstrend liegt sie DARÜBER und fällt nur. Schliesst eine Kerze jenseits der
+ * Linie, kippt der Trend: Die Linie springt auf die andere Seite und beginnt dort neu.
+ * Das ist das bekannte ATR-Band-Verfahren, eigene Umsetzung.
+ *
+ * Gerechnet wird nur mit der eigenen und früheren Kerzen. Ein Wert an Kerze i steht
+ * fest, sobald sie geschlossen ist. Die laufende Kerze kann den Trend im Chart
+ * noch kippen, bis sie schliesst.
+ *
+ * Die erste Richtung ist aufwärts, sobald die ATR steht (wie üblich). Nach ein paar
+ * Kerzen ist das ausgeglichen.
+ *
+ * @returns {{ linie: Array<number|null>, richtung: Array<1|-1|null>, wechsel: Array<boolean> }}
+ *          `linie` = die aktive Stopplinie, `richtung` 1 = aufwärts, −1 = abwärts,
+ *          `wechsel` = an dieser Kerze ist der Trend gekippt
+ */
+export function trendWaechter(candles, { period = 10, mult = 3 } = {}) {
+    const n = candles.length
+    const linie = new Array(n).fill(null)
+    const richtung = new Array(n).fill(null)
+    const wechsel = new Array(n).fill(false)
+    const m = Number.isFinite(Number(mult)) && Number(mult) > 0 ? Number(mult) : 3
+    const a = atr(candles, period)
+    let unten = null, oben = null, dir = 1
+    for (let i = 0; i < n; i++) {
+        if (a[i] == null) continue
+        const k = candles[i]
+        const mitte = (k.h + k.l) / 2
+        const rohUnten = mitte - m * a[i]
+        const rohOben = mitte + m * a[i]
+        if (unten === null) {
+            unten = rohUnten
+            oben = rohOben
+        } else {
+            const vorClose = candles[i - 1].c
+            // Untere Linie steigt nur, solange die Vorkerze darüber schloss; obere fällt nur.
+            unten = (rohUnten > unten || vorClose < unten) ? rohUnten : unten
+            oben = (rohOben < oben || vorClose > oben) ? rohOben : oben
+            const vorher = dir
+            if (dir === 1 && k.c < unten) dir = -1
+            else if (dir === -1 && k.c > oben) dir = 1
+            wechsel[i] = dir !== vorher
+        }
+        richtung[i] = dir
+        linie[i] = dir === 1 ? unten : oben
+    }
+    return { linie, richtung, wechsel }
+}
+
 /** Exponentieller gleitender Durchschnitt über Schlusskurse. */
 export function ema(candles, period) {
     period = Math.max(1, Math.round(Number(period) || 1))   // eine gebrochene Länge griff auf candles[i − 14.5]
@@ -559,14 +611,19 @@ export function vwap(candles, { anchor = 'session', period = 20, pivot = 20, nth
  * (Σw·tp² / Σw − vwap²), nicht gegen den wandernden VWAP — siehe `vwapBand`.
  * Ohne Volumen zählt jede Kerze 1, wie in `vwap`.
  *
+ * `start` (optional, aus `ankerVwapSummen`): Summen der Kerzen zwischen dem
+ * eigentlichen Anker und `ab` — liegt der Anker vor den geladenen Kerzen,
+ * rechnet die Linie so ab der ersten geladenen Kerze richtig weiter.
+ *
  * @returns {{vwap: Array, oben1: Array, unten1: Array, oben2: Array, unten2: Array}}
  */
-export function ankerVwap(candles, ab, { baender = 0 } = {}) {
+export function ankerVwap(candles, ab, { baender = 0, start = null } = {}) {
     const n = candles.length
     const leer = () => new Array(n).fill(null)
     const aus = { vwap: leer(), oben1: leer(), unten1: leer(), oben2: leer(), unten2: leer() }
     if (!Number.isInteger(ab) || ab < 0 || ab >= n) return aus
     let sw = 0, swp = 0, swp2 = 0
+    if (start && start.sw > 0) { sw = start.sw; swp = start.swp; swp2 = start.swp2 }
     for (let i = ab; i < n; i++) {
         const w = candles[i].v > 0 ? candles[i].v : 1
         const tp = typischerPreis(candles[i])
@@ -580,6 +637,20 @@ export function ankerVwap(candles, ab, { baender = 0 } = {}) {
         }
     }
     return aus
+}
+
+/**
+ * Summen für `ankerVwap(…, { start })`: Gewicht, Gewicht·tp und Gewicht·tp²
+ * über die Kerzen — gleiche Gewichtung wie dort (Volumen 0 zählt 1).
+ */
+export function ankerVwapSummen(candles) {
+    let sw = 0, swp = 0, swp2 = 0
+    for (const c of candles) {
+        const w = c.v > 0 ? c.v : 1
+        const tp = typischerPreis(c)
+        sw += w; swp += w * tp; swp2 += w * tp * tp
+    }
+    return { sw, swp, swp2 }
 }
 
 /**

@@ -57,7 +57,7 @@ function merkeQuittiert(schluessel) {
 /** Ein Verlaufseintrag als Hinweis (Leiste und Desktop-Meldung sagen dasselbe wie Push und Handy). */
 function alsHinweis(a, v) {
     const mehrfach = MEHRFACH.includes(a.art)
-    const symbol = a.symbol || v?.treffer?.[0]?.symbol || (a.art === 'lsob' ? 'LSOB' : 'Momentum')
+    const symbol = a.symbol || v?.treffer?.[0]?.symbol || (a.art === 'lsob' ? 'LSOB' : a.art === 'indikator' ? IND_NAME[a.bedingung?.indikator] || 'Indikator' : 'Momentum')
     const kurz = mehrfach && v?.treffer?.length
         ? v.treffer.map(trefferText).join(' · ')
         : `${a.symbol}: ${beschreibe(a)}${v?.p != null ? ` — ${v.p}` : ''}`
@@ -89,7 +89,15 @@ export async function ladeAlarme() {
     } catch { /* nächster Versuch in zehn Sekunden */ }
 }
 
-const MEHRFACH = ['momentum', 'lsob']
+const MEHRFACH = ['momentum', 'lsob', 'indikator']
+const IND_NAME = { rsi: 'RSI', macd: 'MACD', trendwaechter: 'Trendwächter', profilverschiebung: 'Profilverschiebung', zonenradar: 'Zonenradar' }
+const IND_WAS = { zone: 'Zone', kreuz: 'Signalkreuz', null: 'Nulllinie', divergenz: 'Divergenz' }
+const IND_EREIGNIS = {
+    rsi_zone: 'Überkauft/Überverkauft', rsi_divergenz: 'Divergenz',
+    macd_kreuz: 'Kreuz mit Signallinie', macd_null: 'Kreuz mit Nulllinie', macd_divergenz: 'Divergenz',
+    trendwaechter_wechsel: 'Trendwechsel', profilverschiebung_signal: 'Verschiebung',
+    zonenradar_luecke: 'neue Lücke', zonenradar_block: 'neuer Block', zonenradar_griff: 'Liquiditätsgriff',
+}
 const LSOB_WAS = { retest: 'Retest', box: 'neue Box', beruehrt: 'Box berührt', bruch: 'Box gebrochen' }
 
 /**
@@ -97,6 +105,10 @@ const LSOB_WAS = { retest: 'Retest', box: 'neue Box', beruehrt: 'Box berührt', 
  * eines LSOB-Alarms: „BTCUSDT 1h LSOB Retest Long".
  */
 export function trefferText(tr) {
+    if (Array.isArray(tr.ereignisse) && tr.ereignisse.some((e) => IND_WAS[e.typ] && !LSOB_WAS[e.typ])) {
+        const was = tr.ereignisse.map((e) => `${IND_WAS[e.typ] || e.typ} ${e.seite === 'long' ? 'Long' : 'Short'}`).join(', ')
+        return `${tr.symbol}${tr.markt === 'spot' ? ' Spot' : ''} ${tr.tf} ${was}`
+    }
     if (Array.isArray(tr.ereignisse)) {
         const was = tr.ereignisse.map((e) => `${LSOB_WAS[e.typ] || e.typ} ${e.seite === 'long' ? 'Long' : 'Short'}`).join(', ')
         return `${tr.symbol}${tr.markt === 'spot' ? ' Spot' : ''} ${tr.tf} LSOB ${was}`
@@ -111,6 +123,11 @@ export function beschreibe(a) {
         const groesse = a.punktgroesse === 'alle' ? '●• grosse + kleine' : '● grosse'
         const r = b.richtung === 'long' ? ' Long' : b.richtung === 'short' ? ' Short' : ''
         return `Momentum ${groesse}${b.divergenz ? ' mit Divergenz' : ''}${r} · ${(a.zeiteinheiten || []).join(', ')}`
+    }
+    if (a.art === 'indikator') {
+        const r = b.richtung === 'long' ? ' Long' : b.richtung === 'short' ? ' Short' : ''
+        const linien = b.indikator === 'rsi' && b.ereignis === 'zone' ? ` ${b.params?.unten ?? 30}/${b.params?.oben ?? 70}` : ''
+        return `${IND_NAME[b.indikator] || 'Indikator'} ${IND_EREIGNIS[`${b.indikator}_${b.ereignis}`] || b.ereignis}${linien}${r} · ${(a.zeiteinheiten || []).join(', ')}`
     }
     if (a.art === 'lsob' && b.box) {
         const z = (p) => Number(Number(p).toPrecision(7))

@@ -51,8 +51,10 @@ function naechsteSmileyGroesse() {
 function naechsteBaender() { stil({ baender: ((Number(s.value.baender) || 0) + 1) % 3 }) }
 const nurHier = computed(() => Array.isArray(props.zeichnung.sichtbarAuf) && props.zeichnung.sichtbarAuf.length > 0)
 
-function stil(patch) {
-    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), ...patch } })
+// `z` fest: ein verzögertes Speichern (Deckkraft-Regler) gehört der Zeichnung, an der gezogen
+// wurde — auch wenn inzwischen eine andere ausgewählt ist (die Leiste wird wiederverwendet)
+function stil(patch, z = props.zeichnung) {
+    emit('aendere', { stil: { ...(z.stil || {}), ...patch } }, z.id)
 }
 
 /*
@@ -66,7 +68,8 @@ let deckUhr = null
 function setzeDeckkraft(wert, sofort = false) {
     deckProzent.value = Math.max(10, Math.min(100, Number(wert) || 100))
     clearTimeout(deckUhr)
-    const speichern = () => stil({ deckkraft: deckProzent.value >= 100 ? 1 : deckProzent.value / 100 })
+    const z = props.zeichnung, prozent = deckProzent.value
+    const speichern = () => stil({ deckkraft: prozent >= 100 ? 1 : prozent / 100 }, z)
     if (sofort) speichern(); else deckUhr = setTimeout(speichern, 150)
 }
 
@@ -81,7 +84,8 @@ let balkenUhr = null
 function setzeBalkenDeckkraft(wert, sofort = false) {
     balkenProzent.value = Math.max(10, Math.min(100, Number(wert) || 100))
     clearTimeout(balkenUhr)
-    const speichern = () => stil({ balkenDeckkraft: balkenProzent.value >= 100 ? 1 : balkenProzent.value / 100 })
+    const z = props.zeichnung, prozent = balkenProzent.value
+    const speichern = () => stil({ balkenDeckkraft: prozent >= 100 ? 1 : prozent / 100 }, z)
     if (sofort) speichern(); else balkenUhr = setTimeout(speichern, 150)
 }
 
@@ -111,7 +115,7 @@ function waehleFarbe(f) {
 }
 
 function nurDieseZeiteinheit() {
-    emit('aendere', { sichtbarAuf: nurHier.value ? null : [props.interval] })
+    emit('aendere', { sichtbarAuf: nurHier.value ? null : [props.interval] }, props.zeichnung.id)
 }
 </script>
 
@@ -120,9 +124,9 @@ function nurDieseZeiteinheit() {
     <div class="stilLeiste">
         <!-- Gespiegelt (31.10.2026): Löschen links, Farbe rechts — die Leiste steht rechts vor der Preisachse -->
         <button class="k loeschen" :title="t('chart.entfernen')" @click="emit('loesche')" :aria-label="t('chart.entfernen')"><Symbol name="muell" /></button>
-        <button class="k" :title="t('chart.ausblenden')" @click="emit('aendere', { versteckt: true })" :aria-label="t('chart.ausblenden')"><Symbol name="augeAus" /></button>
+        <button class="k" :title="t('chart.ausblenden')" @click="emit('aendere', { versteckt: true }, zeichnung.id)" :aria-label="t('chart.ausblenden')"><Symbol name="augeAus" /></button>
         <button class="k" :class="{ an: zeichnung.gesperrt }" :title="t(zeichnung.gesperrt ? 'chart.stil.entsperren' : 'chart.stil.sperren')"
-            @click="emit('aendere', { gesperrt: !zeichnung.gesperrt })" :aria-label="t(zeichnung.gesperrt ? 'chart.stil.entsperren' : 'chart.stil.sperren')">
+            @click="emit('aendere', { gesperrt: !zeichnung.gesperrt }, zeichnung.id)" :aria-label="t(zeichnung.gesperrt ? 'chart.stil.entsperren' : 'chart.stil.sperren')">
             <Symbol :name="zeichnung.gesperrt ? 'schloss' : 'schlossOffen'" /></button>
         <button v-if="alarmMoeglich" class="k" :title="t('chart.stil.alarm')" @click="emit('alarm')" :aria-label="t('chart.stil.alarm')"><Symbol name="glocke" /></button>
         <button class="k" :class="{ an: nurHier }" :title="t('chart.stil.nurHier', { tf: interval })" @click="nurDieseZeiteinheit" :aria-label="t('chart.stil.nurHier', { tf: interval })">
@@ -190,7 +194,7 @@ function nurDieseZeiteinheit() {
                 :aria-label="z" @click="stil({ zeichen: z })">{{ z }}</button>
         </div>
     </div>
-    <FibStufen v-if="stufenOffen && hatStufen" :zeichnung="zeichnung" @aendere="emit('aendere', $event)" />
+    <FibStufen v-if="stufenOffen && hatStufen" :zeichnung="zeichnung" @aendere="emit('aendere', $event, zeichnung.id)" />
     </div>
 </template>
 

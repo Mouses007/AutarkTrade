@@ -35,10 +35,13 @@
  */
 import {
     sma, ema, bollinger, vwap, vwapBand, rsi, macd, stochastic, stochRsi, atr, adx, obv, mfi, volumeSma, smaSerie,
+    trendWaechter,
 } from '../../../shared/indicators.js'
 import { rechneVwapVector, emaHoehereTf, TF_MS, POC_FEIN } from './vwapVector.js'
 import { lsobCv } from '../../../shared/lsobCv.js'
 import { gussCv } from '../../../shared/gussCv.js'
+import { zonenradar } from '../../../shared/zonenradar.js'
+import { profilverschiebung } from '../../../shared/profilverschiebung.js'
 import {
     atrKennzahlen, adxKennzahlen, mfiKennzahlen, obvKennzahlen, oiKennzahlen, rsiKennzahlen, stochKennzahlen,
     macdKennzahlen, fundingKennzahlen, longAnteilKennzahlen, volumenKennzahlen,
@@ -53,6 +56,8 @@ import { adxFarben, atrFarben, obvFarben, volumenFarben, fundingFarben, longAnte
  * `fensterTabelle.js`). Abschaltbar je Indikator; `_tab` trägt die Kennzahlen.
  */
 const P_TABELLE = { key: 'tabelle', typ: 'schalter', vorgabe: true }
+// Punktfarbe für einen unsichtbaren Linienabschnitt (`_farbe_<key>`; null = Farbe der Linie)
+export const UNSICHTBAR = 'rgba(0,0,0,0)'
 // Divergenz-Linien zwischen Kurs und Oszillator (`divergenzen` in fensterFarben.js)
 // Hauptschalter in der Gruppenüberschrift, darunter die Arten einzeln (31.10.2026): regulär
 // (Wende) ab Werk an, versteckt (Fortsetzung) und übertrieben (Doppelhoch/-tief) auf Wunsch.
@@ -399,6 +404,27 @@ export const LSOB_CV_PARAMS = [
     CS('cvVorwarn', false, 'cvVorwarn'), CZ('vorwarnAtr', 0.5, 0, 10, 0.1, 'cvVorwarn'), CF('cvVorwarnFarbe', '#2962ff', 'cvVorwarn'),
     CZ('vorwarnVerzoegerung', 0, 0, 100, 1, 'cvVorwarn'), CZ('vorwarnAblauf', 150, 1, 2000, 1, 'cvVorwarn'),
 ]
+// ── Zonenradar (shared/zonenradar.js) ──
+export const ZONENRADAR_PARAMS = [
+    { key: 'zrLuecken', typ: 'schalter', vorgabe: true, gruppe: 'zrLuecke', haupt: true },
+    CZ('zrLueckeMinAtr', 0.1, 0, 5, 0.05, 'zrLuecke'), CS('zrUmkehren', true, 'zrLuecke'), CS('zrDocht', false, 'zrLuecke'),
+    { key: 'zrBloecke', typ: 'schalter', vorgabe: true, gruppe: 'zrBlock', haupt: true },
+    CS('zrBreaker', true, 'zrBlock'), CZ('zrSwing', 5, 1, 50, 1, 'zrBlock'),
+    { key: 'zrGleich', typ: 'schalter', vorgabe: true, gruppe: 'zrLiq', haupt: true },
+    CZ('zrGleichAtr', 0.2, 0, 3, 0.05, 'zrLiq'), CS('zrGriffe', true, 'zrLiq'), CZ('zrGriffDocht', 1, 0, 10, 0.1, 'zrLiq'),
+    CZ('zrMax', 6, 1, 50, 1, 'zrBild'), CS('zrBeschriftung', true, 'zrBild'),
+    CF('zrFarbeLong', '#26a69a', 'zrBild'), CF('zrFarbeShort', '#ef5350', 'zrBild'), CF('zrFarbeGleich', '#f5c542', 'zrBild'),
+]
+// ── Profilverschiebung (shared/profilverschiebung.js) ──
+export const PROFILVERSCHIEBUNG_PARAMS = [
+    CZ('pvSwing', 6, 2, 50, 1, 'pvKern'), CZ('pvZeilen', 30, 5, 200, 1, 'pvKern'), CZ('pvVa', 70, 10, 99, 1, 'pvKern'),
+    CZ('pvMinKerzen', 5, 2, 100, 1, 'pvKern'),
+    { key: 'pvStopArt', typ: 'wahl', vorgabe: 'poc', optionen: ['poc', 'va', 'atr'], gruppe: 'pvKern',
+        optionLabel: { poc: 'chart.indWahl.pvStopPoc', va: 'chart.indWahl.pvStopVa', atr: 'chart.indWahl.pvStopAtr' } },
+    CZ('pvAbschnitte', 8, 0, 200, 1, 'pvBild'), CS('pvLaufend', true, 'pvBild'), CS('pvSignale', true, 'pvBild'),
+    CF('pvFarbeVa', '#9598a1', 'pvBild'), CF('pvFarbeLauf', '#2962ff', 'pvBild'), CF('pvFarbePoc', '#ff9800', 'pvBild'),
+    CF('pvFarbeLong', '#26a69a', 'pvBild'), CF('pvFarbeShort', '#ef5350', 'pvBild'),
+]
 export const GUSS_CV_PARAMS = [
     CZ('lookback', 20, 2, 200, 1, 'gcvAllg'), CZ('bestaetigung', 0, 0, 20, 1, 'gcvAllg'), CZ('timeout', 20, 1, 200, 1, 'gcvAllg'),
     CS('trendFilter', true, 'gcvAllg'), CS('ohne200', false, 'gcvAllg'),
@@ -518,6 +544,37 @@ export const INDIKATOREN = {
         rechne: (k, p) => {
             const b = bollinger(k, { period: p.laenge, mult: p.mult, basis: p.basis })
             return { oben: b.upper, mitte: b.middle, unten: b.lower }
+        },
+    },
+    // Trendwächter (ATR-Stopplinie, `trendWaechter` in shared/indicators.js): zwei Linien,
+    // je Trendrichtung eine, die andere ist dort leer. So entsteht beim Kippen eine Lücke
+    // statt eines senkrechten Strichs quer über den Chart.
+    trendwaechter: {
+        ort: 'preis',
+        params: [
+            P_LAENGE(10, 200), { key: 'mult', typ: 'zahl', vorgabe: 3, min: 0.5, max: 10, schritt: 0.1 },
+            // Fläche zwischen Linie und Kerzenmitte, Dreieck am Trendwechsel (TrendFlaeche im Zeichner)
+            { key: 'flaeche', typ: 'schalter', vorgabe: true },
+            { key: 'signale', typ: 'schalter', vorgabe: true },
+        ],
+        trendFlaeche: true,
+        ausgaben: [
+            { key: 'auf', art: 'linie', farbe: '#26a69a', breite: 2 },
+            { key: 'ab', art: 'linie', farbe: '#ef5350', breite: 2 },
+        ],
+        rechne: (k, p) => {
+            const tw = trendWaechter(k, { period: p.laenge, mult: p.mult })
+            // Lightweight Charts verbindet über leere Punkte hinweg — eine Lücke in der grünen
+            // Linie wurde so zur Schräge quer durch den Abwärtstrend. Darum tragen beide Linien
+            // jeden Wert und sind ausserhalb ihrer Richtung unsichtbar. Ein Abschnitt hat die
+            // Farbe seines STARTpunkts: auch der letzte Punkt eines Laufs ist unsichtbar, sonst
+            // zeichnet der Sprung zur Gegenlinie mit.
+            const n = tw.linie.length
+            const farbe = (r) => tw.richtung.map((x, i) => (x === r && (i === n - 1 || tw.richtung[i + 1] === r) ? null : UNSICHTBAR))
+            return {
+                auf: tw.linie, ab: tw.linie, _farbe_auf: farbe(1), _farbe_ab: farbe(-1),
+                _tw: { linie: tw.linie, richtung: tw.richtung, mitte: k.map((x) => (x.h + x.l) / 2), hoch: k.map((x) => x.h), tief: k.map((x) => x.l) },
+            }
         },
     },
     vwap: {
@@ -843,6 +900,39 @@ export const INDIKATOREN = {
         // rechts, davon eine unfertig) und eine Box erscheint, die die Referenz noch nicht zeigt.
         rechne: (k, p) => ({ _cv: { art: 'lsob', ...lsobCv(laufendRaus(k), p) } }),
     },
+    // Zonenradar: Lücken, Blöcke/Breaker, gleiche Hochs/Tiefs, Liquiditätsgriffe. Ohne die
+    // laufende Kerze — sonst entstünde eine Lücke, die beim Schluss wieder verschwindet.
+    zonenradar: {
+        ort: 'preis',
+        zeichner: 'cv',
+        kurzOhneParams: true,
+        params: ZONENRADAR_PARAMS,
+        ausgaben: [],
+        rechne: (k, p) => {
+            const r = zonenradar(laufendRaus(k), {
+                luecken: p.zrLuecken, lueckeMinAtr: p.zrLueckeMinAtr, umkehren: p.zrUmkehren, ungueltigDocht: p.zrDocht,
+                bloecke: p.zrBloecke, breaker: p.zrBreaker, swingLaenge: p.zrSwing,
+                gleich: p.zrGleich, gleichAtr: p.zrGleichAtr, griffe: p.zrGleich !== false && p.zrGriffe, griffDocht: p.zrGriffDocht,
+                maxJeArt: p.zrMax,
+            })
+            return { _cv: { art: 'zonen', zonen: r.zonen, linien: r.linien, marken: r.marken } }
+        },
+    },
+    // Profilverschiebung: Wertbereich je Swing, Signal, wenn der laufende POC den vorigen
+    // Wertbereich verlässt. Ohne die laufende Kerze (wie die Strategie).
+    profilverschiebung: {
+        ort: 'preis',
+        zeichner: 'cv',
+        kurzOhneParams: true,
+        params: PROFILVERSCHIEBUNG_PARAMS,
+        ausgaben: [],
+        rechne: (k, p) => {
+            const r = profilverschiebung(laufendRaus(k), {
+                swingLaenge: p.pvSwing, zeilen: p.pvZeilen, va: p.pvVa, minKerzen: p.pvMinKerzen, stopArt: p.pvStopArt,
+            })
+            return { _cv: { art: 'profil', abschnitte: r.abschnitte, laufend: r.laufend, signale: r.signale } }
+        },
+    },
     gussCv: {
         ort: 'preis',
         zeichner: 'cv',
@@ -937,10 +1027,10 @@ export const INDIKATOREN = {
             // Linien springen am Abschnittsbeginn auf 0 — das Stück dorthin unsichtbar. Lightweight Charts färbt
             // ein Linienstück nach seinem ANFANGSpunkt, also der letzte Punkt vor dem neuen Abschnitt.
             const neu = (i) => i + 1 < r.seg.length && r.seg[i + 1] !== r.seg[i] && r.seg[i] >= 0
-            const farbe = r.c.map((c, i) => (c == null ? null : p.modus === 'linie' && neu(i) ? 'rgba(0,0,0,0)' : c >= r.o[i] ? auf : ab))
+            const farbe = r.c.map((c, i) => (c == null ? null : p.modus === 'linie' && neu(i) ? UNSICHTBAR : c >= r.o[i] ? auf : ab))
             return {
                 cvd: r.c, cvd_o: r.o, cvd_h: r.h, cvd_l: r.l, _farbe_cvd: farbe,
-                ...(p.signalMa ? { ma: maJeAbschnitt(r.c, r.seg, p.maLaenge, p.maTyp), _farbe_ma: r.c.map((_, i) => (neu(i) ? 'rgba(0,0,0,0)' : null)) } : {}),
+                ...(p.signalMa ? { ma: maJeAbschnitt(r.c, r.seg, p.maLaenge, p.maTyp), _farbe_ma: r.c.map((_, i) => (neu(i) ? UNSICHTBAR : null)) } : {}),
                 _spalten: p.resetMarke && p.reset !== 'keiner' ? r.start.map((s, i) => (s ? i : -1)).filter((i) => i >= 0) : [],
                 _div: p.divergenzen ? preisDivergenzen(k, r, {
                     links: p.divLinks, rechts: p.divRechts, minAtr: p.divMinAtr, minProzent: p.divMinCvd, maxAbstand: p.divMaxAbstand, arten: divArtenAus(p),

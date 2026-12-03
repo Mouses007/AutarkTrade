@@ -22,6 +22,8 @@ import axios from 'axios'
 import { Kreisel } from '../basis'
 import { radarTfFuer } from '../../utils/chart/radarTf.js'
 
+// 'struktur': Maus über dem BOS/CHoCH-Symbol — der Chart zeichnet das gebrochene Niveau ein (null = wieder weg)
+const emit = defineEmits(['struktur'])
 const props = defineProps({
     symbol: { type: String, required: true },
     interval: { type: String, default: '1h' },
@@ -126,6 +128,14 @@ function kurs(x) {
     return x >= 1000 ? Math.round(x).toLocaleString('de-CH').replace(/['’]/g, ' ') : x >= 1 ? x.toFixed(2) : x.toPrecision(4)
 }
 const struktur = computed(() => daten.value?.struktur || null)
+// Verschwindet die Box (Coin-Wechsel, Schublade zu), darf die eingeblendete Linie nicht stehen bleiben
+onBeforeUnmount(() => emit('struktur', null))
+
+// ── Übergeordneter Trend (W, D, 4h): Hochs/Tiefs und Lage zu EMA 50/200 ────
+const trendZeilen = computed(() => (daten.value?.trend || []).filter((z) => !z.fehlt))
+const TREND_NAME = { 1: 'trendAuf', '-1': 'trendAb', 0: 'trendGemischt' }
+/** „HH · HL", „LH · LL" …; unbekannt (zu wenige Pivots) = „—" */
+const strukturKurz = (z) => [z.hochs > 0 ? 'HH' : z.hochs < 0 ? 'LH' : '—', z.tiefs > 0 ? 'HL' : z.tiefs < 0 ? 'LL' : '—'].join(' · ')
 
 // ── Zeitebenen ────────────────────────────────────────────────────────────
 const ZUSTAND = { long: 'zLong', short: 'zShort', fastLong: 'zFastLong', fastShort: 'zFastShort', neutral: 'zNeutral' }
@@ -196,16 +206,33 @@ const position = (w) => (istZahl(w) ? Math.max(0, Math.min(100, (w + 100) / 2)) 
                 </div>
             </div>
 
+            <!-- Übergeordneter Trend: je Zeitebene Urteil, Hochs/Tiefs und Lage zu den EMAs -->
+            <div v-if="trendZeilen.length" class="kachel trend" :title="t('chart.mbox.tipTrend')">
+                <div class="klein zeile"><span>{{ t('chart.mbox.trend') }}</span><span class="skala">EMA 50 · 200</span></div>
+                <div v-for="z in trendZeilen" :key="z.tf" class="trendZeile">
+                    <span class="tfName" :style="{ color: TF_FARBE[z.tf] || '#bdbdbd', borderColor: TF_FARBE[z.tf] || '#bdbdbd' }">{{ NAME[z.tf] || z.tf }}</span>
+                    <span class="marke" :class="'p-' + seite(z.urteil)">{{ pfeil(z.urteil) }} {{ t('chart.mbox.' + TREND_NAME[z.urteil]) }}</span>
+                    <small :class="'t-' + seite(z.struktur)">{{ strukturKurz(z) }}</small>
+                    <span class="emas">
+                        <span :class="'t-' + seite(z.ema50)">{{ z.ema50 == null ? '—' : pfeil(z.ema50) }}</span>
+                        <span :class="'t-' + seite(z.ema200)">{{ z.ema200 == null ? '—' : pfeil(z.ema200) }}</span>
+                    </span>
+                </div>
+            </div>
+
             <!-- Struktur 4h -->
             <div class="kachel struktur" :title="t('chart.mbox.tipStruktur')">
                 <span class="klein">{{ t('livetrading.momentum.struktur') }} <span>4h</span></span>
                 <template v-if="struktur && struktur.richtung && struktur.level != null">
-                    <span class="marke" :class="'p-' + seite(struktur.richtung)">{{ struktur.choch ? 'CHoCH' : 'BOS' }} {{ pfeil(struktur.richtung) }}</span>
+                    <span class="marke zeigbar" :class="'p-' + seite(struktur.richtung)" tabindex="0"
+                        @mouseenter="emit('struktur', struktur)" @mouseleave="emit('struktur', null)"
+                        @focus="emit('struktur', struktur)" @blur="emit('struktur', null)">{{ struktur.choch ? 'CHoCH' : 'BOS' }} {{ pfeil(struktur.richtung) }}</span>
                     <b>{{ kurs(struktur.level) }}</b>
                     <small>{{ t('livetrading.momentum.vorKerzen', { n: struktur.alterKerzen ?? '?' }) }}</small>
                 </template>
                 <small v-else>{{ t('livetrading.momentum.keinBruch') }}</small>
-                <small v-if="struktur" class="ema" :class="'t-' + seite(struktur.emaRichtung)">EMA50 {{ pfeil(struktur.emaRichtung) }}</small>
+                <span v-if="struktur" class="marke ema" :class="'p-' + seite(struktur.emaRichtung)"
+                    :title="t(struktur.emaRichtung > 0 ? 'chart.mbox.emaUeber' : struktur.emaRichtung < 0 ? 'chart.mbox.emaUnter' : 'chart.mbox.emaUnbekannt')">EMA50 {{ pfeil(struktur.emaRichtung) }}</span>
             </div>
 
             <!-- Zeitebenen: Welle auf der Leiste −100 … +100 -->
@@ -440,6 +467,32 @@ const position = (w) => (istZahl(w) ? Math.max(0, Math.min(100, (w + 100) / 2)) 
     border-radius: 3px;
 }
 
+/* ── Übergeordneter Trend ─────────────────────────────── */
+.trendZeile {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 2px 0;
+}
+
+.trendZeile .tfName {
+    flex: 0 0 auto;
+    min-width: 22px;
+}
+
+.trendZeile small {
+    font-size: 10.5px;
+    white-space: nowrap;
+}
+
+.trendZeile .emas {
+    margin-left: auto;
+    display: flex;
+    gap: 14px;
+    padding-right: 8px;
+    font-size: 11px;
+}
+
 /* ── Struktur ─────────────────────────────────────────── */
 .struktur {
     display: flex;
@@ -457,6 +510,10 @@ const position = (w) => (istZahl(w) ? Math.max(0, Math.min(100, (w + 100) / 2)) 
     border-radius: 9px;
     font-weight: 600;
     font-size: 10.5px;
+}
+
+.marke.zeigbar {
+    cursor: crosshair;
 }
 
 .struktur b {

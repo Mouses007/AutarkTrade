@@ -59,7 +59,7 @@ export const PROFILE = {
         editor: { provider: 'qwen', modell: 'qwen3.7-plus' },
     },
     mittel: {
-        research: { provider: 'moonshot', modell: 'kimi-k2.6' },
+        research: { provider: 'moonshot', modell: 'kimi-k3.1-pro' },  // K2 endet 12/2026
         editor: { provider: 'anthropic', modell: 'claude-sonnet-5-5' },
     },
     teuer: {

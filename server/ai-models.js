@@ -61,15 +61,17 @@ export const ANBIETER_REG = {
         keyUrl: 'console.anthropic.com/settings/keys',
         anhang: { image: true, pdf: true }, jsonModus: false, katalog: true,
         // Fähigkeit → Wahl: Haiku 5.5 für Masse (0,10/0,50), Sonnet 5.5 für
-        // Schreiben und Alltag, Opus 5.5 für Agent/Code/Urteil, Fable 5.1 nur
-        // auf ausdrücklichen Wunsch (2,5× Opus, lange Läufe).
-        modelle: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-1', 'claude-opus-5'],
+        // Schreiben und Alltag, Opus 5.5 für Agent/Code/Urteil, Fable 5.2 nur
+        // auf ausdrücklichen Wunsch (2× Opus, lange Läufe; seit 09.11.2026, ersetzt 5.1).
+        modelle: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-5'],
     },
     openai: {
         name: 'OpenAI', art: 'openai', keySpalte: 'aiKeyOpenai',
         basisUrl: 'https://api.openai.com/v1', keyUrl: 'platform.openai.com/api-keys',
         anhang: { image: true, pdf: false }, jsonModus: true, katalog: true,
-        modelle: ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-luna', 'gpt-5.6-sol'],
+        // 01.12.2026 ergänzt (ungetestet, darum nicht vorn = nicht Standard): 6.2-sol folgt
+        // auf 6.1-sol, 6.2-astra ist billiger als 6-astra, 6.1-terra 1/5
+        modelle: ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra'],
     },
     gemini: {
         name: 'Google Gemini', art: 'gemini', keySpalte: 'aiKeyGemini',
@@ -81,8 +83,11 @@ export const ANBIETER_REG = {
         // `gemini-2.x` fehlt bewusst: Google antwortet darauf mit 404
         // („no longer available to new users").
         modelle: [
-            'gemini-3.8-flash',        // neuestes Flash; Video, Bild, PDF
-            'gemini-4-argon',          // Flaggschiff (Okt. 2026), 2/10 bis 30.11., danach 4/20
+            'gemini-3.8-flash',        // Standard; ab 01.01.2027 gleich teuer wie Hydrogen
+            'gemini-4-hydrogen',       // Nachfolger von 3.8 Flash (12.11.2026), 1,50/7,50, Gratis-Kontingent; ungetestet
+            'gemini-4-neon',           // 3/15
+            'gemini-4-argon',          // Flaggschiff (Okt. 2026), seit 01.12.2026 4/20
+            'gemini-4-carbon',         // 4/20
             'gemini-3.6-flash',
             'gemini-3.5-flash-lite',   // billigstes, reicht für Video-Zusammenfassungen
             'gemini-3.1-flash-lite',   // Abschaltung 07.05.2027
@@ -122,7 +127,8 @@ export const ANBIETER_REG = {
         // DashScope nimmt `response_format` nicht durchgängig an — ein 400
         // legt sonst die Strategie-Agenten lahm.
         jsonModus: false, katalog: false,
-        modelle: ['qwen3.7-plus', 'qwen3.8-max', 'qwen3.8-flash'],
+        // `qwen3.8-max` fehlt seit 11/2026 in Alibabas Liste; Nachfolger `qwen4-max` (16.11.2026)
+        modelle: ['qwen3.7-plus', 'qwen4-max', 'qwen3.8-flash'],
     },
     perplexity: {
         name: 'Perplexity (Sonar)', art: 'openai', keySpalte: 'aiKeyPerplexity',
@@ -180,13 +186,15 @@ export const ANBIETER_REG = {
         name: 'Moonshot (Kimi)', art: 'openai', keySpalte: 'aiKeyMoonshot',
         basisUrl: 'https://api.moonshot.ai/v1', keyUrl: 'platform.moonshot.ai/console/api-keys',
         anhang: { image: false, pdf: false }, jsonModus: true, katalog: true,
-        modelle: ['kimi-k2.6', 'kimi-k3', 'kimi-k2.7-code'],
+        // Die K2-Reihe schaltet Moonshot Ende Dezember 2026 ab (kimi-k2.6, kimi-k2.7-code);
+        // gespeicherte K2-Wahlen zieht `migrationen/ki-modelle-2026-12.js` um.
+        modelle: ['kimi-k3.1-pro', 'kimi-k3'],
     },
     zai: {
         name: 'Z.ai (GLM)', art: 'openai', keySpalte: 'aiKeyZai',
         basisUrl: 'https://api.z.ai/api/paas/v4', keyUrl: 'z.ai/manage-apikey/apikey-list',
         anhang: { image: false, pdf: false }, jsonModus: true, katalog: true,
-        modelle: ['glm-5.3', 'glm-5.2'],
+        modelle: ['glm-5.3', 'glm-5.3-flash', 'glm-5.2'],
     },
     /*
      * Aus der Auswahl genommen (S12): die MiniMax-Bedingungen liessen sich am
@@ -210,7 +218,9 @@ export const ANBIETER_REG = {
             'anthropic/claude-sonnet-5.5',
             'anthropic/claude-opus-5.5',
             'anthropic/claude-haiku-5.5',
+            'anthropic/claude-fable-5.2',
             'openai/gpt-6.1-sol',
+            'google/gemini-4-hydrogen',
             'google/gemini-4-argon',
             'deepseek/deepseek-v4-pro',
             'moonshotai/kimi-k3',
@@ -337,7 +347,7 @@ export const GEMINI_STANDARDMODELL = 'gemini-3.5-flash-lite'
  * (`claude-opus-5-20260101`) mitgefangen werden.
  */
 const OHNE_SAMPLING = [
-    // Präfix fängt auch die 5.5/5.1 (`claude-opus-5-5`, `claude-fable-5-1`).
+    // Präfix fängt auch die 5.5/5.2 (`claude-opus-5-5`, `claude-fable-5-2`).
     'claude-opus-5', 'claude-fable-5', 'claude-mythos-5', 'claude-sonnet-5',
     'claude-haiku-5', 'claude-opus-4-8', 'claude-opus-4-7',
     // OpenRouter-Schreibweise derselben Modelle.

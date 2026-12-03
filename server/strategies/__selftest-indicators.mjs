@@ -9,7 +9,7 @@
  */
 
 import {
-    bollinger, adx, stochastic, atr,
+    bollinger, adx, stochastic, atr, trendWaechter,
     vwap, vwapBand, ankerStarts, ankerSichtKerzen, swingAnker, volumeSma, dayOpen,
 } from './indicators.js'
 
@@ -466,6 +466,40 @@ console.log('\nVWAP-Anker US-Eröffnung (Aktien-Futures)')
     check('Krypto: `session` setzt um 00:00 UTC zurück, nicht zur US-Eröffnung',
         anfaenge(wi, ankerStarts(wi, { anchor: 'session' })).startsWith('11-09T00:00 11-10T00:00 11-11T00:00'))
     check('die beiden Anker liefern Verschiedenes (sonst prüfte der Test nichts)', vwap(wi, { anchor: 'session' })[24 + 18] !== vWi[24 + 18])
+}
+
+console.log('\nTrendwächter (ATR-Stopplinie)')
+
+{
+    // Länge 1 → ATR = True Range der Kerze; Faktor 1. Von Hand nachgerechnet:
+    const k = [
+        { o: 10, h: 11, l: 9, c: 10 },    // tr 2, Mitte 10 → unten 8, oben 12, aufwärts
+        { o: 10, h: 12, l: 10, c: 11 },   // unten 9 (steigt), oben bleibt 12
+        { o: 11, h: 13, l: 11, c: 12 },   // unten 10
+        { o: 12, h: 12, l: 6, c: 7 },     // tr 6: roh unten 3 → bleibt 10; Schluss 7 < 10 → kippt abwärts, Linie oben 12
+        { o: 7, h: 8, l: 6, c: 7 },       // tr 2: oben 9 (fällt); unten springt auf 5 (Vorschluss lag darunter)
+        { o: 7, h: 12, l: 9, c: 11 },     // tr 5: oben bleibt 9; Schluss 11 > 9 → kippt aufwärts, Linie unten 5.5
+    ].map((x) => ({ ...x, t: 0 }))
+    const tw = trendWaechter(k, { period: 1, mult: 1 })
+    check('Linie von Hand: 8 9 10 12 9 5.5', [8, 9, 10, 12, 9, 5.5].every((v, i) => nah(tw.linie[i], v, 1e-12)), JSON.stringify(tw.linie))
+    check('Richtung: auf auf auf ab ab auf', JSON.stringify(tw.richtung) === '[1,1,1,-1,-1,1]', JSON.stringify(tw.richtung))
+    check('Wechsel nur an Kerze 3 und 5', JSON.stringify(tw.wechsel) === '[false,false,false,true,false,true]')
+    // Kein Blick nach vorn: jeder Wert steht schon fest, wenn nur die Kerzen bis dahin bekannt sind.
+    const lang = Array.from({ length: 300 }, (_, i) => {
+        const c = 100 + 10 * Math.sin(i / 9) + 3 * Math.sin(i / 2.3)
+        return { o: c - 0.5, h: c + 1 + (i % 3), l: c - 1 - (i % 4), c, t: i }
+    })
+    const voll = trendWaechter(lang, { period: 10, mult: 3 })
+    let gleich = true
+    for (const n of [12, 50, 137, 299]) {
+        const teil = trendWaechter(lang.slice(0, n), { period: 10, mult: 3 })
+        if (teil.linie.some((v, i) => v !== voll.linie[i]) || teil.richtung.some((v, i) => v !== voll.richtung[i])) gleich = false
+    }
+    check('kein Blick nach vorn: Teilreihe = Anfang der vollen Reihe', gleich)
+    check('Linie liegt im Aufwärtstrend unter, im Abwärtstrend über dem Schluss',
+        lang.every((x, i) => voll.linie[i] === null || (voll.richtung[i] === 1 ? voll.linie[i] <= x.c : voll.linie[i] >= x.c)))
+    check('es kippt in der Wellenreihe mehrmals (sonst prüfte der Test nichts)', voll.wechsel.filter(Boolean).length >= 4)
+    check('vor der ATR nur null', voll.linie.slice(0, 9).every((v) => v === null) && voll.linie[9] !== null)
 }
 
 console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen\n`)

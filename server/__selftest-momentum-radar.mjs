@@ -18,7 +18,7 @@
 
 import {
     welle, signale, zustand, setup, geldfluss, herkunft, richteAus,
-    periodenBeginn, vwapSeit, struktur, zaehltFuerStaerke, werteAus, grenzeAus, momentumPunkte,
+    periodenBeginn, vwapSeit, struktur, trend, zaehltFuerStaerke, werteAus, grenzeAus, momentumPunkte,
 } from './momentum-radar.js'
 
 let bestanden = 0
@@ -183,11 +183,41 @@ console.log('\nStruktur (BOS/CHoCH)')
     check('erster Bruch ist kein CHoCH', s1.choch === false)
     check('Level ist das gebrochene Hoch', Math.abs(s1.level - 120 * 1.005) < 1e-9, String(s1.level))
     check('Alter zählt ab dem Überqueren, nicht ab „liegt drüber"', s1.alterKerzen === 2, String(s1.alterKerzen))
+    const k1 = reihe(hoch, 4 * H)
+    check('pivotT ist die Kerze des gebrochenen Hochs (Index 10)', s1.pivotT === k1[10].t, String(s1.pivotT))
+    check('bruchT ist die erste Kerze, die darüber schliesst (Index 20)', s1.bruchT === k1[20].t, String(s1.bruchT))
 
     // Danach Absturz unter das Tief des Rücksetzers (105) → CHoCH abwärts
     const runter = [...hoch, 120, 116, 112, 108, 104, 100]
     const s2 = struktur(reihe(runter, 4 * H))
     check('Bruch gegen die Richtung ist CHoCH', s2.richtung === -1 && s2.choch === true, JSON.stringify(s2))
+}
+
+console.log('\nÜbergeordneter Trend (Hochs/Tiefs und EMA)')
+{
+    // Treppe: 10 Kerzen hoch, 6 zurück — jede Stufe höher (bzw. tiefer) als die davor
+    const treppe = (stufen, hoch, zurueck, start = 100) => {
+        const aus = [start]
+        for (let s = 0; s < stufen; s++) {
+            for (let i = 0; i < 10; i++) aus.push(aus[aus.length - 1] + hoch)
+            for (let i = 0; i < 6; i++) aus.push(aus[aus.length - 1] - zurueck)
+        }
+        return aus
+    }
+    const auf = trend(reihe(treppe(6, 1, 0.8), 4 * H))
+    check('höhere Hochs und höhere Tiefs über EMA 50 → Aufwärtstrend', auf.hochs === 1 && auf.tiefs === 1 && auf.ema50 === 1 && auf.urteil === 1, JSON.stringify(auf))
+    check('EMA 200 ohne 200 Kerzen ist unbekannt, nicht „darunter"', auf.ema200 === null)
+    const ab = trend(reihe(treppe(6, -1, -0.8, 200), 4 * H))
+    check('tiefere Hochs und tiefere Tiefs unter EMA 50 → Abwärtstrend', ab.hochs === -1 && ab.tiefs === -1 && ab.ema50 === -1 && ab.urteil === -1, JSON.stringify(ab))
+    // Gegenprobe: Aufwärtsstruktur, aber die letzten Kerzen stürzen unter die EMA 50 —
+    // die Pivots sind noch die alten (ein neuer gilt erst fünf Kerzen später)
+    const sturz = trend(reihe([...treppe(6, 1, 0.8), 95, 80, 60], 4 * H))
+    check('Struktur aufwärts, Kurs unter EMA 50 → uneinheitlich', sturz.struktur === 1 && sturz.ema50 === -1 && sturz.urteil === 0, JSON.stringify(sturz))
+    const seit = trend(reihe(sinus(120), 4 * H))
+    check('Seitwärts (gleich hohe Hochs) ist kein Trend', seit.urteil === 0 && seit.struktur === 0, JSON.stringify(seit))
+    check('zu wenig Kerzen → kein Befund', trend(reihe([1, 2, 3])) === null)
+    const lang = trend(reihe(treppe(14, 1, 0.8), 4 * H))
+    check('ab 200 Kerzen gibt es die EMA 200', lang.ema200 === 1, JSON.stringify(lang))
 }
 
 console.log('\nPunktstärke: welche Zeitebenen zählen')

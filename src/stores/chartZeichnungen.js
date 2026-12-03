@@ -32,6 +32,9 @@ const wiederholen = []
 const MAX_SCHRITTE = 100
 const schlange = new Map()       // id → Promise der letzten Änderung (Reihenfolge am Server)
 const folge = new Map()          // id → Nummer der jüngsten Änderung (nur deren Antwort zählt)
+// Gelöschte ids: eine noch laufende Änderung (Ziehen, Deckkraft) darf sie mit ihrer Antwort nicht
+// wieder einfügen — sonst stand eine am Server gelöschte Zeichnung als Geist weiter im Chart
+const geloescht = new Set()
 let schrittKette = Promise.resolve()
 
 export const fehlerMeldung = ref('')
@@ -111,12 +114,13 @@ export async function aendere(symbol, id, patch, { merken = true } = {}) {
     schlange.set(id, anfrage.catch(() => {}))
     try {
         const { data } = await anfrage
+        if (geloescht.has(id)) return null
         if (folge.get(id) === nr) { ersetze(data); schlange.delete(id) }
         if (merken) merke({ art: 'aendern', vorher, nachher: data })
         return data
     } catch (e) {
         // Zurück nur, wenn seither nichts Neueres kam — sonst verwürfe das eine spätere Änderung.
-        if (folge.get(id) === nr) ersetze(vorher)
+        if (folge.get(id) === nr && !geloescht.has(id)) ersetze(vorher)
         fehlerMeldung.value = e.response?.data?.error || e.message
         return null
     }
@@ -138,6 +142,7 @@ export async function loesche(symbol, id, { merken = true } = {}) {
     if (!vorher) return
     const seineAlarme = alarmeVon(id)
     entferneLokal(symbol, id)
+    geloescht.add(id)
     try {
         await (schlange.get(id) || Promise.resolve()).then(() => axios.delete(`/api/chart/zeichnungen/${id}`))
         schlange.delete(id)
@@ -145,6 +150,7 @@ export async function loesche(symbol, id, { merken = true } = {}) {
         if (merken) merke({ art: 'loeschen', vorher, alarme: seineAlarme })
         return seineAlarme
     } catch (e) {
+        geloescht.delete(id)
         ersetze(vorher)
         fehlerMeldung.value = e.response?.data?.error || e.message
     }
@@ -175,6 +181,17 @@ async function stelleWiederHer(z, seineAlarme = []) {
     return neu
 }
 
+/*
+ * Felder für Rückgängig/Wiederholen eines Änderungsschritts. Die Sperre nur, wenn der Schritt
+ * selbst gesperrt/entsperrt hat: die Auto-Sperre läuft ohne eigenen Schritt (`merken: false`),
+ * und Rückgängig einer Farbänderung entsperrte die Zeichnung sonst still wieder.
+ */
+function schrittFelder(s, ziel) {
+    const f = felder(ziel)
+    if (!!s.vorher?.gesperrt === !!s.nachher?.gesperrt) delete f.gesperrt
+    return f
+}
+
 function inReihe(arbeit) {
     const p = schrittKette.then(arbeit, arbeit)
     schrittKette = p.catch(() => {})
@@ -189,7 +206,7 @@ export function macheRueckgaengig() {
         if (s.art === 'neu') {
             const weg = await loesche(s.nachher.symbol, s.nachher.id, { merken: false })
             s.alarme = weg || []
-        } else if (s.art === 'aendern') await aendere(s.vorher.symbol, s.vorher.id, felder(s.vorher), { merken: false })
+        } else if (s.art === 'aendern') await aendere(s.vorher.symbol, s.vorher.id, schrittFelder(s, s.vorher), { merken: false })
         else if (s.art === 'loeschen') {
             const neu = await stelleWiederHer(s.vorher, s.alarme)
             if (neu) s.vorher = neu
@@ -208,7 +225,7 @@ export function macheWiederholen() {
         if (s.art === 'neu') {
             const neu = await stelleWiederHer(s.nachher, s.alarme)
             if (neu) s.nachher = neu
-        } else if (s.art === 'aendern') await aendere(s.nachher.symbol, s.nachher.id, felder(s.nachher), { merken: false })
+        } else if (s.art === 'aendern') await aendere(s.nachher.symbol, s.nachher.id, schrittFelder(s, s.nachher), { merken: false })
         else if (s.art === 'loeschen') {
             const weg = await loesche(s.vorher.symbol, s.vorher.id, { merken: false })
             s.alarme = weg || s.alarme || []

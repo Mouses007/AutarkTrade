@@ -285,25 +285,29 @@ export function vwapSeit(kerzen, seitMs) {
  */
 export function struktur(kerzen) {
     const n = kerzen.length
-    const ph = new Map(pivotHighs(kerzen, BOS_LEN, BOS_LEN).map(p => [p.index + BOS_LEN, p.price]))
-    const pl = new Map(pivotLows(kerzen, BOS_LEN, BOS_LEN).map(p => [p.index + BOS_LEN, p.price]))
+    // Schlüssel = Kerze, ab der der Pivot gilt; Wert = Preis und Index der Pivot-Kerze selbst
+    const ph = new Map(pivotHighs(kerzen, BOS_LEN, BOS_LEN).map(p => [p.index + BOS_LEN, p]))
+    const pl = new Map(pivotLows(kerzen, BOS_LEN, BOS_LEN).map(p => [p.index + BOS_LEN, p]))
     let lph = null
     let lpl = null
+    let lphI = -1
+    let lplI = -1
+    let pivotIndex = -1
     let richtung = 0
     let level = null
     let choch = false
     let bruchIndex = -1
     for (let k = 0; k < n; k++) {
-        if (ph.has(k)) lph = ph.get(k)
-        if (pl.has(k)) lpl = pl.get(k)
+        if (ph.has(k)) { lph = ph.get(k).price; lphI = ph.get(k).index }
+        if (pl.has(k)) { lpl = pl.get(k).price; lplI = pl.get(k).index }
         const c = kerzen[k].c
         const vorher = k > 0 ? kerzen[k - 1].c : null
         const hoch = lph !== null && c > lph && (vorher === null || vorher <= lph)
         const tief = lpl !== null && c < lpl && (vorher === null || vorher >= lpl)
         if (hoch) {
-            choch = richtung === -1; richtung = 1; level = lph; bruchIndex = k
+            choch = richtung === -1; richtung = 1; level = lph; bruchIndex = k; pivotIndex = lphI
         } else if (tief) {
-            choch = richtung === 1; richtung = -1; level = lpl; bruchIndex = k
+            choch = richtung === 1; richtung = -1; level = lpl; bruchIndex = k; pivotIndex = lplI
         }
     }
     const ema = emaSerie(kerzen.map(k => k.c), EMA_LEN)
@@ -314,9 +318,51 @@ export function struktur(kerzen) {
         level,
         alterKerzen: bruchIndex >= 0 ? n - 1 - bruchIndex : null,
         bruchT: bruchIndex >= 0 ? kerzen[bruchIndex].t : null,
+        // Die Kerze des gebrochenen Swing-Hochs/-Tiefs (Öffnungszeit) — der Chart markiert sie beim Überfahren
+        pivotT: pivotIndex >= 0 ? kerzen[pivotIndex].t : null,
         emaRichtung: ok(e) ? (kerzen[n - 1].c > e ? 1 : -1) : 0,
         ema: ok(e) ? e : null,
     }
+}
+
+/** Zeitebenen der Trend-Zeile: die übergeordneten, auf denen Hochs/Tiefs und EMAs etwas tragen. */
+export const TREND_TF = ['1w', '1d', '4h']
+export const TREND_EMA_LANG = 200
+
+/**
+ * Übergeordneter Trend einer Zeitebene — bewusst zwei getrennte, nachlesbare Befunde:
+ *
+ *  - Struktur: die letzten zwei BESTÄTIGTEN Pivot-Hochs und -Tiefs (Breite `BOS_LEN`,
+ *    wie bei `struktur`). `hochs`/`tiefs` = +1 höher, −1 tiefer, 0 unbekannt/gleich.
+ *    Höhere Hochs UND höhere Tiefs = Aufwärtsstruktur, beides tiefer = Abwärtsstruktur.
+ *  - Lage: letzter Schlusskurs gegen EMA 50 und EMA 200 (EMA 200 erst ab 200 Kerzen,
+ *    sonst unbekannt — eine EMA aus zu wenig Kerzen wäre eine andere Linie).
+ *
+ * `urteil` ist nur dann +1/−1, wenn Struktur und EMA 50 dasselbe sagen; alles andere
+ * ist 0 („uneinheitlich") — ein Trend, dem die Hälfte widerspricht, ist keiner.
+ * Nur geschlossene Kerzen (die Reihen kommen ohne die laufende).
+ */
+export function trend(kerzen) {
+    const n = kerzen?.length || 0
+    if (n < 2 * BOS_LEN + 2) return null
+    const vgl = (liste) => {
+        if (liste.length < 2) return 0
+        const a = liste[liste.length - 2].price, b = liste[liste.length - 1].price
+        return b > a ? 1 : b < a ? -1 : 0
+    }
+    const hochs = vgl(pivotHighs(kerzen, BOS_LEN, BOS_LEN))
+    const tiefs = vgl(pivotLows(kerzen, BOS_LEN, BOS_LEN))
+    const c = kerzen[n - 1].c
+    const schluss = kerzen.map(k => k.c)
+    const lage = (laenge) => {
+        if (n < laenge) return null
+        const e = emaSerie(schluss, laenge)[n - 1]
+        return ok(e) ? (c > e ? 1 : c < e ? -1 : 0) : null
+    }
+    const ema50 = lage(EMA_LEN)
+    const ema200 = lage(TREND_EMA_LANG)
+    const strukturDir = hochs === 1 && tiefs === 1 ? 1 : hochs === -1 && tiefs === -1 ? -1 : 0
+    return { hochs, tiefs, struktur: strukturDir, ema50, ema200, urteil: strukturDir !== 0 && strukturDir === ema50 ? strukturDir : 0 }
 }
 
 // ── Gesamtauswertung ──────────────────────────────────────────────────────
@@ -562,6 +608,8 @@ export function werteAus({ kerzen, spot = null, chartTf, vwapKerzen = null, punk
         herkunft: { anteil: her.anteil, verhaeltnis: her.verhaeltnis, schnitt: her.schnitt, urteil: her.urteil },
         vwap: { preis, woche, monat, ueberWoche: ok(woche) ? preis > woche : null, ueberMonat: ok(monat) ? preis > monat : null },
         struktur: str,
+        // Übergeordneter Trend je Zeitebene (W, D, 4h): Hochs/Tiefs und Lage zu EMA 50/200
+        trend: TREND_TF.map(tf => ({ tf, ...(trend(kerzen[tf] || []) || { fehlt: true }) })),
         verlauf,
         letzteKerzeT: letzte.t,
     }

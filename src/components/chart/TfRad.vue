@@ -1,11 +1,15 @@
 <script setup>
 /*
- * Zeiteinheit am Handy: ein Knopf links neben den Coin-Tabs, der ein Scrollrad mit
- * allen Zeiteinheiten aufklappt (statt der Knopfreihe in der Kopfleiste — die frass
- * eine ganze Zeile). Tippen wählt und schliesst. Der Stern legt wie am PC fest, welche
- * Zeiteinheiten im Vollbild als Schnellwahl stehen (`chartTfFavoriten` im Browser).
+ * Zeiteinheit am Handy: ein Knopf links neben den Coin-Tabs, der ein Scrollrad aufklappt
+ * (statt der Knopfreihe in der Kopfleiste — die frass eine ganze Zeile).
+ *
+ * Das Rad zeigt nur die FAVORITEN. In der Mitte liegt ein festes grünes Feld: was man
+ * dorthin scrollt, wird gewählt, sobald das Rad steht — der Chart wechselt, das Rad
+ * bleibt offen (zu: Tipp daneben oder auf das grüne Feld). Ein Tipp auf eine andere
+ * Zeile dreht sie in die Mitte. Welche Zeiteinheiten Favoriten sind, legt der Stift
+ * unten fest (dieselben wie am PC und im Vollbild, `chartTfFavoriten` im Browser).
  */
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INTERVALLE, INTERVALLE_SICHTBAR } from '../../utils/chart/kerzenQuelle.js'
 import { Symbol } from '../basis'
@@ -18,8 +22,10 @@ const emit = defineEmits(['waehle'])
 const { t } = useI18n()
 
 const offen = ref(false)
+const bearbeiten = ref(false)
 const wurzel = ref(null)
 const rad = ref(null)
+const mitte = ref(props.interval)      // was gerade im grünen Feld liegt
 
 const FAV_SCHLUESSEL = 'chartTfFavoriten'
 function leseFavoriten() {
@@ -37,44 +43,90 @@ function schalteFavorit(i) {
     favoriten.value = an ? favoriten.value.filter((x) => x !== i) : [...favoriten.value, i]
     try { localStorage.setItem(FAV_SCHLUESSEL, JSON.stringify(favoriten.value)) } catch { /* kein Speicher */ }
 }
+// Im Rad: die Favoriten — und die aktuelle Zeiteinheit, falls sie (am PC gewählt) keiner ist;
+// sonst läge beim Öffnen etwas anderes im grünen Feld und der Chart spränge um.
+const imRad = computed(() => INTERVALLE.filter((i) => favoriten.value.includes(i) || i === props.interval))
+
+function zeileVon(i) { return rad.value?.querySelector(`[data-tf="${i}"]`) }
+function zurMitte(i, weich = false) {
+    const el = zeileVon(i)
+    if (!el || !rad.value) return
+    rad.value.scrollTo({ top: el.offsetTop - (rad.value.clientHeight - el.offsetHeight) / 2, behavior: weich ? 'smooth' : 'auto' })
+}
+function inDerMitte() {
+    const r = rad.value
+    if (!r) return null
+    const m = r.scrollTop + r.clientHeight / 2
+    let best = null, abstand = Infinity
+    for (const el of r.querySelectorAll('[data-tf]')) {
+        const d = Math.abs(el.offsetTop + el.offsetHeight / 2 - m)
+        if (d < abstand) { abstand = d; best = el.dataset.tf }
+    }
+    return best
+}
+// Gewählt wird erst, wenn das Rad steht — nicht jede Zeile, die beim Drehen durch die Mitte läuft.
+let stehtUhr = null
+function gescrollt() {
+    const i = inDerMitte()
+    if (i) mitte.value = i
+    clearTimeout(stehtUhr)
+    stehtUhr = setTimeout(() => {
+        const j = inDerMitte()
+        if (j && j !== props.interval && !props.gesperrt.has(j)) emit('waehle', j)
+    }, 180)
+}
+function getippt(i) {
+    if (i === mitte.value) { offen.value = false; return }
+    zurMitte(i, true)
+}
 
 async function umschalten() {
     offen.value = !offen.value
+    bearbeiten.value = false
     if (!offen.value) return
     favoriten.value = leseFavoriten()
+    mitte.value = props.interval
     await nextTick()
-    // Die aktuelle Zeiteinheit steht beim Öffnen in der Mitte des Rads.
-    const el = rad.value?.querySelector('.zeile.an')
-    if (el && rad.value) rad.value.scrollTop = el.offsetTop - (rad.value.clientHeight - el.offsetHeight) / 2
+    zurMitte(props.interval)
 }
-function waehle(i) {
-    if (props.gesperrt.has(i)) return
-    emit('waehle', i)
-    offen.value = false
+async function schalteBearbeiten() {
+    bearbeiten.value = !bearbeiten.value
+    if (bearbeiten.value) return
+    mitte.value = props.interval
+    await nextTick()
+    zurMitte(props.interval)
 }
 function draussen(e) { if (offen.value && wurzel.value && !wurzel.value.contains(e.target)) offen.value = false }
 onMounted(() => document.addEventListener('pointerdown', draussen))
-onBeforeUnmount(() => document.removeEventListener('pointerdown', draussen))
+onBeforeUnmount(() => { document.removeEventListener('pointerdown', draussen); clearTimeout(stehtUhr) })
 </script>
 
 <template>
     <div ref="wurzel" class="tfRad">
         <button type="button" class="knopf" :class="{ an: offen }" aria-haspopup="listbox" :aria-expanded="offen"
-            :title="t('chart.tfFavoritenTitel')" :aria-label="t('chart.zeiteinheit') + ': ' + interval" @click="umschalten">
+            :title="t('chart.zeiteinheit')" :aria-label="t('chart.zeiteinheit') + ': ' + interval" @click="umschalten">
             {{ interval }} <Symbol name="runter" :groesse="12" />
         </button>
         <div v-if="offen" class="aufklapp">
-            <div ref="rad" class="rad" role="listbox" :aria-label="t('chart.zeiteinheit')">
-                <div v-for="i in INTERVALLE" :key="i" class="zeile" :class="{ an: i === interval, gesperrt: gesperrt.has(i) }">
-                    <button type="button" class="wahl" role="option" :aria-selected="i === interval" :disabled="gesperrt.has(i)"
-                        :title="gesperrt.has(i) ? t('chart.quelle.tfFehlt') : ''" @click="waehle(i)">{{ i }}</button>
-                    <button type="button" class="stern" :class="{ an: favoriten.includes(i) }"
-                        :disabled="favoriten.includes(i) && favoriten.length <= 1"
-                        :title="t(favoriten.includes(i) ? 'chart.tfFavoritWeg' : 'chart.tfFavoritHinzu')"
-                        :aria-label="t(favoriten.includes(i) ? 'chart.tfFavoritWeg' : 'chart.tfFavoritHinzu')"
-                        @click.stop="schalteFavorit(i)"><Symbol name="stern" :gefuellt="favoriten.includes(i)" /></button>
+            <!-- Favoriten festlegen: alle Zeiteinheiten mit Stern -->
+            <div v-if="bearbeiten" class="liste">
+                <button v-for="i in INTERVALLE" :key="i" type="button" class="favZeile" :class="{ an: favoriten.includes(i) }"
+                    :disabled="favoriten.includes(i) && favoriten.length <= 1" :aria-pressed="favoriten.includes(i)"
+                    :title="t(favoriten.includes(i) ? 'chart.tfFavoritWeg' : 'chart.tfFavoritHinzu')" @click="schalteFavorit(i)">
+                    <span>{{ i }}</span><Symbol name="stern" :gefuellt="favoriten.includes(i)" />
+                </button>
+            </div>
+            <div v-else class="radRahmen">
+                <div class="feld" aria-hidden="true"></div>
+                <div ref="rad" class="rad" role="listbox" :aria-label="t('chart.zeiteinheit')" @scroll.passive="gescrollt">
+                    <button v-for="i in imRad" :key="i" type="button" class="zeile" :data-tf="i" role="option"
+                        :class="{ mitte: i === mitte, gesperrt: gesperrt.has(i) }" :aria-selected="i === interval"
+                        :title="gesperrt.has(i) ? t('chart.quelle.tfFehlt') : ''" @click="getippt(i)">{{ i }}</button>
                 </div>
             </div>
+            <button type="button" class="fuss" :class="{ an: bearbeiten }" :aria-pressed="bearbeiten" @click="schalteBearbeiten">
+                <Symbol :name="bearbeiten ? 'haken' : 'stern'" :groesse="13" /> {{ t(bearbeiten ? 'chart.tfRad.fertig' : 'chart.tfRad.favoriten') }}
+            </button>
         </div>
     </div>
 </template>
@@ -106,7 +158,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', draussen))
     top: calc(100% + 4px);
     left: 0;
     z-index: 45;
-    width: 124px;
+    width: 112px;
     border: 1px solid var(--line-stark);
     border-radius: 10px;
     background: var(--panel);
@@ -114,17 +166,35 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', draussen))
     overflow: hidden;
 }
 
-/* Rad: fünf Zeilen sichtbar, die mittlere rastet ein; oben und unten läuft es aus. */
-.rad {
+/* Rad: fünf Zeilen sichtbar, die mittlere liegt im grünen Feld; oben und unten läuft es aus. */
+.radRahmen {
     --zeile: 40px;
+    position: relative;
     height: calc(var(--zeile) * 5);
+}
+
+.feld {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: calc(var(--zeile) * 2);
+    height: var(--zeile);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent-flaeche);
+    pointer-events: none;
+}
+
+.rad {
+    position: relative;
+    height: 100%;
     padding: calc(var(--zeile) * 2) 0;
     overflow-y: auto;
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
     overscroll-behavior: contain;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
-    mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32%, #000 68%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 32%, #000 68%, transparent);
 }
 
 .rad::-webkit-scrollbar {
@@ -132,47 +202,76 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', draussen))
 }
 
 .zeile {
-    display: flex;
-    align-items: center;
+    display: block;
+    width: 100%;
     height: var(--zeile);
-    scroll-snap-align: center;
-}
-
-.wahl {
-    flex: 1;
-    height: 100%;
-    border: none;
-    background: transparent;
-    color: var(--text);
-    font-size: 15px;
-    text-align: center;
-    padding-left: 28px;
-    cursor: pointer;
-}
-
-.zeile.an .wahl {
-    color: var(--accent);
-    font-weight: 700;
-}
-
-.zeile.gesperrt .wahl {
-    opacity: 0.35;
-}
-
-.stern {
-    width: 34px;
-    height: 100%;
     border: none;
     background: transparent;
     color: var(--muted);
+    font-size: 15px;
+    text-align: center;
+    scroll-snap-align: center;
     cursor: pointer;
 }
 
-.stern.an {
+.zeile.mitte {
+    color: var(--accent);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.zeile.gesperrt {
+    opacity: 0.35;
+}
+
+.liste {
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.favZeile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.favZeile.an {
+    color: var(--text);
+}
+
+.favZeile.an :deep(svg) {
     color: var(--warn);
 }
 
-.stern:disabled {
-    opacity: 0.5;
+.favZeile:disabled {
+    opacity: 0.6;
+}
+
+.fuss {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    padding: 7px 4px;
+    border: none;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.fuss.an {
+    color: var(--accent);
 }
 </style>

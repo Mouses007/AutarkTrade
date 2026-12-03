@@ -132,6 +132,21 @@ console.log('\nBausteine')
         weich.setups.length > hart.setups.length && hart.setups.length === 0,
         `weich=${weich.setups.length} hart=${hart.setups.length}`)
 
+    // Trendwächter als Trendfilter: «close über der Linie» lässt nur Signale im Aufwärtstrend durch
+    {
+        const tw = pruefeRegeln({ ...basis,
+            indicators: [...basis.indicators, { id: 'tw', type: 'trendWaechter', period: 10, mult: 3 }],
+            signalFilters: [{ left: 'close', op: 'gt', right: 'tw' }] })
+        check('Trendwächter: Regel wird angenommen, Faktor bleibt',
+            tw.ok && tw.regeln.indicators.find((x) => x.id === 'tw')?.mult === 3, JSON.stringify(tw.fehler))
+        const ohne = detectMitRegeln(g.regeln, { candles, params: p, openSetups: [], knownSetupKeys: [] })
+        const mit = detectMitRegeln(tw.regeln, { candles, params: p, openSetups: [], knownSetupKeys: [] })
+        check('Trendwächter-Filter sortiert Signale aus (nicht mehr als ohne)', mit.setups.length <= ohne.setups.length,
+            `mit=${mit.setups.length} ohne=${ohne.setups.length}`)
+        const leer = pruefeRegeln({ ...basis, indicators: [...basis.indicators, { id: 'tw', type: 'trendWaechter', period: 10, mult: -1 }] })
+        check('Trendwächter: ungültiger Faktor fällt auf 3 zurück', leer.regeln.indicators.find((x) => x.id === 'tw')?.mult === 3)
+    }
+
     check('detect verändert die Kerzen nicht',
         JSON.stringify(candles) === JSON.stringify(series(rows)))
 }

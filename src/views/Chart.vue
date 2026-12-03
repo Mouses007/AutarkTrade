@@ -935,6 +935,22 @@ function alarmLsob(treffer = null) {
     }
 }
 
+/**
+ * Indikator-Alarm (RSI/MACD): Rechtsklick ins Indikator-Fenster oder „Alarm hinzufügen".
+ * Hat das Panel den Indikator, nimmt der Alarm dessen Einstellungen (Länge, Divergenz-Arten) —
+ * er soll melden, was der Chart zeigt.
+ */
+const IND_VORGABE_EREIGNIS = { rsi: 'zone', macd: 'kreuz', trendwaechter: 'wechsel', profilverschiebung: 'signal', zonenradar: 'luecke' }
+function alarmIndikator({ typ, id = null, ereignis = null }) {
+    const p = aktivesPanel.value
+    const inst = (p.indikatoren || []).find((x) => x.id === id) || (p.indikatoren || []).find((x) => x.typ === typ)
+    alarmVorlage.value = {
+        symbol: p.symbol, markt: p.markt, art: 'indikator', interval: p.interval,
+        bedingung: { indikator: typ, ereignis: ereignis || IND_VORGABE_EREIGNIS[typ] || 'zone' },
+        indikatorParams: inst?.params ? { ...inst.params } : null,
+    }
+}
+
 function alarmBearbeiten(a) {
     // chartSymbol: ein Watchlist-Alarm hat kein eigenes Symbol — wer im Dialog auf „dieses Symbol" umstellt, meint das aktive.
     alarmVorlage.value = { ...a, chartSymbol: aktivesPanel.value.symbol }
@@ -1481,7 +1497,7 @@ watch(sichtbareAnzahl, async () => {
                     <Transition name="schubRechts">
                         <aside v-if="schublade === 'rechts'" class="schublade rechts" :aria-label="t('chart.mbox.titel')">
                             <div class="reiterTitel">{{ t('chart.mbox.titel') }}</div>
-                            <MomentumBox :symbol="aktivesPanel.symbol" :interval="aktivesPanel.interval" :markt="aktivesPanel.markt" />
+                            <MomentumBox :symbol="aktivesPanel.symbol" :interval="aktivesPanel.interval" :markt="aktivesPanel.markt" @struktur="(st) => aktivesPanelRef?.zeigeStruktur(st)" />
                             <RadarSchnell v-if="telefon" :panel="aktivesPanel" @schalte="(e) => indikatorAktion(aktivIndex, { aktion: 'params', ...e })" />
                         </aside>
                     </Transition>
@@ -1514,6 +1530,7 @@ watch(sichtbareAnzahl, async () => {
                         @alarm-verschieben="alarmVerschieben" @alarm-aendern="alarmAusChart" @alarm-bearbeiten="alarmBearbeiten"
                         @alarm-auf-zeichnung="(z) => { fokus(i); alarmAufZeichnung(z) }"
                         @alarm-momentum="() => { fokus(i); alarmMomentum() }" @alarm-lsob="(tr) => { fokus(i); alarmLsob(tr) }"
+                        @alarm-indikator="(x) => { fokus(i); alarmIndikator(x) }"
                         @alle-loeschen="() => { fokus(i); alleLoeschen() }"
                         @panel="(patch) => Object.assign(daten.panels[i], patch)" />
                 </div>
@@ -1564,7 +1581,7 @@ watch(sichtbareAnzahl, async () => {
                     <FlashNewsReiter v-else-if="daten.seitenleiste.reiter === 'news'" :panel="aktivesPanel" />
                     <AlarmReiter v-else-if="daten.seitenleiste.reiter === 'alarme'" :symbol="aktivesPanel.symbol" :schreibweisen="aktiveSchreibweisen"
                         :markt="aktivesPanel.markt" :kurs="aktuellerKurs" :watchlists="watchlists"
-                        @neu="alarmBeiPreis" @neu-momentum="alarmMomentum" @neu-lsob="alarmLsob()" @bearbeite="alarmBearbeiten" />
+                        @neu="alarmBeiPreis" @neu-momentum="alarmMomentum" @neu-lsob="alarmLsob()" @neu-indikator="(typ) => alarmIndikator({ typ })" @bearbeite="alarmBearbeiten" />
                     <KiReiter v-else-if="daten.seitenleiste.reiter === 'ki'" :panel="aktivesPanel"
                         :sichtbar-bis="() => aktivesPanelRef?.sichtbarerZeitraum()?.bis"
                         :sichtbar-von="() => aktivesPanelRef?.sichtbarerZeitraum()?.von"
@@ -1595,7 +1612,7 @@ watch(sichtbareAnzahl, async () => {
                     </div>
                     <div v-if="boxOffen" class="karte boxKarte">
                         <div class="boxBereich" :style="{ height: boxHoehe + 'px' }">
-                            <MomentumBox :symbol="aktivesPanel.symbol" :interval="aktivesPanel.interval" :markt="aktivesPanel.markt" />
+                            <MomentumBox :symbol="aktivesPanel.symbol" :interval="aktivesPanel.interval" :markt="aktivesPanel.markt" @struktur="(st) => aktivesPanelRef?.zeigeStruktur(st)" />
                             <RadarSchnell v-if="telefon" :panel="aktivesPanel" @schalte="(e) => indikatorAktion(aktivIndex, { aktion: 'params', ...e })" />
                         </div>
                         <span class="eckGriff" :title="t('chart.eckGriff')" role="separator" :aria-label="t('chart.eckGriff')"
@@ -2601,8 +2618,22 @@ watch(sichtbareAnzahl, async () => {
     min-height: 340px;
 }
 
+/*
+ * Handy (Normalbild): die Momentum-Box zeigt sich in voller Länge, gescrollt wird nur die
+ * Seite. Bis 25.11.2026 war die Leiste auf 50dvh begrenzt und die Box hatte ihre am PC
+ * gezogene Höhe mit eigenem Scrollen — man musste in der Box scrollen, um alles zu sehen.
+ */
 .chartSeite.telefon .seitenleiste {
-    max-height: 50dvh;
+    max-height: none;
+}
+
+.chartSeite.telefon .boxBereich {
+    height: auto !important;
+    overflow-y: visible;
+}
+
+.chartSeite.telefon .boxKarte .eckGriff {
+    display: none;
 }
 
 .chartSeite.telefon .leisteGriff {

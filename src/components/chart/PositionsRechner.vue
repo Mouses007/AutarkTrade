@@ -74,11 +74,11 @@ const kontoTitel = computed(() => (boersenKonto.value
 function speichere() {
     const neu = eingabeJetzt.value
     if (JSON.stringify(neu) === JSON.stringify(ein.value)) return
-    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: neu } })
+    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: neu } }, props.zeichnung.id)
 }
 function setzeModus(m) {
     entwurf.value = { ...entwurf.value }
-    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: rechnerEingabe({ ...eingabeJetzt.value, modus: m }) } })
+    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: rechnerEingabe({ ...eingabeJetzt.value, modus: m }) } }, props.zeichnung.id)
 }
 /*
  * USDT ↔ % vom Konto. Der Betrag wird umgerechnet, damit die Position beim
@@ -92,7 +92,7 @@ function wechsleEinheit() {
     const k = kontoWirksam.value
     const betrag = betragUmrechnen(jetzt.betrag, k, nachProzent)
     entwurf.value = { ...entwurf.value, betrag: String(betrag) }
-    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: rechnerEingabe({ ...jetzt, betrag, einheit: nachProzent ? 'prozent' : 'usdt' }) } })
+    emit('aendere', { stil: { ...(props.zeichnung.stil || {}), rechner: rechnerEingabe({ ...jetzt, betrag, einheit: nachProzent ? 'prozent' : 'usdt' }) } }, props.zeichnung.id)
 }
 /** Feld verlassen: speichern und den Text auf den gültigen Wert setzen (Unsinn → letzter Wert). */
 function fertig(f) {
@@ -112,7 +112,7 @@ const zahl = (v, st = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toLoca
         <div class="kopf">
             <b>{{ t('chart.rechner.titel') }}</b>
             <span class="kopf-rechts">
-                <button type="button" class="aus" :title="t('chart.rechner.ausTipp')" @click="emit('aendere', { stil: { ...(zeichnung.stil || {}), rechner: null } }); emit('schliesse')">{{ t('chart.rechner.aus') }}</button>
+                <button type="button" class="aus" :title="t('chart.rechner.ausTipp')" @click="emit('aendere', { stil: { ...(zeichnung.stil || {}), rechner: null } }, zeichnung.id); emit('schliesse')">{{ t('chart.rechner.aus') }}</button>
                 <button type="button" class="zu" :title="t('common.close')" :aria-label="t('common.close')" @click="speichere(); emit('schliesse')">×</button>
             </span>
         </div>

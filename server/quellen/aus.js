@@ -5,6 +5,7 @@
  *   schluesselFehlt  Quelle nur mit eigenem Schlüssel (CoinGecko, CryptoQuant,
  *                    Solana-RPC …), und es ist keiner hinterlegt
  *   entfernt         Quelle wurde aus Lizenzgründen entfernt, ohne Ersatz
+ *   eingestellt      der Anbieter hat die Schnittstelle selbst eingestellt (Reddit-RSS, 11/2026)
  *   aus              Quelle ist vom Nutzer abgeschaltet
  *   ohneFreigabe     Quelle mit eingeschränkten Nutzungsbedingungen, Schalter
  *                    „Quellen mit eingeschränkten Nutzungsbedingungen" ist aus (S15, `freigabe.js`)
@@ -19,7 +20,7 @@
 
 import { istAus as istMarktdatenAus, ausAntwort as marktdatenAntwort } from '../marktdaten/index.js'
 
-export const GRUENDE = ['schluesselFehlt', 'entfernt', 'aus', 'ohneFreigabe', 'marktdaten', 'kontaktFehlt']
+export const GRUENDE = ['schluesselFehlt', 'entfernt', 'eingestellt', 'aus', 'ohneFreigabe', 'marktdaten', 'kontaktFehlt']
 
 export class QuelleAus extends Error {
     /**
@@ -40,6 +41,7 @@ function standardMeldung(quelle, grund) {
     if (grund === 'schluesselFehlt') return `${quelle}: nur mit eigenem API-Schlüssel (Einstellungen › Datenquellen)`
     if (grund === 'kontaktFehlt') return `${quelle}: nur mit eigener Kontaktangabe (Einstellungen › Datenquellen)`
     if (grund === 'entfernt') return `${quelle} ist aus Lizenzgründen nicht mehr angebunden`
+    if (grund === 'eingestellt') return `${quelle}: vom Anbieter eingestellt`
     if (grund === 'aus') return `${quelle} ist ausgeschaltet`
     if (grund === 'ohneFreigabe') return `${quelle} ist aus (Einstellungen › Datenquellen › Quellen mit eingeschränkten Nutzungsbedingungen)`
     return `${quelle} nicht verfügbar`

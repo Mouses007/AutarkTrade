@@ -21,6 +21,7 @@ import { migriereBots } from './migrationen/bots.js'
 import { migriereAktien } from './migrationen/aktien.js'
 import { migriereZweifaktor } from './migrationen/zweifaktor.js'
 import { migriereTradePopups } from './migrationen/trade-popups.js'
+import { migriereKiModelle } from './migrationen/ki-modelle-2026-12.js'
 import { migriereKiAufgaben, migriereProfil, migriereKartenName, migriereLiveFelder } from './migrationen/einstellungen-ordnung.js'
 
 let knex = null
@@ -3758,6 +3759,8 @@ async function runMigrations(knex, client) {
     // Trade-Bewertungs-Popup: gemeldet/neu steht in der DB; der Altbestand
     // gilt beim ersten Lauf als gemeldet (additiv, ohne SCHEMA_VERSION).
     await migriereTradePopups(knex, addColumnIfNotExists)
+    // Abgekündigte KI-Modelle (Kimi K2, Fable 5.1, 4o-mini-transcribe) in gespeicherten Wahlen ersetzen.
+    await migriereKiModelle(knex)
 
     /*
      * Quellen-Frage beim ersten Start (Rechtsaudit 10/2026, B-2, Variante B).

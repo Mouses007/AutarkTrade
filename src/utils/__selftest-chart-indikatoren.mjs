@@ -11,7 +11,7 @@
  */
 import { INDIKATOREN, rechneIndikator, saubereParams, vorgaben, kurzname, neueInstanz, standardVon, aufKerzen, jeKerzeSumme, benoetigteQuellen, veraenderung, vwapVectorQuellen, vwapVectorSchluessel } from './chart/indikatorRegister.js'
 import { TF_MS } from './chart/vwapVector.js'
-import { ema, rsi, macd, bollinger } from '../../shared/indicators.js'
+import { ema, rsi, macd, bollinger, trendWaechter } from '../../shared/indicators.js'
 import { ema as serverEma } from '../../server/strategies/indicators.js'
 
 let bestanden = 0
@@ -47,6 +47,20 @@ check('RSI im Chart == RSI der Detektoren', gleich(rechneIndikator('rsi', kerzen
     const b = rechneIndikator('bb', kerzen, { laenge: 20, mult: 2, basis: 'sma' })
     const r = bollinger(kerzen, { period: 20, mult: 2 })
     check('Bollinger oben/mitte/unten == Detektoren', gleich(b.oben, r.upper) && gleich(b.mitte, r.middle) && gleich(b.unten, r.lower))
+}
+{
+    const w = rechneIndikator('trendwaechter', kerzen, { laenge: 10, mult: 3 })
+    const r = trendWaechter(kerzen, { period: 10, mult: 3 })
+    check('Trendwächter: beide Linien == Linie der Detektoren', gleich(w.auf, r.linie) && gleich(w.ab, r.linie))
+    // Sichtbar ist ein Abschnitt i→i+1, wenn Punkt i keine Unsichtbar-Farbe trägt (Farbe des Startpunkts).
+    const sichtbar = (f, i) => f[i] == null
+    check('Trendwächter: nie beide Abschnitte sichtbar', w.auf.every((_, i) => !(sichtbar(w._farbe_auf, i) && sichtbar(w._farbe_ab, i))))
+    check('Trendwächter: grün nur, wo Start und Ende des Abschnitts aufwärts sind',
+        w.auf.every((_, i) => i === w.auf.length - 1 || !sichtbar(w._farbe_auf, i) || (r.richtung[i] === 1 && r.richtung[i + 1] === 1)))
+    check('Trendwächter: rot nur, wo Start und Ende des Abschnitts abwärts sind',
+        w.ab.every((_, i) => i === w.ab.length - 1 || !sichtbar(w._farbe_ab, i) || (r.richtung[i] === -1 && r.richtung[i + 1] === -1)))
+    check('Trendwächter: jeder Lauf über zwei Kerzen ist sichtbar',
+        r.richtung.every((x, i) => i === r.richtung.length - 1 || (x !== 1 && x !== -1) || x !== r.richtung[i + 1] || sichtbar(x === 1 ? w._farbe_auf : w._farbe_ab, i)))
 }
 
 // Fremddaten für die Datenfenster: stündliches OI, Funding alle 8 h, Momentum je Kerze.

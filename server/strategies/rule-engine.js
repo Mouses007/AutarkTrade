@@ -32,7 +32,7 @@ import {
     volumeSma, dayOpen, ankerSichtKerzen,
     isBull, isBear, bodySize, range,
     isHammer, isShootingStar, isBullishEngulfing, isBearishEngulfing, isAdvancingWick,
-    tagGesperrt,
+    tagGesperrt, trendWaechter,
 } from './indicators.js'
 
 /**
@@ -58,7 +58,7 @@ export const BAUSTEINE = {
     indikatoren: ['ema', 'sma', 'rsi', 'atr', 'mfi', 'vwap', 'vwapBand',
         'macd', 'macdSignal', 'macdHist',
         'bollUpper', 'bollMiddle', 'bollLower', 'adx', 'plusDI', 'minusDI',
-        'stochK', 'stochD', 'volSma', 'dayOpen'],
+        'stochK', 'stochD', 'volSma', 'dayOpen', 'trendWaechter'],
     bollBasis: ['sma', 'ema'],
     vwapAnker: ['session', 'usOpen', 'week', 'month', 'ath', 'atl', 'swingHigh', 'swingLow', 'rolling'],
     signale: ['pivotHigh', 'pivotLow', 'crossUp', 'crossDown', 'pattern', 'levelTouch'],
@@ -415,6 +415,11 @@ function baueIndikatoren(regeln, candles, params, verkuerzt = false, aktie = fal
                 out[def.id] = def.type === 'stochK' ? s.k : s.d
                 break
             }
+            // Trendwächter: die aktive Stopplinie. «close über der Linie» heisst Aufwärtstrend,
+            // «close darunter» Abwärtstrend — als Filter genügt also ein Vergleich.
+            case 'trendWaechter':
+                out[def.id] = trendWaechter(candles, { period: periode, mult: zahl(def.mult, params, 3) }).linie
+                break
             default: out[def.id] = new Array(candles.length).fill(null)
         }
     }
@@ -586,6 +591,10 @@ function indikatorVorlauf(def, params) {
             return Math.round(zahl(def.slow, params, 26)) + Math.round(zahl(def.signal, params, 9))
         case 'adx': case 'plusDI': case 'minusDI':
             return 2 * periode
+        // Die Linie zieht nur nach: bis sie vom Startwert unabhängig ist, braucht es
+        // einige Perioden mehr als die ATR selbst.
+        case 'trendWaechter':
+            return 3 * periode
         case 'stochK':
             return periode + Math.round(zahl(def.smoothK, params, 3))
         case 'stochD':

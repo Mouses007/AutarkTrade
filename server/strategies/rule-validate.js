@@ -307,6 +307,12 @@ export function pruefeRegeln(roh, { komplexitaet = true } = {}) {
                     : Math.max(1, Math.round(Number(ind[feld]) || vorgabe))
             }
         }
+        // Trendwächter: Faktor auf die ATR
+        if (ind.type === 'trendWaechter') {
+            eintrag.mult = (ind.mult && typeof ind.mult === 'object' && ind.mult.param !== undefined)
+                ? pruefeRef(ind.mult, indikatorIds, paramKeys, `Indikator ${iid}.mult`, fehler)
+                : (Number.isFinite(Number(ind.mult)) && Number(ind.mult) > 0 ? Number(ind.mult) : 3)
+        }
         if (ind.type === 'vwapBand') {
             eintrag.mult = (ind.mult && typeof ind.mult === 'object' && ind.mult.param !== undefined)
                 ? pruefeRef(ind.mult, indikatorIds, paramKeys, `Indikator ${iid}.mult`, fehler)

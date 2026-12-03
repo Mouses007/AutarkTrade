@@ -144,7 +144,7 @@ function beschreibung(z) {
                         @click="markieren ? schalteMarke(z.id) : emit('waehle', z)">
                         <input v-if="markieren" type="checkbox" :checked="markiert.has(z.id)" @click.stop="schalteMarke(z.id)" />
                         <span class="punkt" :style="{ background: stilFuer(z).farbe || '#888' }"></span>
-                        <span class="name">{{ t('chart.wz.' + z.typ) }}</span>
+                        <span class="name" :title="t('chart.wz.' + z.typ)">{{ t('chart.wz.' + z.typ) }}</span>
                         <span class="info">{{ beschreibung(z) }}</span>
                         <span v-if="Array.isArray(z.sichtbarAuf) && z.sichtbarAuf.length" class="tf">{{ z.sichtbarAuf.join(',') }}</span>
                         <span v-if="!markieren" class="werkzeug" @click.stop>
@@ -167,7 +167,7 @@ function beschreibung(z) {
                 @click="markieren ? schalteMarke(z.id) : emit('waehle', z)">
                 <input v-if="markieren" type="checkbox" :checked="markiert.has(z.id)" @click.stop="schalteMarke(z.id)" />
                 <span class="punkt" :style="{ background: stilFuer(z).farbe || '#888' }"></span>
-                <span class="name">{{ t('chart.wz.' + z.typ) }}</span>
+                <span class="name" :title="t('chart.wz.' + z.typ)">{{ t('chart.wz.' + z.typ) }}</span>
                 <span class="info">{{ beschreibung(z) }}</span>
                 <span v-if="Array.isArray(z.sichtbarAuf) && z.sichtbarAuf.length" class="tf">{{ z.sichtbarAuf.join(',') }}</span>
                 <span v-if="!markieren" class="werkzeug" @click.stop>
@@ -324,12 +324,18 @@ function beschreibung(z) {
     flex-shrink: 0;
 }
 
-.name {
-    flex-shrink: 0;
+/* Lange Werkzeugnamen („Fibonacci-Extension (Impuls-Start, …)") kürzen statt die Knöpfe aus der Leiste zu schieben */
+.zeile .name {
+    flex: 0 1 auto;
+    min-width: 4em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .info {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -343,6 +349,7 @@ function beschreibung(z) {
 
 .werkzeug {
     display: flex;
+    flex-shrink: 0;
 }
 
 .werkzeug button {

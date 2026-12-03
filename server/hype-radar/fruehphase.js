@@ -688,7 +688,10 @@ async function fruehLaufIntern(einst) {
     stimmen.forEach((e, i) => {
         const name = sozial[i][0]
         if (e.status !== 'fulfilled') {
-            quellenStand[name] = { ok: false, fehler: String(e.reason?.message || e.reason).slice(0, 160) }
+            // „aus" (abgeschaltet, eingestellt) ist ein Zustand, kein Ausfall — wie bei den Daten-Quellen oben
+            quellenStand[name] = istAus(e.reason)
+                ? { ok: false, ...ausAntwort(e.reason), fehler: e.reason.message }
+                : { ok: false, fehler: String(e.reason?.message || e.reason).slice(0, 160) }
             return
         }
         const { plattform, adressen, kuerzel, belege } = e.value

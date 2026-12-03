@@ -854,6 +854,9 @@ export async function ausGeckoTerminal(ketten = ['solana', 'eth', 'base', 'bsc']
     return funde.filter((f) => f.symbol)
 }
 
+/** Reddit-RSS gibt es nicht mehr (siehe `ausReddit`) — `false`, sobald es einen Ersatz gibt. */
+const REDDIT_EINGESTELLT = true
+
 /**
  * Reddit — über den RSS-Feed, nicht über die JSON-Schnittstelle.
  *
@@ -875,6 +878,14 @@ export async function ausGeckoTerminal(ketten = ['solana', 'eth', 'base', 'bsc']
  * Rauschen hoch ist: Sie bestätigt unabhängig von allem anderen.
  */
 export async function ausReddit(unterforen = ['CryptoMoonShots', 'SolanaMemeCoins']) {
+    /*
+     * Seit dem 13.11.2026 gibt es den Feed nicht mehr: `/r/<sub>/hot.rss` antwortet
+     * mit 404 „Not Found" (geprüft am 01.12.2026, auch für r/CryptoCurrency). Bis
+     * dahin fing die Schleife unten jeden Fehler je Unterforum ab, und Reddit galt
+     * als „ok, 0 Funde" — in der Frühphase sogar als geprüfte Sozialquelle. Jetzt
+     * ein Zustand statt eines stillen Nichts; der Code bleibt für einen Ersatz.
+     */
+    if (REDDIT_EINGESTELLT) throw new QuelleAus('Reddit', 'eingestellt', 'Reddit hat den RSS-Feed im November 2026 eingestellt')
     const funde = []
     for (const sub of unterforen) {
         try {

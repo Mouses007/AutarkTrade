@@ -62,6 +62,7 @@ import {
     pruefeMomentum, faellig, alarmPaare, reihenFuer, neuerStand, momentumText, paarSchluessel, letzteGeschlossene,
     MOMENTUM_ZEITEBENEN, OHNE_GROSSE, MOMENTUM_RICHTUNGEN, PUNKTGROESSEN, KERZEN_JE_ABRUF, MAX_PAARE, MAX_SYMBOLE, MAX_WATCHLISTS,
 } from './chart-alarm-momentum.js'
+import { pruefeIndikator, indikatorText, indikatorParams, INDIKATOR_EREIGNISSE, INDIKATOR_RICHTUNGEN, INDIKATOR_ZEITEBENEN, INDIKATOR_KERZEN } from './chart-alarm-indikator.js'
 import { pruefeLsob, pruefeLsobBox, boxEingabe, lsobText, lsobParams, LSOB_ZEITEBENEN, LSOB_RICHTUNGEN, LSOB_EREIGNISSE, LSOB_KERZEN } from './chart-alarm-lsob.js'
 import { getClosedCandles } from './market-data.js'
 import { seitenGewicht } from './marktdaten/binance.js'
@@ -83,9 +84,9 @@ const MAX_ALARME = 300
 
 const LINIEN_TYPEN = ['horizontale', 'strahlH', 'trendlinie', 'strahl', 'kanal', 'volprofil']
 const ZONEN_TYPEN = ['rechteck', 'kanal']
-const RICHTUNGEN = { preis: ['ueber', 'unter', 'kreuzt'], linie: ['ueber', 'unter', 'kreuzt'], zone: ['betreten', 'verlassen'], momentum: MOMENTUM_RICHTUNGEN, lsob: LSOB_RICHTUNGEN }
+const RICHTUNGEN = { preis: ['ueber', 'unter', 'kreuzt'], linie: ['ueber', 'unter', 'kreuzt'], zone: ['betreten', 'verlassen'], momentum: MOMENTUM_RICHTUNGEN, lsob: LSOB_RICHTUNGEN, indikator: INDIKATOR_RICHTUNGEN }
 /** Arten über Symbol ODER Watchlists in mehreren Zeiteinheiten, geprüft je Kerzenschluss. */
-const MEHRFACH = ['momentum', 'lsob']
+const MEHRFACH = ['momentum', 'lsob', 'indikator']
 
 const PREIS_GEWICHT = { futures: 2, spot: 4 }
 
@@ -160,6 +161,15 @@ async function pruefeEingabe(roh, knex, teilweise = false) {
                 bed.box = box
             }
         }
+        // Indikator-Alarm (RSI/MACD): welcher Indikator, welches Ereignis, seine Einstellungen
+        if (a === 'indikator') {
+            if (!INDIKATOR_EREIGNISSE[b.indikator]) return { fehler: `indikator unbekannt: ${b.indikator}` }
+            bed.indikator = b.indikator
+            if (!INDIKATOR_EREIGNISSE[b.indikator].includes(b.ereignis)) return { fehler: `ereignis ${b.ereignis} passt nicht zu ${b.indikator}` }
+            bed.ereignis = b.ereignis
+            const params = indikatorParams(b.indikator, b.params)
+            if (Object.keys(params).length) bed.params = params
+        }
         // „kritisch“ hiess bis 26.10.2026 die oberste Stufe, heute „Trade-Einstieg“
         if (b.schwere !== undefined) bed.schwere = b.schwere === 'kritisch' ? 'einstieg' : ['info', 'warnung', 'einstieg'].includes(b.schwere) ? b.schwere : 'warnung'
         aus.bedingung = JSON.stringify(bed)
@@ -209,7 +219,7 @@ async function pruefeEingabe(roh, knex, teilweise = false) {
  */
 async function pruefeMehrfachFelder(roh, knex, teilweise, aus, art) {
     const momentum = art === 'momentum'
-    const ZEITEN = momentum ? MOMENTUM_ZEITEBENEN : LSOB_ZEITEBENEN
+    const ZEITEN = momentum ? MOMENTUM_ZEITEBENEN : art === 'indikator' ? INDIKATOR_ZEITEBENEN : LSOB_ZEITEBENEN
     const daten = {}
     // Nur ausschalten, Notiz oder Kanäle ändern: nichts zu zählen — sonst liesse sich ein Alarm
     // mit geleerter Watchlist nicht einmal mehr abschalten.
@@ -551,6 +561,16 @@ const ARTEN = {
         text: (a, treffer) => lsobText(a, treffer, zahl),
         daten: (tr) => ({ symbol: tr.symbol, markt: tr.markt, tf: tr.tf, ereignisse: tr.ereignisse, preis: tr.preis }),
         // `seite` des ersten Ereignisses für Liste und Sprung; die Ereignisse selbst für den Text
+        verlauf: (tr) => ({ symbol: tr.symbol, markt: tr.markt, tf: tr.tf, seite: tr.ereignisse[0].seite, ereignisse: tr.ereignisse.slice(0, 4), preis: tr.preis, kerzeT: tr.kerzeT }),
+    },
+    indikator: {
+        reihen: (p) => [{ symbol: p.symbol, markt: p.markt, tf: p.tf, n: INDIKATOR_KERZEN }],
+        pruefe: (a, p, kerzen, jetzt) => {
+            const erg = pruefeIndikator({ bedingung: a.bedingung, tf: p.tf, kerzen, jetzt, gemeldetBis: a.stand?.k?.[paarSchluessel(p)], abMs: a.stand?.ab || a.erstelltAm })
+            return erg.ausloesen ? { ...p, kerzeT: erg.kerzeT, ereignisse: erg.ereignisse, preis: erg.preis } : null
+        },
+        text: (a, treffer) => indikatorText(a, treffer, zahl),
+        daten: (tr) => ({ symbol: tr.symbol, markt: tr.markt, tf: tr.tf, ereignisse: tr.ereignisse, preis: tr.preis }),
         verlauf: (tr) => ({ symbol: tr.symbol, markt: tr.markt, tf: tr.tf, seite: tr.ereignisse[0].seite, ereignisse: tr.ereignisse.slice(0, 4), preis: tr.preis, kerzeT: tr.kerzeT }),
     },
 }

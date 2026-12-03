@@ -21,9 +21,9 @@
  */
 import { momentumText } from './chart-alarm-momentum.js'
 
-export const ARTEN = ['preis', 'linie', 'zone', 'momentum', 'lsob']
+export const ARTEN = ['preis', 'linie', 'zone', 'momentum', 'lsob', 'indikator']
 /** Arten über mehrere Symbole/Zeiteinheiten: Symbol und Markt stehen in den Treffern. */
-const MEHRFACH = new Set(['momentum', 'lsob'])
+const MEHRFACH = new Set(['momentum', 'lsob', 'indikator'])
 export const MAX_ANTWORT = 50
 const SEITE = { long: 'Long', short: 'Short' }
 

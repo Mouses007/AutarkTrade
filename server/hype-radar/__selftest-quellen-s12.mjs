@@ -194,8 +194,10 @@ setzeCoinGecko(async () => ({ schluessel: '', tarif: 'demo' }))
     p('an: ein Ausfall ist ein Ausfall, kein „aus"', ['pumpfun', 'coinpaprika', 'coingecko', 'geckoterminal']
         .every((q) => quellenStand[q] && quellenStand[q].ok === false && !quellenStand[q].aus), JSON.stringify(quellenStand))
     aufrufe.length = 0
-    await ausReddit(['CryptoMoonShots']).catch(() => {})
-    p('an: Reddit über den RSS-Feed', urls().some((x) => x.startsWith('https://www.reddit.com/r/CryptoMoonShots/hot.rss')), urls().join(' '))
+    // Reddit hat den RSS-Feed im November 2026 eingestellt: kein Abruf mehr, sondern ein „aus" mit Grund
+    const redditFehler = await ausReddit(['CryptoMoonShots']).then(() => null, (e) => e)
+    p('an: Reddit fragt den eingestellten Feed nicht mehr', !urls().some((x) => x.includes('reddit.com')), urls().join(' '))
+    p('an: Reddit meldet „eingestellt" statt still 0 Funde', redditFehler?.code === 'quelleAus' && redditFehler.grund === 'eingestellt', String(redditFehler?.message))
     aufrufe.length = 0
     await pumpCoin('7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJospump').catch(() => {})
     p('an: pumpCoin über /coins-v2', urls()[0] === 'https://frontend-api-v3.pump.fun/coins-v2/7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJospump', urls()[0])

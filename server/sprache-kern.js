@@ -17,7 +17,8 @@
 
 export const SPRACHE_ARTEN = ['browser', 'openai', 'eigen']
 export const OPENAI_BASIS = 'https://api.openai.com/v1'
-export const STANDARD_MODELL = { openai: 'gpt-4o-mini-transcribe', eigen: 'whisper-1' }
+// `gpt-4o-mini-transcribe` schaltet OpenAI am 26.02.2027 ab; `eigen` ist der eigene Whisper-Dienst, nicht OpenAI
+export const STANDARD_MODELL = { openai: 'gpt-transcribe', eigen: 'whisper-1' }
 
 /** OpenAI nimmt bis 25 MB; mit Rand. Opus/WebM sind etwa 1 MB je 4–5 Minuten. */
 export const MAX_BYTES = 20 * 1024 * 1024

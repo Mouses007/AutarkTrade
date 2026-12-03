@@ -14,7 +14,7 @@
  * Millisekundenbereich) und nur der letzte Punkt jeder Serie aktualisiert.
  */
 import { LineSeries, HistogramSeries, AreaSeries, CandlestickSeries, LineStyle } from 'lightweight-charts'
-import { INDIKATOREN, rechneIndikator, ausgabenVon, saubereParams } from './indikatorRegister.js'
+import { INDIKATOREN, rechneIndikator, ausgabenVon, saubereParams, UNSICHTBAR } from './indikatorRegister.js'
 import { MomentumZeichnung } from './momentumZeichnung.js'
 import { VwapVectorZeichnung, vektorFarben } from './vwapVectorZeichnung.js'
 import { SignalZeichnung } from './signalZeichnung.js'
@@ -103,6 +103,125 @@ class BandZeichnung {
     }
 }
 
+/**
+ * Trendwächter: Leuchtband von der Linie zum Kurs (an der Linie kräftig, nach ~45 px
+ * durchsichtig — eine Fläche bis zur Kerzenmitte hatte einen zackigen Rand),
+ * am Trendwechsel eine feine gepunktete Brücke von der alten zur neuen Linie und ein Punkt
+ * auf der neuen Linie. Ohne das lasen sich die Linien wie lose Striche. Daten aus `_tw`.
+ */
+class TrendFlaeche {
+    constructor({ chart, serie }) {
+        this.chart = chart
+        this.serie = serie
+        this.tw = null
+        this.stil = {}
+        this.requestUpdate = () => {}
+        const ansicht = (ebene, fn) => ({
+            zOrder: () => ebene,
+            renderer: () => ({ draw: (ziel) => ziel.useMediaCoordinateSpace(({ context }) => fn(context)) }),
+        })
+        // Fläche und Brücke unter den Kerzen, die Punkte über der Linie
+        this._ansichten = [ansicht('bottom', (c) => this.zeichneFlaeche(c)), ansicht('top', (c) => this.zeichnePunkte(c))]
+        serie.attachPrimitive(this)
+    }
+    attached({ requestUpdate }) { this.requestUpdate = requestUpdate }
+    detached() { this.requestUpdate = () => {} }
+    paneViews() { return this._ansichten }
+    updateAllViews() {}
+    abbauen() { try { this.serie.detachPrimitive(this) } catch { /* weg */ } }
+    setze(tw, stil) { this.tw = tw || null; this.stil = stil || {}; this.requestUpdate() }
+
+    bereich() {
+        const ts = this.chart.timeScale()
+        const sicht = ts.getVisibleLogicalRange()
+        const n = this.tw.linie.length
+        return { ts, von: Math.max(1, Math.floor(sicht?.from ?? 0) - 1), bis: Math.min(n - 1, Math.ceil(sicht?.to ?? n) + 1) }
+    }
+
+    /** Kerzen, an denen der Trend gekippt ist (die erste Kerze der neuen Richtung). */
+    istWechsel(i) {
+        const r = this.tw.richtung
+        return (r[i] === 1 || r[i] === -1) && (r[i - 1] === 1 || r[i - 1] === -1) && r[i] !== r[i - 1]
+    }
+
+    zeichneFlaeche(ctx) {
+        const tw = this.tw
+        if (!tw) return
+        const { ts, von, bis } = this.bereich()
+        const y = (p) => (p == null ? null : this.serie.priceToCoordinate(p))
+        const farbe = (r) => (r === 1 ? this.stil.auf : this.stil.ab)
+        // Läufe gleicher Richtung sammeln: [x, yLinie, yMitte]
+        const laeufe = []
+        let lauf = null
+        for (let i = von - 1; i <= bis; i++) {
+            const r = tw.richtung[i]
+            const x = logischZuX(ts, i), yl = y(tw.linie[i]), ym = y(tw.mitte[i])
+            if ((r !== 1 && r !== -1) || x == null || yl == null || ym == null) { lauf = null; continue }
+            if (!lauf || lauf.r !== r) { lauf = { r, p: [] }; laeufe.push(lauf) }
+            lauf.p.push([x, yl, ym])
+        }
+        if (this.stil.flaeche) {
+            // Leuchtband: die Linie mehrfach breit und blass nachgezogen, beschnitten auf die
+            // Kursseite (Polygon Linie → Kerzenmitte). Ein Verlauf in Streifen je Kerze zeigte
+            // senkrechte Nähte; so bleibt das Band nahtlos und läuft zum Kurs hin aus.
+            for (const { r, p } of laeufe) {
+                if (p.length < 2) continue
+                ctx.save()
+                ctx.beginPath()
+                p.forEach(([x, yl], j) => (j ? ctx.lineTo(x, yl) : ctx.moveTo(x, yl)))
+                for (let j = p.length - 1; j >= 0; j--) ctx.lineTo(p[j][0], p[j][2])
+                ctx.closePath()
+                ctx.clip()
+                ctx.strokeStyle = mitAlpha(farbe(r), 0.055)
+                ctx.lineJoin = 'round'
+                ctx.beginPath()
+                p.forEach(([x, yl], j) => (j ? ctx.lineTo(x, yl) : ctx.moveTo(x, yl)))
+                for (const w of [90, 64, 44, 28, 16, 8]) { ctx.lineWidth = w; ctx.stroke() }
+                ctx.restore()
+            }
+        }
+        // Brücke am Trendwechsel: der Sprung von der alten zur neuen Linie, fein und gepunktet
+        for (let k = 1; k < laeufe.length; k++) {
+            const alt = laeufe[k - 1].p, neu = laeufe[k].p
+            const [x0, y0] = alt[alt.length - 1], [x1, y1] = neu[0]
+            ctx.save()
+            ctx.strokeStyle = mitAlpha(farbe(laeufe[k].r), 0.55)
+            ctx.lineWidth = 1
+            ctx.setLineDash([2, 3])
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke()
+            ctx.restore()
+        }
+    }
+
+    zeichnePunkte(ctx) {
+        const tw = this.tw
+        if (!tw || !this.stil.signale) return
+        const { ts, von, bis } = this.bereich()
+        for (let i = von; i <= bis; i++) {
+            if (!this.istWechsel(i)) continue
+            const x = logischZuX(ts, i)
+            const yl = tw.linie[i] == null ? null : this.serie.priceToCoordinate(tw.linie[i])
+            if (x == null || yl == null) continue
+            const f = tw.richtung[i] === 1 ? this.stil.auf : this.stil.ab
+            ctx.beginPath(); ctx.arc(x, yl, 6, 0, Math.PI * 2); ctx.fillStyle = mitAlpha(f, 0.25); ctx.fill()
+            ctx.beginPath(); ctx.arc(x, yl, 3.5, 0, Math.PI * 2); ctx.fillStyle = f; ctx.fill()
+        }
+    }
+}
+
+/** '#26a69a' / 'rgb(…)' / 'rgba(…)' → dieselbe Farbe mit Deckkraft a. */
+function mitAlpha(farbe, a) {
+    const f = String(farbe || '').trim()
+    const h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(f)
+    if (h) {
+        const s = h[1].length === 3 ? h[1].split('').map((c) => c + c).join('') : h[1]
+        return `rgba(${parseInt(s.slice(0, 2), 16)},${parseInt(s.slice(2, 4), 16)},${parseInt(s.slice(4, 6), 16)},${a})`
+    }
+    const m = /^rgba?\(([^)]+)\)$/i.exec(f)
+    if (m) { const [r, g, b] = m[1].split(',').map((x) => x.trim()); return `rgba(${r},${g},${b},${a})` }
+    return farbe
+}
+
 /** 93673 → „93.67K" — grosse Bestände (OI) lesbar statt sechsstellig. */
 function kompakt(v) {
     const a = Math.abs(v)
@@ -110,13 +229,6 @@ function kompakt(v) {
     if (a >= 1e6) return (v / 1e6).toFixed(2) + 'M'
     if (a >= 1e4) return (v / 1e3).toFixed(2) + 'K'
     return a >= 100 ? v.toFixed(0) : v.toFixed(2)
-}
-
-function mitAlpha(farbe, a) {
-    const m = /^#([0-9a-f]{6})$/i.exec(farbe)
-    if (!m) return farbe
-    const n = parseInt(m[1], 16)
-    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 
 /**
@@ -464,6 +576,7 @@ export class IndikatorZeichner {
             // Fester Bereich (0–100): wenig Rand, sonst beschriftet die Achse bis 125.
             if (def.bereich && erste) erste.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.06 } })
             const band = def.band && serien[def.band.linie] ? new BandZeichnung({ chart: this.chart, serie: serien[def.band.linie], band: def.band }) : null
+            const trend = def.trendFlaeche && erste ? new TrendFlaeche({ chart: this.chart, serie: erste }) : null
             const zeichnung = def.zeichner === 'momentum' && serien.w1
                 ? new MomentumZeichnung({ chart: this.chart, serie: serien.w1 })
                 : def.zeichner === 'vwapVector' && this.kerzenSerie
@@ -484,7 +597,7 @@ export class IndikatorZeichner {
             const zonen = def.zonen && erste ? new ZonenZeichnung(erste, def.zonen) : null
             const divergenz = def.params?.some((p) => p.key === 'divergenzen') && erste ? new DivergenzZeichnung(this.chart, erste) : null
             const spalten = def.params?.some((p) => p.key === 'resetMarke') && erste ? new SpaltenZeichnung(this.chart, erste) : null
-            this.eintraege.push({ instanz, def, ausgaben, serien, werte: {}, zeichnung, titel, band, tabelle, zonen, divergenz, spalten, pane })
+            this.eintraege.push({ instanz, def, ausgaben, serien, werte: {}, zeichnung, titel, band, trend, tabelle, zonen, divergenz, spalten, pane })
         }
         // Das Kerzen-Pane soll den Löwenanteil behalten.
         const panes = this.chart.panes()
@@ -547,6 +660,7 @@ export class IndikatorZeichner {
             e.divergenz?.abbauen()
             e.spalten?.abbauen()
             e.band?.abbauen()
+            e.trend?.abbauen()
             for (const s of Object.values(e.serien)) {
                 try { this.chart.removeSeries(s) } catch { /* Chart schon weg */ }
             }
@@ -592,6 +706,11 @@ export class IndikatorZeichner {
         if (e.divergenz) e.divergenz.setze(e.werte._div)
         if (e.spalten) e.spalten.setze(e.werte._spalten)
         if (e.band) e.band.setze(e.werte[e.def.band.linie])
+        if (e.trend) {
+            const p = saubereParams(e.instanz.typ, e.instanz.params)
+            const farbe = (key) => e.instanz.farben?.[key] || e.ausgaben.find((a) => a.key === key)?.farbe
+            e.trend.setze(e.werte._tw, { flaeche: p.flaeche !== false, signale: p.signale !== false, auf: farbe('auf'), ab: farbe('ab') })
+        }
         if (e.def.zeichner === 'vwapVector') e.zeichnung?.setze(e.werte._vv, this.kerzen, saubereParams(e.instanz.typ, e.instanz.params))
         else if (e.def.zeichner === 'vrvp' || e.def.zeichner === 'sessionVp') e.zeichnung?.setze(this.kerzen, saubereParams(e.instanz.typ, e.instanz.params))
         else if (e.def.zeichner === 'footprint') e.zeichnung?.setze(this.extern.footprint, this.kerzen, saubereParams(e.instanz.typ, e.instanz.params))
@@ -668,7 +787,7 @@ export class IndikatorZeichner {
                 if (neueKerze && n > 1) serie.update(this.punkt(e, key, n - 2, kerzen))
                 serie.update(this.punkt(e, key, n - 1, kerzen))
             }
-            if (neueKerze || ['vwapVector', 'vrvp', 'sessionVp'].includes(e.def.zeichner) || e.band || e.tabelle) this.zeichnungSetzen(e)
+            if (neueKerze || ['vwapVector', 'vrvp', 'sessionVp'].includes(e.def.zeichner) || e.band || e.trend || e.tabelle) this.zeichnungSetzen(e)
         }
         this.farbenMelden(!neueKerze)
     }
@@ -709,7 +828,11 @@ export class IndikatorZeichner {
                     // auf geschlossenen Kerzen rechnen (Momentum), haben an der
                     // laufenden Kerze keinen — die Legende zeigte dann „—".
                     if (t == null) while (j > 0 && reihe[j] == null) j--
-                    return { key: a.key, farbe: e.instanz.farben?.[a.key] || a.farbe, wert: j >= 0 ? reihe[j] : null }
+                    // Ein Punkt, an dem weder der Abschnitt davor noch der danach sichtbar ist
+                    // (Trendwächter: die Linie der Gegenrichtung), hat für den Leser keinen Wert.
+                    const f = e.werte['_farbe_' + a.key]
+                    const weg = f && j >= 0 && f[j] === UNSICHTBAR && (j === 0 || f[j - 1] === UNSICHTBAR)
+                    return { key: a.key, farbe: e.instanz.farben?.[a.key] || a.farbe, wert: j >= 0 && !weg ? reihe[j] : null }
                 })
         }
         return aus
