@@ -6010,6 +6010,7 @@
     "foto": "Save chart as image",
     "seitenleiste": "Toggle sidebar",
     "reiter": {
+      "coin": "Coin info",
       "watchlist": "Watchlist",
       "offen": "Open trades",
       "objekte": "Drawings",
@@ -7156,7 +7157,57 @@
       },
       "tfFehlt": "This price source does not offer this timeframe"
     },
+    "coinInfo": {
+      "nurKrypto": "Coin info is only available for crypto coins.",
+      "laedt": "Loading coin info …",
+      "unbekannt": "CoinGecko does not know this coin — no master data.",
+      "unbegrenzt": "unlimited",
+      "alterMonate": "{n} month | {n} months",
+      "alterJahre": "{n} year | {n} years",
+      "k": {
+        "genesis": "Launched",
+        "handel": "Trading since",
+        "rang": "Rank (market cap)",
+        "kurs": "Price (CoinGecko)",
+        "marktkap": "Market cap",
+        "fdv": "Fully diluted (FDV)",
+        "umsatz": "Volume 24 h",
+        "umlauf": "Circulating / max supply"
+      },
+      "ath": "All-time high",
+      "atl": "All-time low",
+      "l": {
+        "t7": "7 d",
+        "t30": "30 d",
+        "j1": "1 y"
+      },
+      "einschaetzung": "In short",
+      "keinePunkte": "Not enough data for an assessment.",
+      "keineWarnung": "No warning signs in the news of the past year.",
+      "ki": "AI research",
+      "recherche": "Start research (paid)",
+      "ohneRecherche": "Research needs a Perplexity key (Settings › AI).",
+      "ganzeAnsicht": "Open full coin view",
+      "punkt": {
+        "warnRot": "{n} serious warning(s) in the past year (security, delisting or token purpose)",
+        "warnGelb": "{n} report(s) on legal or supply issues in the past year",
+        "verwaesserungHoch": "High dilution: {pct} % of supply not yet circulating",
+        "verwaesserungMittel": "Medium dilution: {pct} % not yet circulating",
+        "verwaesserungKeine": "Practically the whole supply is circulating",
+        "handelHeiss": "Very hot trading: daily volume {pct} % of market cap",
+        "handelRege": "Active trading: daily volume {pct} % of market cap",
+        "handelDuenn": "Thinly traded: daily volume only {pct} % of market cap",
+        "athWeit": "{pct} % below the all-time high",
+        "athNah": "Close to the all-time high ({pct} % below)",
+        "rangTop": "Among the 100 largest (rank {rang})",
+        "rangKlein": "Small coin (rank {rang})",
+        "jung": "Young coin: only {n} months old",
+        "etabliert": "Established: on the market for {n} years"
+      }
+    },
     "markt": {
+      "liq_short": "Shorts",
+      "liq_long": "Longs",
       "liqAnzahl": "{n} liquidations",
       "liqKeine": "Liquidations: not recorded",
       "hebelModell": "Leverage zones: model",

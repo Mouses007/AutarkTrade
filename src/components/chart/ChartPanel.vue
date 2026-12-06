@@ -113,6 +113,7 @@ function legendeUmschalten() {
 }
 const preisStellen = ref(2)
 const indikatorWerte = ref({})       // id → [{key, farbe, wert}] unter dem Fadenkreuz
+const kreuzAktiv = ref(false)        // Maus/Finger im Chart: Liquidationsbeträge am Fenstertitel zeigen
 let zeichner = null
 // Fenstertitel der Indikator-Fenster (für das „i" daneben); Höhen ändern sich beim
 // Ziehen der Trenner ohne Ereignis — darum ein leichter Abgleich alle 0,5 s.
@@ -315,6 +316,7 @@ function baueChart() {
         const bar = p?.time != null ? p.seriesData?.get(ks) : null
         legende.value = bar ? { ...bar, t: vonLwc(p.time) } : letzteLegende()
         kreuzZeit = p?.time != null ? vonLwc(p.time) : null
+        kreuzAktiv.value = kreuzZeit != null
         zeichner?.footprintZeiger(p?.point && (p.paneIndex ?? 0) === 0 ? p.point : null)
         if (zeichner) indikatorWerte.value = zeichner.werteBei(kreuzZeit)
         if (extern) return
@@ -2366,6 +2368,10 @@ defineExpose({
         <!-- „i" neben den Titeln der Indikator-Fenster (z. B. Momentum Radar); der Titel selbst ist Canvas. -->
         <span v-for="f in fensterTitel" :key="f.id" class="fensterInfo" :style="{ top: f.oben + 5 + 'px', left: 4 + f.breite + 6 + 'px' }">
             <InfoTipp v-if="te('chart.ind.' + f.typ + '.info')" :schluessel="'chart.ind.' + f.typ + '.info'" breit />
+            <!-- Liquidationen: Beträge der Kerze unter dem Fadenkreuz (ohne Fadenkreuz nichts — „letzter Wert" wäre eine fremde Kerze). -->
+            <span v-if="f.typ === 'liquidationen' && kreuzAktiv" class="liqWerte">
+                <span v-for="w in (indikatorWerte[f.id] || [])" :key="w.key" :style="{ color: w.farbe }">{{ t('chart.markt.liq_' + w.key) }} {{ w.wert ? wertText(Math.abs(w.wert), f.typ) : '0' }}</span>
+            </span>
             <template v-if="f.typ === 'momentum' && radarKnoepfe">
                 <button v-for="s in radarSchalter(f.id)" :key="s.id" type="button" class="radarSchalter" :class="{ an: s.an }"
                     :aria-pressed="s.an" :title="t(s.an ? 'chart.ausblenden' : 'chart.einblenden') + ': ' + t('chart.radarSchnell.' + s.id)"
@@ -2558,6 +2564,14 @@ defineExpose({
     padding: 0 3px;
     border-radius: 4px;
     background: rgba(10, 14, 22, 0.78);
+}
+.liqWerte {
+    display: inline-flex;
+    gap: 8px;
+    margin-left: 4px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 .radarSchalter {
     height: 16px;

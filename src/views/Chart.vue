@@ -23,6 +23,7 @@ import IndikatorDialog from '../components/chart/IndikatorDialog.vue'
 import Zeichenleiste from '../components/chart/Zeichenleiste.vue'
 import ObjektReiter from '../components/chart/ObjektReiter.vue'
 import FlashNewsReiter from '../components/chart/FlashNewsReiter.vue'
+import CoinInfoReiter from '../components/chart/CoinInfoReiter.vue'
 import TeilenDialog from '../components/chart/TeilenDialog.vue'
 import { baueChartBild, leinwandZuBlob } from '../utils/chart/chartBild.js'
 import axios from 'axios'
@@ -238,7 +239,8 @@ const rasterKlasse = computed(() => (telefon.value || vollbild.value ? 'r1' : 'r
 /*
  * Seitenleisten-Reiter. Den Strategien-Reiter ersetzt seit 30.10.2026 „Flash-News"
  * (`news`) — Strategien gehören auf die Strategien-Seite; ein gespeichertes
- * `strategien` biegt `vervollstaendige` (arbeitsplatz.js) um.
+ * `strategien` biegt `vervollstaendige` (arbeitsplatz.js) um. Seit 06.12.2026
+ * steht „Coin Info" (`coin`) zwischen Alarmen und KI, Flash-News ganz rechts.
  */
 /*
  * Handy: die Reiterleiste steht ÜBER dem Chart (auch im Vollbild); ein Tipp
@@ -256,9 +258,10 @@ const REITER = [
     { id: 'watchlist', icon: 'stern' },
     { id: 'offen', icon: 'fadenkreuz' },
     { id: 'objekte', icon: 'ebenen' },
-    { id: 'news', icon: 'blitz' },
     { id: 'alarme', icon: 'glocke' },
+    { id: 'coin', icon: 'muenzen' },
     { id: 'ki', icon: 'gehirn' },
+    { id: 'news', icon: 'blitz' },
 ]
 
 // ── Laden und Speichern ─────────────────────────────────────────────────
@@ -1579,6 +1582,7 @@ watch(sichtbareAnzahl, async () => {
                         @aendere="(z, patch) => zeichnungAendern(z.symbol, z.id, patch)"
                         @loesche="(z) => zeichnungLoeschen(z.symbol, z.id)" />
                     <FlashNewsReiter v-else-if="daten.seitenleiste.reiter === 'news'" :panel="aktivesPanel" />
+                    <CoinInfoReiter v-else-if="daten.seitenleiste.reiter === 'coin'" :panel="aktivesPanel" />
                     <AlarmReiter v-else-if="daten.seitenleiste.reiter === 'alarme'" :symbol="aktivesPanel.symbol" :schreibweisen="aktiveSchreibweisen"
                         :markt="aktivesPanel.markt" :kurs="aktuellerKurs" :watchlists="watchlists"
                         @neu="alarmBeiPreis" @neu-momentum="alarmMomentum" @neu-lsob="alarmLsob()" @neu-indikator="(typ) => alarmIndikator({ typ })" @bearbeite="alarmBearbeiten" />

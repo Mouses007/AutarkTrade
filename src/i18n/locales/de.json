@@ -6010,6 +6010,7 @@
     "foto": "Chart als Bild speichern",
     "seitenleiste": "Seitenleiste ein/aus",
     "reiter": {
+      "coin": "Coin Info",
       "watchlist": "Watchlist",
       "offen": "Offene Trades",
       "objekte": "Zeichnungen",
@@ -7156,7 +7157,57 @@
       },
       "tfFehlt": "Diese Kursquelle kennt die Zeiteinheit nicht"
     },
+    "coinInfo": {
+      "nurKrypto": "Die Coin-Info gibt es nur für Krypto-Coins.",
+      "laedt": "Lade Coin-Info …",
+      "unbekannt": "CoinGecko kennt diesen Coin nicht — keine Stammdaten.",
+      "unbegrenzt": "unbegrenzt",
+      "alterMonate": "{n} Monat | {n} Monate",
+      "alterJahre": "{n} Jahr | {n} Jahre",
+      "k": {
+        "genesis": "Erschienen",
+        "handel": "Handel seit",
+        "rang": "Rang (Marktkap)",
+        "kurs": "Kurs (CoinGecko)",
+        "marktkap": "Marktkap",
+        "fdv": "Voll verwässert (FDV)",
+        "umsatz": "Umsatz 24 h",
+        "umlauf": "Im Umlauf / Höchstmenge"
+      },
+      "ath": "Allzeithoch",
+      "atl": "Allzeittief",
+      "l": {
+        "t7": "7 T",
+        "t30": "30 T",
+        "j1": "1 J"
+      },
+      "einschaetzung": "Kurz eingeordnet",
+      "keinePunkte": "Zu wenig Daten für eine Einordnung.",
+      "keineWarnung": "Keine Warnsignale in den Meldungen des letzten Jahres.",
+      "ki": "KI-Recherche",
+      "recherche": "Recherche starten (kostet)",
+      "ohneRecherche": "Für die Recherche fehlt ein Perplexity-Schlüssel (Einstellungen › KI).",
+      "ganzeAnsicht": "Ganze Coin-Ansicht öffnen",
+      "punkt": {
+        "warnRot": "{n} ernste Warnmeldung(en) im letzten Jahr (Sicherheit, Delisting oder Tokenzweck)",
+        "warnGelb": "{n} Meldung(en) zu Recht oder Angebot im letzten Jahr",
+        "verwaesserungHoch": "Hohe Verwässerung: {pct} % der Menge noch nicht im Umlauf",
+        "verwaesserungMittel": "Mittlere Verwässerung: {pct} % noch nicht im Umlauf",
+        "verwaesserungKeine": "Praktisch die ganze Menge ist im Umlauf",
+        "handelHeiss": "Sehr heisser Handel: Tagesumsatz {pct} % der Marktkap",
+        "handelRege": "Reger Handel: Tagesumsatz {pct} % der Marktkap",
+        "handelDuenn": "Wenig gehandelt: Tagesumsatz nur {pct} % der Marktkap",
+        "athWeit": "{pct} % unter dem Allzeithoch",
+        "athNah": "Nahe am Allzeithoch ({pct} % darunter)",
+        "rangTop": "Unter den grössten 100 (Rang {rang})",
+        "rangKlein": "Kleiner Coin (Rang {rang})",
+        "jung": "Junger Coin: erst {n} Monate alt",
+        "etabliert": "Etabliert: seit {n} Jahren am Markt"
+      }
+    },
     "markt": {
+      "liq_short": "Shorts",
+      "liq_long": "Longs",
       "liqAnzahl": "{n} Liquidationen",
       "liqKeine": "Liquidationen: nicht aufgezeichnet",
       "hebelModell": "Hebelzonen: Modell",

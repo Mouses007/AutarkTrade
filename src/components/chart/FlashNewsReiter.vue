@@ -144,7 +144,8 @@ function uhr(ms) {
     overflow-y: auto;
     min-height: 0;
     height: 100%;
-    font-size: 12px;
+    /* Grösser lesbar (Wunsch 06.12.2026): Text 14 px, Nebenangaben 12.5 px */
+    font-size: 14px;
 }
 
 .zeitraum {
@@ -161,7 +162,7 @@ function uhr(ms) {
     border-radius: var(--radius-pille);
     background: transparent;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12.5px;
     cursor: pointer;
 }
 
@@ -179,7 +180,7 @@ function uhr(ms) {
 .leer,
 .kopf {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 12.5px;
 }
 
 .fehler {
@@ -226,7 +227,7 @@ function uhr(ms) {
 }
 
 .beleg {
-    font-size: 10px;
+    font-size: 11.5px;
     padding: 0 6px;
     border-radius: var(--radius-pille);
     background: var(--line);
@@ -246,7 +247,7 @@ function uhr(ms) {
     border: 0;
     background: transparent;
     color: var(--accent);
-    font-size: 11px;
+    font-size: 12.5px;
     cursor: pointer;
 }
 
@@ -261,7 +262,7 @@ function uhr(ms) {
 }
 
 .quellText {
-    font-size: 11px;
+    font-size: 12.5px;
     color: var(--muted);
 }
 </style>
