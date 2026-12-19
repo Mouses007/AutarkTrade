@@ -25,6 +25,7 @@ import { promisify } from 'util'
 import { getKnex } from './database.js'
 import { logWarn } from './logger.js'
 import { buendele, legeZusammen, alsListe } from '../shared/footprint.js'
+import { abschnitteDerStunde, lueckenDerStunde, verbindeAbschnitte, vormerken, beiErledigt, GEPRUEFT } from './footprint-luecken.js'
 
 const gunzip = promisify(zlib.gunzip)
 const STUNDE = 3_600_000
@@ -39,9 +40,10 @@ const CACHE_MAX = 400
 export const CACHE_ZELLEN = 1_000_000
 const cache = new Map()   // Schlüssel → { b: Bündel, zellen }
 let cacheZellen = 0
-// Erster und letzter Trade je aufgezeichneter Stunde — daraus die lückenlosen Abschnitte
-// (`abschnitte`), an denen der Browser angeschnittene Kerzen erkennt
-const zeitenJeStunde = new Map()   // `symbol|markt|h` → [erste, letzte]
+// Lückenlos aufgezeichnete Abschnitte je Stunde (`footprint-luecken.js`) — daraus
+// `abschnitte`, an denen der Browser angeschnittene Kerzen erkennt, auch bei einer
+// Lücke MITTEN in der Stunde
+const zeitenJeStunde = new Map()   // `symbol|markt|h` → [[von, bis], …]
 const ZEITEN_MAX = 20_000
 
 /** Eingaben prüfen — rein. */
@@ -94,24 +96,27 @@ function merke(schluessel, b) {
 
 /** Für den Selbsttest: Stand des Zwischenspeichers, und leeren. */
 export const cacheStand = () => ({ eintraege: cache.size, zellen: cacheZellen })
-export function leereCache() { cache.clear(); cacheZellen = 0 }
+export function leereCache() { cache.clear(); cacheZellen = 0; zeitenJeStunde.clear() }
+
+/** Eine Stunde vergessen (nachgeladen): alle Bündel dieser Stunde und ihre Abschnitte. */
+export function vergissStunde(symbol, markt, h) {
+    const vor = `${symbol}|${markt}|${h}|`
+    for (const [k, e] of [...cache]) if (k.startsWith(vor)) { cache.delete(k); cacheZellen -= e.zellen }
+    zeitenJeStunde.delete(`${symbol}|${markt}|${h}`)
+}
+beiErledigt(vergissStunde)
 
 /**
- * Lückenlos aufgezeichnete Abschnitte [beginT, endeT] — rein. Aufeinanderfolgende
- * Stunden gehören zusammen; ein Abschnitt beginnt mit dem ersten Trade seiner ersten
- * Stunde und endet mit dem letzten seiner letzten (Neustart, Deploy: dazwischen fehlt
- * eine Stunde). Ohne bekannte Zeiten zählt die ganze Stunde.
+ * Lückenlos aufgezeichnete Abschnitte [beginT, endeT] — rein. `zeiten(h)` gibt die
+ * Abschnitte einer Stunde (`abschnitteDerStunde`); Abschnitte, zwischen denen
+ * höchstens eine Minute liegt, werden über Stundengrenzen verbunden. Eine fehlende
+ * Stunde (Neustart, Deploy) und jede Pause ohne Trade MITTEN in der Stunde trennen.
+ * Ohne bekannte Zeiten zählt die ganze Stunde.
  */
 export function abschnitteAus(stunden, zeiten) {
-    const aus = []
-    let vorher = null
-    for (const h of stunden) {
-        const [erste, letzte] = zeiten(h) || [h, h + STUNDE]
-        if (vorher !== null && h === vorher + STUNDE && aus.length) aus[aus.length - 1][1] = letzte
-        else aus.push([erste, letzte])
-        vorher = h
-    }
-    return aus
+    const alle = []
+    for (const h of stunden) alle.push(...(zeiten(h) || [[h, h + STUNDE]]))
+    return verbindeAbschnitte(alle)
 }
 
 /**
@@ -121,7 +126,11 @@ export function abschnitteAus(stunden, zeiten) {
  * Stunden nichts gelesen wird (und der Selbsttest ohne Datenbank auskommt).
  */
 export async function baueFootprint(a, quelle, jetzt = Date.now()) {
-    const stunden = await quelle.stunden()
+    // `stunden()` gibt Stundenanfänge oder `{h, geprueft}` (nachgeladen, lückenlos geprüft)
+    const roh = await quelle.stunden()
+    const stunden = roh.map((z) => (typeof z === 'number' ? z : z.h))
+    const geprueft = new Set(roh.filter((z) => typeof z === 'object' && z.geprueft).map((z) => z.h))
+    const zk = (h) => `${a.symbol}|${a.markt}|${h}`
     const jetztStunde = Math.floor(jetzt / STUNDE) * STUNDE
     const laufend = (h) => h >= jetztStunde - STUNDE
     const fertig = new Map()
@@ -141,10 +150,9 @@ export async function baueFootprint(a, quelle, jetzt = Date.now()) {
             const p = nutzlast.get(h)
             if (!p) continue
             const events = JSON.parse((await gunzip(p)).toString('utf8'))
-            if (events.length) {
-                if (zeitenJeStunde.size > ZEITEN_MAX) zeitenJeStunde.clear()
-                zeitenJeStunde.set(`${a.symbol}|${a.markt}|${h}`, [events[0][0], events[events.length - 1][0]])
-            }
+            if (zeitenJeStunde.size > ZEITEN_MAX) zeitenJeStunde.clear()
+            const ab = abschnitteDerStunde(h, events, { geprueft: geprueft.has(h) })
+            zeitenJeStunde.set(zk(h), ab)
             b = buendele(events, { ivMs: a.ivMs, stufe: a.stufe })
             if (!laufend(h)) neu.push([cacheSchluessel(a, h), b])
         }
@@ -156,11 +164,23 @@ export async function baueFootprint(a, quelle, jetzt = Date.now()) {
     }
     // Erst jetzt merken — die Antwort ist brauchbar
     for (const [k, b] of neu) merke(k, b)
+    // Lücken abgeschlossener Stunden aus Binance nachladen (nur reife Stunden, s. footprint-luecken.js),
+    // auch für Stunden aus dem Zwischenspeicher — ein gescheiterter Versuch kommt so später wieder dran.
+    // Ganz fehlende Stunden ZWISCHEN aufgezeichneten (Neustart, Deploy) ebenfalls.
+    if (quelle.nachladen !== false) {
+        for (const h of stunden) {
+            const ab = zeitenJeStunde.get(zk(h))
+            if (ab && !geprueft.has(h)) vormerken(a.symbol, a.markt, h, lueckenDerStunde(h, ab), jetzt)
+        }
+        for (let i = 1; i < stunden.length; i++) {
+            for (let h = stunden[i - 1] + STUNDE; h < stunden[i]; h += STUNDE) vormerken(a.symbol, a.markt, h, [[h, h + STUNDE]], jetzt)
+        }
+    }
     for (const kt of [...gesamt.keys()]) if (kt < a.von || kt >= a.bis) gesamt.delete(kt)
     return {
         symbol: a.symbol, markt: a.markt, interval: a.interval, stufe: a.stufe, von: a.von, bis: a.bis,
         aufgezeichnet: stunden.length > 0, erfasstVon: erste, erfasstBis: letzte, kerzen: alsListe(gesamt, a.stufe),
-        abschnitte: abschnitteAus(stunden, (h) => zeitenJeStunde.get(`${a.symbol}|${a.markt}|${h}`)),
+        abschnitte: abschnitteAus(stunden, (h) => (geprueft.has(h) ? [[h, h + STUNDE]] : zeitenJeStunde.get(zk(h)))),
     }
 }
 
@@ -174,7 +194,8 @@ export function setupChartFootprintRoutes(app) {
                 .andWhere('hourStart', '>=', Math.floor(a.von / STUNDE) * STUNDE)
                 .andWhere('hourStart', '<', a.bis)
             const antwort = await baueFootprint(a, {
-                stunden: async () => (await wo(knex('live_recordings').select('hourStart')).orderBy('hourStart')).map((z) => Number(z.hourStart)),
+                stunden: async () => (await wo(knex('live_recordings').select('hourStart', 'rows')).orderBy('hourStart'))
+                    .map((z) => ({ h: Number(z.hourStart), geprueft: Number(z.rows) === GEPRUEFT })),
                 nutzlast: async (liste) => {
                     const m = new Map()
                     for (let i = 0; i < liste.length; i += 50) {

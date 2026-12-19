@@ -149,6 +149,15 @@ const SILENCE_LIMIT_MS = 10000
  */
 const STILLE_MELDEN_AB = 6
 const WATCHDOG_INTERVAL_MS = 5000
+/**
+ * Stille auf dem Seitenkanal, ab der er neu aufgebaut wird. Seit die aggTrades
+ * mit auf dieser Verbindung laufen, ist Stille dort KEIN Normalfall mehr: die
+ * aufgezeichneten Symbole handeln im Sekundentakt. Ohne Wachhund lief ein
+ * halbtoter Socket (kein close) still weiter, und dem Footprint fehlten
+ * Minuten, ohne dass es jemand bemerkte. Grosszügig bemessen — ein unnötiger
+ * Neuaufbau kostet nur eine Verbindung, und Lücken lädt `footprint-luecken.js` nach.
+ */
+const SEITEN_STILLE_MS = 120000
 // Farbskala sättigt bei 4× dem Bezugswert — dieselbe Kennlinie wie im Renderer,
 // damit Aufzeichnung und Live-Ansicht gleich aussehen.
 const QUANT_SATURATION = 4
@@ -244,7 +253,7 @@ class SymbolRecorder {
         // bis zu einer Stunde Aufzeichnung verlieren. Der Upsert schreibt die
         // Stunde jedes Mal komplett neu — idempotent und billig genug.
         this.flushTimer = setInterval(() => this._flush(), FLUSH_INTERVAL_MS)
-        this.watchdogTimer = setInterval(() => this._checkSilence(), WATCHDOG_INTERVAL_MS)
+        this.watchdogTimer = setInterval(() => { this._checkSilence(); this._checkSeitenkanal() }, WATCHDOG_INTERVAL_MS)
     }
 
     async stop() {
@@ -298,10 +307,12 @@ class SymbolRecorder {
         liqWs.on('open', () => {
             if (this.liqWs !== liqWs) return
             this.liqAttempt = 0
+            this.liqLastMsgTs = Date.now()
             console.log(` -> [recorder] ${this.symbol}: Seitenkanal verbunden (Liquidationen + Trades)`)
         })
         liqWs.on('message', (raw) => {
             if (this.liqWs !== liqWs) return
+            this.liqLastMsgTs = Date.now()
             let msg
             try { msg = JSON.parse(raw) } catch (e) { return }
             const data = msg.data || msg
@@ -432,6 +443,20 @@ class SymbolRecorder {
             }).catch(() => { })
         }
         try { this.ws.terminate() } catch (e) { /* egal */ }
+    }
+
+    /**
+     * Wachhund des Seitenkanals (aggTrades + Liquidationen): zu lange nichts
+     * angekommen → Socket hart beenden; das close plant den Neuaufbau.
+     */
+    _checkSeitenkanal() {
+        const ws = this.liqWs
+        if (this.stopped || !ws || ws.readyState !== WebSocket.OPEN || !this.liqLastMsgTs) return
+        const stille = Date.now() - this.liqLastMsgTs
+        if (stille < SEITEN_STILLE_MS) return
+        logWarn('live-recorder', `${this.symbol}: ${Math.round(stille / 1000)} s Stille auf dem Seitenkanal (Trades) — Verbindung wird neu aufgebaut`)
+        this.liqLastMsgTs = Date.now()
+        try { ws.terminate() } catch (e) { /* egal */ }
     }
 
     _beginSync() {
@@ -1525,6 +1550,8 @@ const FUEHRUNG_KEY = 'live_recorder'
 const RECORDER_AUS = umgebungAn('NO_RECORDER') || istTestbetrieb()
 const FUEHRUNG_TTL_MS = 3 * RECONCILE_MS
 let hatFuehrung = false
+/** Hält dieser Prozess die Recorder-Führung? Nur er schreibt Aufzeichnungen (auch nachgeladene Trades). */
+export const recorderFuehrt = () => hatFuehrung
 
 /**
  * Gleicht die laufenden Recorder mit den Einstellungen ab. Läuft periodisch,

@@ -90,7 +90,7 @@ console.log('\nZwischenspeicher der Stunden (BUG-S2-003)\n')
         const stunde = (h0) => zlib.gzipSync(Buffer.from(JSON.stringify(Array.from({ length: 60 * 600 }, (_, i) => [h0 + Math.floor(i / 600) * 60_000, 100 + (i % 600) / 10, 1, i % 2]))))
         const nutzlast = new Map([[h1, stunde(h1)], [h2, stunde(h2)]])
         let gelesen = []
-        const quelle = { stunden: async () => [h1, h2], nutzlast: async (liste) => { gelesen.push(...liste); return new Map(liste.map((h) => [h, nutzlast.get(h)])) } }
+        const quelle = { nachladen: false, stunden: async () => [h1, h2], nutzlast: async (liste) => { gelesen.push(...liste); return new Map(liste.map((h) => [h, nutzlast.get(h)])) } }
         const anfrage = (stufe) => pruefeFootprintAnfrage({ symbol: 'BTCUSDT', interval: '1m', stufe, von: h1, bis: jetzt }, jetzt)
         leereCache()
         const fein = await baueFootprint(anfrage(0.1), quelle, jetzt)
@@ -130,8 +130,10 @@ console.log('\nZwischenspeicher der Stunden (BUG-S2-003)\n')
     check('Abdeckung: davor = keine', abdeckung(0, 60_000, ab) === 'keine')
     check('Abdeckung: eine Sekunde Versatz zählt noch als voll', abdeckung(89_500, 60_000, ab) === 'voll')
     const S = 3_600_000
-    const abs = fpServer.abschnitteAus([0, S, 3 * S], (h) => ({ 0: [120_000, S - 5], [S]: [S + 3, 2 * S - 2], [3 * S]: [3 * S + 600_000, 3 * S + 900_000] })[h])
+    const abs = fpServer.abschnitteAus([0, S, 3 * S], (h) => ({ 0: [[120_000, S]], [S]: [[S, 2 * S - 2]], [3 * S]: [[3 * S + 600_000, 3 * S + 900_000]] })[h])
     check('Abschnitte: aufeinanderfolgende Stunden zusammen, Lücke trennt', JSON.stringify(abs) === JSON.stringify([[120_000, 2 * S - 2], [3 * S + 600_000, 3 * S + 900_000]]), JSON.stringify(abs))
+    const mitte = fpServer.abschnitteAus([0, S], (h) => ({ 0: [[0, 600_000], [1_200_000, S]], [S]: [[S, 2 * S]] })[h])
+    check('Abschnitte: Lücke MITTEN in der Stunde trennt', JSON.stringify(mitte) === JSON.stringify([[0, 600_000], [1_200_000, 2 * S]]), JSON.stringify(mitte))
     check('Abschnitte: ohne bekannte Zeiten die ganze Stunde', JSON.stringify(fpServer.abschnitteAus([S], () => null)) === JSON.stringify([[S, 2 * S]]))
 }
 
