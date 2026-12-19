@@ -209,7 +209,6 @@
     "server/trade-popups.js|d21b8f86c487": "Express-Route mit Fehlerantwort (Gerüst von Express)",
     "server/bitunix-api.js|4c30c453ae6f": "Optionen weiterreichen (if (x.a) y.a = x.a, je Feld eine Zeile)",
     "server/bitunix-api.js|6e9211c42a0f": "Optionen weiterreichen (if (x.a) y.a = x.a, je Feld eine Zeile)",
-    "server/bitunix-api.js|7f0a6c5a6eb8": "Optionen weiterreichen (if (x.a) y.a = x.a, je Feld eine Zeile)",
     "server/chart-api.js|78a809cb21bb": "Express-Route mit Fehlerantwort (Gerüst von Express)",
     "server/coin-radar-api.js|dbfd6a8056d8": "Express-Route mit Fehlerantwort (Gerüst von Express)",
     "server/database.js|c009931d528d": "Folge von Konsolenmeldungen",

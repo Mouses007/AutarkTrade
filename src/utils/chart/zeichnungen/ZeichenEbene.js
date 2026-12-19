@@ -96,7 +96,7 @@ export class ZeichenEbene {
         this.fadenkreuzAn = true      // Touch: Finger schiebt ein Fadenkreuz, Tippen setzt den Punkt
         this.touchGeraet = false      // Hauptzeiger ist ein Finger → Fadenkreuz schon beim Wählen des Werkzeugs
         this.kreuz = null             // { x, y } Fadenkreuz in Pixeln, solange per Fadenkreuz gezeichnet wird
-        this.finger = null            // { id, x0, y0, start, seit } laufende Berührung im Fadenkreuz-Modus
+        this.finger = null            // { id, cx0, cy0, start (Seiten-y), seit } laufende Berührung im Fadenkreuz-Modus
         this.alarme = []              // Preis-Alarme als Linien: [{ id, preis, gesperrt }] — ziehbar, Tipp öffnet ihr Menü
         this.alarmZug = null          // { id, pointerId, y0, preis, gesperrt, bewegt }
         this.ziehen = null            // { id, anker, x0, y0, L0, p0, orig }
@@ -296,7 +296,11 @@ export class ZeichenEbene {
         this.finger = null
         // Auf dem Handy steht das Fadenkreuz sofort in der Mitte — man sieht, wo der erste Punkt landet.
         this.strich = null
-        this.kreuz = typ && !werkzeug(typ)?.frei && this.fadenkreuzAn && this.touchGeraet ? this.mitte() : null
+        const kreuzAn = typ && !werkzeug(typ)?.frei && this.fadenkreuzAn && this.touchGeraet
+        // Ein neues Werkzeug beginnt im Kerzenbereich — sonst blieb das Fadenkreuz im Indikator-Fenster
+        // der letzten Bedienung hängen, und auf dem Handy liess sich keine Linie mehr in den Chart setzen.
+        if (kreuzAn) this.setzeGeste(null)
+        this.kreuz = kreuzAn ? this.mitte() : null
         if (!typ) this.fang = null
         if (typ) this.auswahlId = null
         this.requestUpdate()
@@ -739,7 +743,7 @@ export class ZeichenEbene {
         this.fadenkreuzAn = !!an
         this.touchGeraet = !!touchGeraet
         if (!this.fadenkreuzAn) { this.kreuz = null; this.finger = null }
-        else if (this.werkzeugTyp && !werkzeug(this.werkzeugTyp)?.frei && this.touchGeraet && !this.kreuz) this.kreuz = this.mitte()
+        else if (this.werkzeugTyp && !werkzeug(this.werkzeugTyp)?.frei && this.touchGeraet && !this.kreuz) { this.setzeGeste(null); this.kreuz = this.mitte() }
         this.requestUpdate()
     }
 
@@ -747,6 +751,26 @@ export class ZeichenEbene {
         const breite = this.chart.timeScale().width()
         const hoehe = this.paneHoehe()
         return breite > 0 && hoehe > 0 ? { x: Math.round(breite / 2), y: Math.round(hoehe / 2) } : null
+    }
+
+    /**
+     * Fadenkreuz um (dx, dy) vom Start der Berührung verschieben. Ohne laufenden Entwurf wandert es über
+     * die Fenstergrenze in ein anderes Fenster, in dem gezeichnet werden kann (Kerzen ↔ Indikator);
+     * Werkzeuge, die mit Kerzenpreisen rechnen, bleiben im Kerzenbereich.
+     */
+    schiebeKreuz(dx, dy) {
+        const breite = this.chart.timeScale().width()
+        const ziel = { x: this.finger.start.x + dx, y: this.finger.start.y + dy }
+        if (!this.entwurf) {
+            const rahmen = this.paneRahmen()
+            const letzte = rahmen[rahmen.length - 1]
+            const yGes = Math.min(Math.max(ziel.y, 0), letzte ? letzte.oben + letzte.hoehe - 1 : 0)
+            const p = this.paneBei(yGes)
+            const erlaubt = p && p.key !== undefined && !(p.key != null && NUR_KURS.includes(this.werkzeugTyp))
+            if (erlaubt && p.key !== (this.geste ?? null)) this.setzeGeste(p.key)
+        }
+        const oben = this.paneVon(this.geste)?.oben ?? 0
+        this.kreuz = kreuzVerschoben({ x: ziel.x, y: ziel.y - oben }, 0, 0, breite, this.paneHoehe())
     }
 
     /** Fadenkreuz steht an (x, y): Fangpunkt und der wandernde Punkt des Entwurfs folgen ihm. */
@@ -765,10 +789,10 @@ export class ZeichenEbene {
         if (e.button !== undefined && e.button !== 0) return
         this._treffer = e.pointerType === 'touch' ? TREFFER_FINGER : TREFFER_MAUS
         const { x, y, innen, key } = this.lokal(e)
-        if (key === undefined) return
-        // Fadenkreuz-Modus mit stehendem Kreuz: es bleibt in SEINEM Fenster, wo der Finger liegt, ist egal
-        // (sonst sprang es ins RSI-Fenster, sobald man unterhalb des Kerzenbereichs schob)
+        // Fadenkreuz-Modus mit stehendem Kreuz: wo der Finger liegt, ist egal (auch auf einem Fenster ohne
+        // Zeichnen) — das Kreuz bleibt, wo es steht, und wechselt das Fenster nur durch Schieben (schiebeKreuz)
         const kreuzModus = this.werkzeugTyp && this.fadenkreuzAn && e.pointerType === 'touch' && !werkzeug(this.werkzeugTyp)?.frei
+        if (key === undefined && !(kreuzModus && this.kreuz)) return
         if (!(kreuzModus && this.kreuz)) this.setzeGeste(key)
         // Werkzeuge, die mit Kerzenpreisen rechnen, gibt es im Indikator-Fenster nicht
         if (this.werkzeugTyp && this.fenster != null && NUR_KURS.includes(this.werkzeugTyp)) return
@@ -797,7 +821,9 @@ export class ZeichenEbene {
                 this.kreuz = kreuzVerschoben({ x, y }, 0, 0, this.chart.timeScale().width(), this.paneHoehe())
                 this.folgeKreuz(e)
             }
-            this.finger = { id: e.pointerId, x0: x, y0: y, start: { ...this.kreuz }, seit: performance.now() }
+            // Start in Seitenkoordinaten: das Kreuz darf beim Schieben das Fenster wechseln
+            const oben = this.paneVon(this.geste)?.oben ?? 0
+            this.finger = { id: e.pointerId, cx0: e.clientX, cy0: e.clientY, start: { x: this.kreuz.x, y: this.kreuz.y + oben }, seit: performance.now() }
             try { this.huelle.setPointerCapture(e.pointerId) } catch { /* egal */ }
             return
         }
@@ -892,9 +918,7 @@ export class ZeichenEbene {
         if (this.finger) {
             if (e.pointerId !== this.finger.id) return
             e.stopPropagation()
-            const breite = this.chart.timeScale().width()
-            const hoehe = this.paneHoehe()
-            this.kreuz = kreuzVerschoben(this.finger.start, x - this.finger.x0, y - this.finger.y0, breite, hoehe)
+            this.schiebeKreuz(e.clientX - this.finger.cx0, e.clientY - this.finger.cy0)
             this.folgeKreuz(e)
             return
         }
@@ -950,8 +974,7 @@ export class ZeichenEbene {
             if (e.pointerId !== f.id) return
             this.finger = null
             try { this.huelle.releasePointerCapture(e.pointerId) } catch { /* egal */ }
-            const { x, y } = this.lokal(e)
-            if (e.type !== 'pointercancel' && this.kreuz && istTipp(x - f.x0, y - f.y0, performance.now() - f.seit)) {
+            if (e.type !== 'pointercancel' && this.kreuz && istTipp(e.clientX - f.cx0, e.clientY - f.cy0, performance.now() - f.seit)) {
                 const { x: kx, y: ky } = this.kreuz
                 this.klick(kx, ky, this.magnetFuer(e))
             }

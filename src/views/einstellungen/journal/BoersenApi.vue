@@ -24,6 +24,7 @@ let apiExpanded = ref(false)
 let bitunixApiKey = ref('')
 let bitunixSecretKey = ref('')
 let bitunixImportStartDate = ref('')
+let bitunixUnterkonten = ref('')
 let bitunixTestResult = ref(null)
 let bitunixTestLoading = ref(false)
 
@@ -64,6 +65,7 @@ async function loadBitunixConfig() {
         const response = await axios.get('/api/bitunix/config')
         bitunixApiKey.value = response.data.apiKey || ''
         bitunixImportStartDate.value = response.data.apiImportStartDate || ''
+        bitunixUnterkonten.value = response.data.subAccountIds || ''
         if (response.data.hasSecret) {
             bitunixSecretKey.value = '••••••••'
         }
@@ -74,7 +76,7 @@ async function loadBitunixConfig() {
 
 async function saveBitunixConfig() {
     try {
-        const data = { apiKey: bitunixApiKey.value, apiImportStartDate: bitunixImportStartDate.value }
+        const data = { apiKey: bitunixApiKey.value, apiImportStartDate: bitunixImportStartDate.value, subAccountIds: bitunixUnterkonten.value }
         if (bitunixSecretKey.value && bitunixSecretKey.value !== '••••••••') {
             data.secretKey = bitunixSecretKey.value
         }
@@ -82,7 +84,8 @@ async function saveBitunixConfig() {
         vergissBoersenZugang()
         alert(t('settings.bitunixSaved'))
     } catch (error) {
-        alert(t('settings.savingConfigError') + error.message)
+        // Server-Wortlaut zeigen (z.B. «Unterkonto-UID ungültig: …»)
+        alert(t('settings.savingConfigError') + (error.response?.data?.error || error.message))
     }
 }
 
@@ -292,6 +295,7 @@ onMounted(async () => {
                 <Eingabe v-model="bitunixApiKey" :label="t('settings.apiKeyLabel')" :platzhalter="t('settings.apiKeyPlaceholder')" />
                 <Eingabe v-model="bitunixSecretKey" art="password" :label="t('settings.secretKeyLabel')" :platzhalter="t('settings.secretKeyPlaceholder')" />
                 <Eingabe v-model="bitunixImportStartDate" art="date" :label="t('settings.importFromDate')" :hilfe="t('settings.importFromDateHint')" />
+                <Eingabe v-model="bitunixUnterkonten" :label="t('settings.bitunixUnterkonten')" platzhalter="12345678, 23456789" :hilfe="t('settings.bitunixUnterkontenHint')" />
             </div>
             <div class="aktionen">
                 <Knopf art="haupt" @click="saveBitunixConfig">{{ t('common.save') }}</Knopf>

@@ -22,7 +22,8 @@ import { QuelleAus, ausAntwort } from './quellen/aus.js'
 import { quelleErlaubt } from './quellen/freigabe.js'
 import { ohlcAusChart } from './makro.js'
 import { lies as liesLiqTicker } from './liq-ticker.js'
-import { getDecryptedConfig, getPendingPositions, getHistoryPositions } from './bitunix-api.js'
+import { getDecryptedConfig, getPendingPositions, bitunixSeitenquelle, unterkontenAus } from './bitunix-api.js'
+import { historieAllerKonten } from './bitunix-konten.js'
 import { getKnex } from './database.js'
 import { logWarn } from './logger.js'
 import { berechneSitzung } from './sitzung-rechnung.js'
@@ -43,23 +44,21 @@ import { leseMomentumGrenze } from './momentum-grenze.js'
  * Netz füttern kann.
  */
 export async function alleHistoryPositions(config, { startTime, endTime }, holeSeite) {
-    const lade = holeSeite || ((skip, limit) => getHistoryPositions(
-        config.apiKey, config.secretKey, { startTime, endTime, skip, limit },
-    ))
-    const alle = []
-    const limit = 100
-    let skip = 0
-    for (;;) {
-        const r = await lade(skip, limit)
-        const seite = r?.data?.positionList || []
-        alle.push(...seite)
-        if (seite.length < limit) break
-        skip += limit
+    // Haupt- UND Unterkonten (bitunix-konten.js): ohne `subAccountId` sieht
+    // Bitunix nur das Hauptkonto, die offenen Positionen kommen dagegen von allen.
+    const lade = holeSeite || bitunixSeitenquelle(config)
+    const { positionen } = await historieAllerKonten({
+        unterkonten: unterkontenAus(config),
+        holeSeite: lade,
+        startJeKonto: () => startTime,
+        endTime,
         // Harte Kappe gegen Endlosschleifen (kaputte API, die immer volle
-        // Seiten liefert): 2000 Positionen sind mehr als jede Sitzung.
-        if (skip >= 2000) break
-    }
-    return alle
+        // Seiten liefert): 2000 Positionen je Konto sind mehr als jede Sitzung.
+        maxSkip: 2000,
+        // Wie bisher: eine Fehlerantwort des Hauptkontos zählt als leer.
+        pruefeCodeHaupt: false,
+    })
+    return positionen
 }
 
 /*

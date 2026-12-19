@@ -12,6 +12,7 @@ import { anzeigeWaehrung, normWaehrung } from './waehrung.js'
 import { ohneSeitenZeilen } from './ai-task-config.js'
 import { felderBeimAnlegen, felderBeimSchliessen, baselineBeimEinschalten, setzeBoersenAnker } from './trade-popups.js'
 import { leseTage, tageText } from '../shared/news-tage.js'
+import { bitunixUnterkonten } from './bitunix-konten.js'
 
 const VALID_TABLES = [
     'trades', 'diaries', 'screenshots', 'satisfactions', 'tags', 'notes', 'excursions',
@@ -484,6 +485,7 @@ export function registriereApiRouten(app) {
             if (req.body.lastHistoryScan !== undefined) updateData.lastHistoryScan = req.body.lastHistoryScan
             if (req.body.lastApiImport !== undefined) updateData.lastApiImport = req.body.lastApiImport
             if (req.body.apiImportStartDate !== undefined) updateData.apiImportStartDate = req.body.apiImportStartDate
+            if (req.body.subAccountIds !== undefined) updateData.subAccountIds = bitunixUnterkonten(req.body.subAccountIds).join(',')
 
             await knex('bitunix_config').where('id', 1).update(updateData)
             if (req.body.apiKey && !String(req.body.apiKey).includes('•')) await setzeBoersenAnker('bitunix')

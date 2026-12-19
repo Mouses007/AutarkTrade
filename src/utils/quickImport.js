@@ -31,8 +31,15 @@ export async function useQuickApiImport(explicitBroker) {
     }
 
     const allPositions = response.data.positions || []
+    // Ein Unterkonto, das Bitunix ablehnte (falsche UID, keine Berechtigung):
+    // die anderen Konten sind importiert, das Unterkonto kommt beim nächsten Mal.
+    const unterkontoFehler = response.data.unterkontoFehler || []
+    for (const f of unterkontoFehler) logWarn('quick-import', `Unterkonto ${f.uid}: ${f.meldung}`)
+    const zusatz = unterkontoFehler.length
+        ? ' ' + i18n.global.t('messages.unterkontoFehler', { uids: unterkontoFehler.map(f => f.uid).join(', ') })
+        : ''
     if (allPositions.length === 0) {
-        return { success: true, message: i18n.global.t('messages.noNewPositions'), count: 0 }
+        return { success: true, message: i18n.global.t('messages.noNewPositions') + zusatz, count: 0 }
     }
 
     // 2. Build set of already-imported positionIds (for same broker)
@@ -103,7 +110,7 @@ export async function useQuickApiImport(explicitBroker) {
     }
 
     if (newPositions.length === 0) {
-        return { success: true, message: i18n.global.t('messages.allTradesImported'), count: 0 }
+        return { success: true, message: i18n.global.t('messages.allTradesImported') + zusatz, count: 0 }
     }
 
     // 4. Convert new positions to trade objects grouped by day
@@ -312,7 +319,7 @@ export async function useQuickApiImport(explicitBroker) {
 
     return {
         success: true,
-        message: i18n.global.t('messages.positionsImported', { count: newPositions.length, days: newDays.length }),
+        message: i18n.global.t('messages.positionsImported', { count: newPositions.length, days: newDays.length }) + zusatz,
         count: savedCount
     }
 }
@@ -345,7 +352,7 @@ export function createBitunixTradeObj(pos, i) {
     const entryTime = dayjs(openTime).utc().unix()
     const exitTime = dayjs(closeTime).utc().unix()
 
-    return buildTradeObj({
+    const trade = buildTradeObj({
         id: `t${dateUnix}_${i}_${pos.positionId || i}`,
         broker: 'bitunix',
         td: dateUnix,
@@ -355,6 +362,10 @@ export function createBitunixTradeObj(pos, i) {
         symbol: pos.symbol || 'FUTURES',
         grossPL, netPL, fee, tradingFee, fundingFee, isGrossWin, isNetWin
     })
+    // Position eines Bitunix-Unterkontos (Server: bitunix-konten.js) — nur
+    // dann gesetzt, damit Hauptkonto-Trades unverändert bleiben.
+    if (pos.unterkonto) trade.unterkonto = String(pos.unterkonto)
+    return trade
 }
 
 /**

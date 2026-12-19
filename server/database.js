@@ -671,6 +671,9 @@ async function runMigrations(knex, client) {
     await addColumnIfNotExists('bitunix_config', 'lastApiImport', (t) => t.bigInteger('lastApiImport').defaultTo(0))
     await addColumnIfNotExists('bitunix_config', 'apiImportStartDate', (t) => t.text('apiImportStartDate').defaultTo(''))
     await addColumnIfNotExists('bitunix_config', 'lastHistoryScan', (t) => t.bigInteger('lastHistoryScan').defaultTo(0))
+    // Unterkonten (19.12.2026): UIDs, kommagetrennt, und Importstand je UID als JSON
+    await addColumnIfNotExists('bitunix_config', 'subAccountIds', (t) => t.text('subAccountIds').defaultTo(''))
+    await addColumnIfNotExists('bitunix_config', 'subAccountImports', (t) => t.text('subAccountImports').defaultTo('{}'))
 
     // incoming_positions additions
     await addColumnIfNotExists('incoming_positions', 'tags', (t) => t.text('tags').defaultTo('[]'))

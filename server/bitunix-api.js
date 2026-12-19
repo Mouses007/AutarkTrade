@@ -5,6 +5,7 @@ import { merkeBoersenStatus, loescheBoersenVermerk, fehlerText, nichtEingerichte
 import { setzeBoersenAnker } from './trade-popups.js'
 import { istGewinn } from '../shared/gewinn.js'
 import { umgebungAn } from './umgebung.js'
+import { bitunixUnterkonten, ungueltigeUnterkonten, leseUnterkontoStaende, historieAllerKonten } from './bitunix-konten.js'
 
 // Rohantworten der Börsen enthalten Positionen, Kontostände, PnL und IDs.
 // Standardmässig NICHT ins Log — Logs landen in Container-Ausgaben, Backups und
@@ -95,6 +96,8 @@ export async function getHistoryPositions(apiKey, secretKey, options = {}) {
     if (options.symbol) params.symbol = options.symbol
     if (options.startTime) params.startTime = options.startTime
     if (options.endTime) params.endTime = options.endTime
+    // Ohne `subAccountId` liefert Bitunix nur das Hauptkonto (bitunix-konten.js)
+    if (options.subAccountId) params.subAccountId = options.subAccountId
     params.skip = options.skip || 0
     params.limit = options.limit || 100
 
@@ -237,6 +240,13 @@ export async function holeBitunixPaare({ auchOhneApi = false } = {}) {
     }
 }
 
+/** `startTime` nicht vor dem Datum «Import ab» (leer = keine Grenze). */
+export function mindestStart(startTime, apiImportStartDate) {
+    if (!apiImportStartDate) return startTime
+    const min = new Date(apiImportStartDate).getTime()
+    return Number.isFinite(min) && min > startTime ? min : startTime
+}
+
 /**
  * Load and decrypt Bitunix config from DB.
  */
@@ -252,6 +262,20 @@ export async function getDecryptedConfig() {
 }
 
 /**
+ * Seitenquelle für `historieAllerKonten`: ein Konto, ein Fenster, eine Seite.
+ */
+export function bitunixSeitenquelle(config) {
+    return (skip, limit, subAccountId, { startTime, endTime } = {}) => getHistoryPositions(
+        config.apiKey, config.secretKey, { startTime, endTime, skip, limit, subAccountId },
+    )
+}
+
+/** Die in den Einstellungen eingetragenen Unterkonto-UIDs. */
+export function unterkontenAus(config) {
+    return bitunixUnterkonten(config?.subAccountIds)
+}
+
+/**
  * Setup Bitunix API routes on Express app.
  */
 export function setupBitunixRoutes(app) {
@@ -263,9 +287,9 @@ export function setupBitunixRoutes(app) {
             const config = await knex('bitunix_config').where('id', 1).first()
             if (config) {
                 // Nur maskiert ausliefern — niemals Klartext-apiKey/secretKey
-                res.json({ apiKey: maskKey(config.apiKey), hasSecret: !!config.secretKey, apiImportStartDate: config.apiImportStartDate || '' })
+                res.json({ apiKey: maskKey(config.apiKey), hasSecret: !!config.secretKey, apiImportStartDate: config.apiImportStartDate || '', subAccountIds: config.subAccountIds || '' })
             } else {
-                res.json({ apiKey: '', hasSecret: false, apiImportStartDate: '' })
+                res.json({ apiKey: '', hasSecret: false, apiImportStartDate: '', subAccountIds: '' })
             }
         } catch (error) {
             res.status(500).json({ error: 'Interner Serverfehler' })
@@ -277,6 +301,14 @@ export function setupBitunixRoutes(app) {
         try {
             const knex = getKnex()
             const { apiKey, secretKey, apiImportStartDate } = req.body
+            let { subAccountIds } = req.body
+            if (subAccountIds !== undefined) {
+                const falsch = ungueltigeUnterkonten(subAccountIds)
+                if (falsch.length) {
+                    return res.status(400).json({ error: `Unterkonto-UID ungültig: ${falsch.join(', ')} (nur Ziffern)` })
+                }
+                subAccountIds = bitunixUnterkonten(subAccountIds).join(',')
+            }
 
             const existing = await knex('bitunix_config').where('id', 1).first()
             if (existing) {
@@ -285,6 +317,7 @@ export function setupBitunixRoutes(app) {
                 if (apiKey !== undefined && !apiKey.includes('•')) updates.apiKey = encrypt(apiKey)
                 if (secretKey !== undefined && !secretKey.includes('•')) updates.secretKey = encrypt(secretKey)
                 if (apiImportStartDate !== undefined) updates.apiImportStartDate = apiImportStartDate
+                if (subAccountIds !== undefined) updates.subAccountIds = subAccountIds
                 if (Object.keys(updates).length > 0) {
                     await knex('bitunix_config').where('id', 1).update(updates)
                 }
@@ -293,7 +326,8 @@ export function setupBitunixRoutes(app) {
                     id: 1,
                     apiKey: apiKey ? encrypt(apiKey) : '',
                     secretKey: secretKey ? encrypt(secretKey) : '',
-                    apiImportStartDate: apiImportStartDate || ''
+                    apiImportStartDate: apiImportStartDate || '',
+                    subAccountIds: subAccountIds || ''
                 })
             }
 
@@ -329,17 +363,16 @@ export function setupBitunixRoutes(app) {
 
             // 1) Komplette Bitunix-History laden (paginiert)
             const bitMap = new Map()
-            let skip = 0
-            for (let page = 0; page < 60; page++) { // safety cap = 6000 positions
-                const r = await getHistoryPositions(config.apiKey, config.secretKey, { skip, limit: 100 })
-                if (r.code !== 0) {
-                    return res.status(502).json({ error: 'Bitunix API: ' + (r.msg || 'unknown') })
-                }
-                const list = r.data?.positionList || []
-                for (const p of list) bitMap.set(String(p.positionId), p)
-                if (list.length < 100) break
-                skip += 100
+            let historie
+            try {
+                // Haupt- und Unterkonten; Kappe 6000 Positionen je Konto
+                historie = await historieAllerKonten({
+                    unterkonten: unterkontenAus(config), holeSeite: bitunixSeitenquelle(config), maxSkip: 6000,
+                })
+            } catch (e) {
+                return res.status(502).json({ error: 'Bitunix API: ' + (e.message || 'unknown') })
             }
+            for (const p of historie.positionen) bitMap.set(String(p.positionId), p)
             console.log(` -> Fee-Fix v2.9.7: ${bitMap.size} Bitunix history positions geladen`)
 
             // 2) DB-Trades durchgehen, matchen, korrigieren
@@ -545,29 +578,13 @@ export function setupBitunixRoutes(app) {
 
             console.log(` -> History-Scan: startTime=${startTime} (${new Date(startTime).toISOString()}), endTime=${endTime}`)
 
-            // Fetch all pages
-            let allPositions = []
-            let skip = 0
-            let hasMore = true
-
-            while (hasMore) {
-                const result = await getHistoryPositions(config.apiKey, config.secretKey, {
-                    startTime, endTime, skip, limit: 100
-                })
-
-                if (result.code !== 0) {
-                    throw new Error(result.msg || 'Bitunix API Fehler')
-                }
-
-                const positions = result.data?.positionList || []
-                allPositions = allPositions.concat(positions)
-
-                if (positions.length < 100) {
-                    hasMore = false
-                } else {
-                    skip += 100
-                }
-            }
+            // Alle Seiten von Haupt- und Unterkonten
+            const historie = await historieAllerKonten({
+                unterkonten: unterkontenAus(config), holeSeite: bitunixSeitenquelle(config),
+                startJeKonto: () => startTime, endTime,
+            })
+            for (const f of historie.fehler) console.warn(` -> History-Scan Unterkonto ${f.uid}: ${f.meldung}`)
+            const allPositions = historie.positionen
 
             // Update lastHistoryScan
             await knex('bitunix_config').where('id', 1).update({ lastHistoryScan: endTime })
@@ -598,47 +615,44 @@ export function setupBitunixRoutes(app) {
             }
 
             // Enforce minimum start date if configured
-            if (config.apiImportStartDate) {
-                const minStart = new Date(config.apiImportStartDate).getTime()
-                if (minStart > startTime) {
-                    startTime = minStart
-                }
-            }
+            startTime = mindestStart(startTime, config.apiImportStartDate)
             const endTime = Date.now()
 
-            // Fetch all pages of positions
-            let allPositions = []
-            let skip = 0
-            let hasMore = true
+            // Unterkonten haben eigene Importstände: ein neu eingetragenes
+            // Unterkonto beginnt beim Standardfenster (30 Tage bzw.
+            // «Import ab»), nicht beim letzten Import des Hauptkontos.
+            const unterkonten = unterkontenAus(config)
+            const staende = leseUnterkontoStaende(config.subAccountImports)
+            const standardStart = mindestStart(Date.now() - (30 * 24 * 60 * 60 * 1000), config.apiImportStartDate)
+            const startJeKonto = (uid) => uid
+                ? mindestStart(staende[uid] || standardStart, config.apiImportStartDate)
+                : startTime
 
-            while (hasMore) {
-                const result = await getHistoryPositions(config.apiKey, config.secretKey, {
-                    startTime, endTime, skip, limit: 100
-                })
+            const historie = await historieAllerKonten({
+                unterkonten, holeSeite: bitunixSeitenquelle(config), startJeKonto, endTime,
+            })
+            const allPositions = historie.positionen
 
-                if (result.code !== 0) {
-                    throw new Error(result.msg || 'Bitunix API Fehler')
-                }
-
-                const positions = result.data?.positionList || []
-                allPositions = allPositions.concat(positions)
-
-                if (positions.length < 100) {
-                    hasMore = false
-                } else {
-                    skip += 100
-                }
+            // Importstände fortschreiben — ein gescheitertes Unterkonto nicht,
+            // damit der nächste Import es wieder versucht. Ausgetragene fallen weg.
+            const neueStaende = {}
+            for (const uid of unterkonten) {
+                if (historie.ok.includes(uid)) neueStaende[uid] = endTime
+                else if (staende[uid]) neueStaende[uid] = staende[uid]
             }
-
-            // Update last import timestamp
-            await knex('bitunix_config').where('id', 1).update({ lastApiImport: endTime })
+            await knex('bitunix_config').where('id', 1).update({
+                lastApiImport: endTime,
+                subAccountImports: JSON.stringify(neueStaende),
+            })
+            for (const f of historie.fehler) console.warn(` -> Quick-Import Unterkonto ${f.uid}: ${f.meldung}`)
 
             res.json({
                 ok: true,
                 positions: allPositions,
                 startTime,
                 endTime,
-                count: allPositions.length
+                count: allPositions.length,
+                ...(historie.fehler.length ? { unterkontoFehler: historie.fehler } : {}),
             })
         } catch (error) {
             res.status(500).json({ error: 'Interner Serverfehler' })
@@ -702,8 +716,19 @@ export function setupBitunixRoutes(app) {
                 throw new Error(result.msg || 'Bitunix API Fehler')
             }
 
-            const positions = result.data?.positionList || []
-            const pos = positions[0] || null
+            let pos = (result.data?.positionList || [])[0] || null
+            // Nicht im Hauptkonto: die Position kann einem Unterkonto gehören
+            // (`get_pending_positions` liefert deren offene Positionen mit).
+            if (!pos) {
+                for (const uid of unterkontenAus(config)) {
+                    const r = await getHistoryPositions(config.apiKey, config.secretKey, {
+                        positionId: req.params.positionId, limit: 1, subAccountId: uid,
+                    })
+                    if (r.code !== 0) { console.warn(` -> Position-History Unterkonto ${uid}: ${r.msg}`); continue }
+                    const p = (r.data?.positionList || [])[0]
+                    if (p) { pos = { ...p, unterkonto: uid }; break }
+                }
+            }
             if (pos) {
                 console.log(` -> History position ${pos.symbol}: side=${pos.side}, entryPrice=${pos.entryPrice}, closePrice=${pos.closePrice}, realizedPNL=${pos.realizedPNL}`)
             }

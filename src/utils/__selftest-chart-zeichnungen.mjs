@@ -299,6 +299,47 @@ console.log('\nEreignisse in ihrer Kerze (Journal)\n')
     } finally { performance.now = alt }
 }
 
+// Fadenkreuz und Indikator-Fenster (Handy, 19.12.2026): nach einer Bedienung im RSI blieb das Kreuz dort
+// hängen und liess sich nicht mehr in den Kerzenbereich schieben — erst Indikator aus, dann ging es wieder.
+{
+    const { ZeichenEbene } = await import('./chart/zeichnungen/ZeichenEbene.js')
+    const e = Object.create(ZeichenEbene.prototype)
+    const achse = { width: () => 400, coordinateToLogical: (x) => x / 10, logicalToCoordinate: (L) => L * 10 }
+    const rsi = { getPane: () => ({ paneIndex: () => 1, getHeight: () => 100 }), coordinateToPrice: (y) => 100 - y, priceToCoordinate: (p) => 100 - p }
+    const neu = []
+    Object.assign(e, {
+        chart: { timeScale: () => achse, panes: () => [{ getHeight: () => 300 }, { getHeight: () => 100 }] },
+        serie: { coordinateToPrice: (y) => 1000 - y, priceToCoordinate: (p) => 1000 - p },
+        huelle: { getBoundingClientRect: () => ({ left: 0, top: 0, height: 401 }), setPointerCapture() {}, releasePointerCapture() {} },
+        zeiten: Array.from({ length: 40 }, (_, i) => t0 + i * H), kerzen: [], iv: H,
+        zeichnungen: [], vorschau: new Map(), temporaer: [], magnetAn: false, requestUpdate() {},
+        fadenkreuzAn: true, touchGeraet: true, alarme: [], finger: null,
+        fensterListe: new Map([['rsi', { serie: rsi, prim: {} }]]),
+        rueckruf: { neu: (z) => neu.push(z), werkzeugFertig() {} },
+    })
+    let jetzt = 0
+    const alt = performance.now
+    performance.now = () => jetzt
+    const ev = (x, y, type = 'pointermove') => ({ type, pointerId: 4, pointerType: 'touch', clientX: x, clientY: y, button: 0, stopPropagation() {}, preventDefault() {} })
+    try {
+        e.geste = e.fenster = 'rsi'   // zuletzt im RSI bedient
+        e.setzeWerkzeug('trendlinie')
+        check('Neues Werkzeug: Fadenkreuz startet im Kerzenbereich, nicht im zuletzt bedienten Indikator', (e.geste ?? null) === null && e.kreuz?.y === 150)
+        e.zeigerUnten(ev(200, 200, 'pointerdown')); e.zeigerBewegt(ev(200, 400)); jetzt = 600; e.zeigerOben(ev(200, 400, 'pointerup'))
+        check('Nach unten geschoben: Kreuz wechselt ins RSI-Fenster', e.geste === 'rsi' && e.kreuz.y === 49, JSON.stringify(e.kreuz))
+        jetzt = 1000; e.zeigerUnten(ev(200, 380, 'pointerdown')); e.zeigerBewegt(ev(200, 180)); jetzt = 1600; e.zeigerOben(ev(200, 180, 'pointerup'))
+        check('Wieder hoch geschoben: zurück im Kerzenbereich', (e.geste ?? null) === null && e.kreuz.y === 150, JSON.stringify(e.kreuz))
+        jetzt = 2000; e.zeigerUnten(ev(10, 390, 'pointerdown')); jetzt = 2050; e.zeigerOben(ev(10, 390, 'pointerup'))
+        check('Tippen (Finger im RSI) setzt den Start am Kreuz im Kerzenbereich', e.entwurf?.punkte[0].p === 850 && (e.geste ?? null) === null)
+        jetzt = 2500; e.zeigerUnten(ev(200, 100, 'pointerdown')); e.zeigerBewegt(ev(200, 390))
+        check('Mit laufendem Entwurf bleibt das Kreuz in seinem Fenster', (e.geste ?? null) === null && e.kreuz.y === 299)
+        jetzt = 3200; e.zeigerOben(ev(200, 390, 'pointerup'))
+        e.setzeWerkzeug(null); e.setzeWerkzeug('volprofil')
+        e.zeigerUnten(ev(200, 100, 'pointerdown')); e.zeigerBewegt(ev(200, 390))
+        check('Kurs-Werkzeug (Volumenprofil) geht nicht ins Indikator-Fenster', (e.geste ?? null) === null && e.kreuz.y === 299)
+    } finally { performance.now = alt }
+}
+
 // ── Preis-Alarmlinien: ziehen, sperren, Werkzeug „Alarm" ──
 {
     const { ZeichenEbene } = await import('./chart/zeichnungen/ZeichenEbene.js')

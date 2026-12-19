@@ -637,6 +637,16 @@ pruefe('Kalender hat Monatsdaten', Object.keys(ergebnis.kalender.maerz.kalenderD
     pruefe('Ohne Stamm zählt nur der Vermerk am Trade', a.aktienOhneStamm.totals.trades === 3, `${a.aktienOhneStamm.totals.trades} Trades`)
     pruefe('Aktien-Teil aus → Filter wirkt nicht', a.schalterAus.totals.trades === a.alle.totals.trades)
 }
+{
+    // Bitunix-Unterkonten (19.12.2026): der Server setzt `unterkonto` an die
+    // Position, der Trade trägt es weiter; Hauptkonto-Trades bleiben ohne Feld
+    // (deshalb ändert sich der eingefrorene Stand nicht).
+    const roh = { positionId: '777', symbol: 'BTCUSDT', side: 'LONG', realizedPNL: '5', fee: '0.1', funding: '0', maxQty: '1', entryPrice: '1', closePrice: '2', ctime: '1775606400000', mtime: '1775610000000' }
+    const sub = quick.createBitunixTradeObj({ ...roh, unterkonto: '4711' }, 0)
+    const haupt = quick.createBitunixTradeObj(roh, 0)
+    pruefe('Unterkonto-Trade trägt seine UID, Hauptkonto-Trade kein Feld',
+        sub.unterkonto === '4711' && !('unterkonto' in haupt) && sub.netProceeds === haupt.netProceeds)
+}
 
 if (SCHREIBEN) {
     mkdirSync(dirname(GOLDEN), { recursive: true })

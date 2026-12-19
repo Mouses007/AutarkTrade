@@ -750,6 +750,8 @@
     "passphrasePlaceholder": "Enter API Passphrase",
     "passphraseHint": "The passphrase is set when creating the API key on Bitget.",
     "importFromDate": "Import from Date",
+    "bitunixUnterkonten": "Sub-accounts (UID)",
+    "bitunixUnterkontenHint": "UIDs of the Bitunix sub-accounts, separated by commas. Queried with the main account's key. Empty = main account only.",
     "importFromDateHint": "Trades before this date will be ignored. Empty = all trades.",
     "bitunixSaved": "Bitunix API settings saved",
     "bitgetSaved": "Bitget API settings saved",
@@ -2267,6 +2269,7 @@
     "allTradesImported": "All trades already imported.",
     "positionsImported": "{count} positions loaded, {days} new days imported.",
     "importFailed": "Import failed: ",
+    "unterkontoFehler": "Sub-account {uids} rejected by Bitunix (check the UID); it will follow on the next import.",
     "noNewPositions": "No new positions found.",
     "noNewTrades": "No new trades found.",
     "importCount": "{count} days imported."
