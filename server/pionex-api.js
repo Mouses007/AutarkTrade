@@ -5,6 +5,7 @@ import { nettoAusMarge, nettoAusGewinn, investitionHeute, realisiertLaufend } fr
 import { setzeBoersenAnker } from './trade-popups.js'
 import { BASE_URL, pionexRequest } from './pionex-transport.js'
 import { journalSymbol } from './pionex-symbole.js'
+import { bisNachLauf, bestaetigtRoute } from './scan-stand.js'
 
 /**
  * Account-Balances (Spot). GET /api/v1/account/balances
@@ -159,7 +160,11 @@ export function normalizeBotOrder(o) {
         investUsdt = investSol * entryQuoteP
         // dazu Gewinn, der den Bot schon verlassen hat (shared/botNetto.js), zum Schlusskurs
         const ausserhalb = (parseFloat(d.profitExited ?? 0) || 0) + (parseFloat(d.profitWithdrawn ?? 0) || 0)
-        pnlUsdt = (marginBal && closeQuoteP) ? ((marginBal + ausserhalb) * closeQuoteP - investSolBase * entryQuoteP) : 0
+        // Marge 0 heisst sonst «nicht gemessen». Nach einer Zwangsliquidation ist sie
+        // wirklich 0: der Einsatz ist weg (20.12.2026: zwei solche Bots standen mit dem
+        // Wert VOR Gebühren im Journal, −134 statt −231 USDT).
+        const liquidiert = String(d.reasonBy ?? o.reasonBy ?? '') === 'force_liquidation'
+        pnlUsdt = (closeQuoteP && entryQuoteP && (marginBal || liquidiert)) ? ((marginBal + ausserhalb) * closeQuoteP - investSolBase * entryQuoteP) : 0
     } else {
         investUsdt = parseFloat(d.usdtInvestment ?? d.initUsdtInvestment ?? 0)
         // linear: schon USDT. Futures-Grid: aus der Marge (nach Gebühren und Funding), nicht
@@ -782,6 +787,7 @@ export function setupPionexRoutes(app) {
             // Geschlossene reguläre Futures-Positionen seit letztem Scan.
             // historyPositions liefert keine Gebühren → Fills je Symbol einmal holen.
             let futCount = 0
+            let vollstaendig = true
             try {
                 const hres = await getHistoryPositions(config.apiKey, config.secretKey, { startTime, endTime, limit: 100 })
                 const hlist = hres.data?.positions || []
@@ -804,16 +810,26 @@ export function setupPionexRoutes(app) {
                 }
                 positions.push(...futPositions)
                 futCount = futPositions.length
-            } catch (e) { console.warn(' -> Pionex futures history error:', e.message) }
+            } catch (e) {
+                // Die Bots sind da, die Futures-Historie nicht: der Stand bleibt
+                // stehen, sonst käme eine in diesem Fenster geschlossene
+                // Futures-Position nie mehr (Audit 19.12.2026, Z4).
+                vollstaendig = false
+                console.warn(' -> Pionex futures history error:', e.message)
+            }
 
-            await knex('pionex_config').where('id', 1).update({ lastHistoryScan: endTime })
+            // Den Stand schreibt `…/recent-closed/bestaetigt` fort (scan-stand.js).
+            const bis = bisNachLauf({ startTime, endTime, vollstaendig })
             console.log(` -> Pionex History-Scan: ${bots.length} geschlossene Bots + ${futCount} Futures`)
-            res.json({ ok: true, positions, count: positions.length })
+            res.json({ ok: true, positions, count: positions.length, bis, ...(vollstaendig ? {} : { unvollstaendig: true }) })
         } catch (error) {
             console.error(' -> Pionex recent closed error:', error.message)
             res.status(500).json({ ok: false, error: 'Interner Serverfehler', positions: [], count: 0 })
         }
     })
+
+    bestaetigtRoute(app, '/api/pionex/recent-closed/bestaetigt', { getKnex, tabelle: 'pionex_config', spalte: 'lastHistoryScan' })
+    bestaetigtRoute(app, '/api/pionex/quick-import/bestaetigt', { getKnex, tabelle: 'pionex_config', spalte: 'lastApiImport' })
 
     // Quick-Import: History holen, an Frontend zurückgeben
     app.post('/api/pionex/quick-import', async (req, res) => {
@@ -836,7 +852,7 @@ export function setupPionexRoutes(app) {
             const bots = await fetchAllFinishedBots(config.apiKey, config.secretKey, startTime)
             const positions = bots.map(normalizeBotOrder).filter(Boolean)
 
-            await knex('pionex_config').where('id', 1).update({ lastApiImport: endTime })
+            // Den Importstand schreibt `…/quick-import/bestaetigt` fort.
             res.json({ ok: true, positions, startTime, endTime, count: positions.length })
         } catch (error) {
             res.status(500).json({ error: 'Interner Serverfehler' })

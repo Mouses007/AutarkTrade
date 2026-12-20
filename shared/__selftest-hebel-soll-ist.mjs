@@ -61,5 +61,18 @@ pruefe(!bei(k, 78500, 'long') && bei(k, 79000, 'long')?.soll === 1, 'Zonen unter
 
 pruefe(sollIstZonen(hist({}), [], opt) === null, 'ohne Masse: null statt Nullbefund')
 
+// Weites Band (Chart, 19.12.2026): eine Long-Zone 13 % unter dem Kurs zeigt das ±3-%-Band nicht, das ±20-%-Band schon
+{
+    const n = 400, b0 = 640
+    const weit = { rows: n, cols: 1, base: b0, bucketSize: 100, ts: [1000], long: new Float32Array(n), short: new Float32Array(n), sweptLong: new Float32Array(n), sweptShort: new Float32Array(n) }
+    weit.long[696 - b0] = 10      // 69 600 = −13 %
+    weit.long[790 - b0] = 1       // 79 000
+    const eng = sollIstZonen(weit, null, { mid: 80000, spannePct: 3, baender: 12 })
+    const breit = sollIstZonen(weit, null, { mid: 80000, spannePct: 20, baender: 80 })
+    pruefe(!eng.erwartet.some((z) => z.preis < 75000), '±3 %: Zone bei −13 % fehlt')
+    pruefe(breit.erwartet.some((z) => z.seite === 'long' && Math.abs(z.preis - 69600) < 200 && z.anteil === 1), '±20 %: Zone bei −13 % ist die grösste')
+    pruefe(breit.erwartet.some((z) => Math.abs(z.preis - 79000) < 200), '±20 % mit 80 Bändern: nahe Zone bleibt getrennt (0,25 % breit)')
+}
+
 console.log(`hebel-soll-ist: ${ok} bestanden, ${fehler} fehlgeschlagen`)
 process.exit(fehler ? 1 : 0)

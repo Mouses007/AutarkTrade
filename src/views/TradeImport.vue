@@ -256,14 +256,8 @@ async function holePositionen(startTime, endTime) {
     if (broker.value === 'bitget') {
         return positionenAus(await axios.get('/api/bitget/positions', { params: { startTime, endTime } }))
     }
-    const alle = []
-    const limit = 100
-    for (let skip = 0; ; skip += limit) {
-        const seite = positionenAus(await axios.get('/api/bitunix/positions', { params: { startTime, endTime, skip, limit } }))
-        alle.push(...seite)
-        if (seite.length < limit) break
-    }
-    return alle
+    // Haupt- und Unterkonten in einem Abruf (der Server blättert und setzt `unterkonto`)
+    return positionenAus(await axios.get('/api/bitunix/positions-alle', { params: { startTime, endTime } }))
 }
 
 async function importiereApi() {

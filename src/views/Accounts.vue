@@ -17,7 +17,7 @@ const colorOf = (b) => BROKER_COLORS[b] || '#64748b'
 
 // Hübsche Labels für die börsen-spezifischen Wallet-Felder
 const FIELD_LABELS = {
-    available: 'Verfügbar', locked: 'Gebunden', margin: 'Marge',
+    available: 'Verfügbar', locked: 'Gebunden', margin: 'Marge', frozen: 'In Orders',
     unrealizedPL: 'Unrealisiert', bonus: 'Bonus'
 }
 

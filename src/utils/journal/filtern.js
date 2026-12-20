@@ -62,7 +62,7 @@ const istBot = (t) => !!t.botType
  * (`shared/anlageklasse.js`), ohne ihn zählt nur die Angabe am Trade.
  * @returns {(trade: object, n: object) => boolean}
  */
-export function erstelleFilter({ boerse, kategorie, bereich, richtungen, konten, gewaehlteTags, anlageklasse = '', aktienSymbole = null }) {
+export function erstelleFilter({ boerse, kategorie, bereich, richtungen, konten, gewaehlteTags, anlageklasse = '', aktienSymbole = null, unterkonto = '' }) {
     const kat = kategorie || 'all'
     const alles = Number(bereich?.start) === 0 && Number(bereich?.end) === 0
     const ohneKonten = !(konten && konten.length)
@@ -76,6 +76,8 @@ export function erstelleFilter({ boerse, kategorie, bereich, richtungen, konten,
     return function passtFilter(t, n) {
         if (boerse && t.broker !== boerse) return false
         if (anlageklasse && klasseVonTrade(t, aktienSymbole) !== anlageklasse) return false
+        // Bitunix-Unterkonto: 'haupt' = nur Trades ohne Kennung, sonst genau diese UID
+        if (unterkonto && (unterkonto === 'haupt' ? !!t.unterkonto : String(t.unterkonto || '') !== unterkonto)) return false
 
         if (kat === 'agent') {
             if (!istAgent(t)) return false

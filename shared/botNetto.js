@@ -171,6 +171,39 @@ export function tradeCoinMNachtrag(t, info) {
     return tradeInUsdt({ ...t, coinM: true, marginCoin: info.marginCoin || 'Coin', pnlUsdt: info.pnlUsdt, investUsdt: info.investUsdt, quoteCloseP: info.quoteCloseP, coinMGeprueft: true })
 }
 
+/** Stand der USDT-Formel für Coin-M-Bots (`normalizeBotOrder`): 2 = mit Extra-Marge und Entnahmen. */
+export const PNL_USDT_STAND = 2
+
+/** Trägt dieser Coin-M-Bot noch einen USDT-Wert, der nicht gegen die heutige Formel geprüft ist? */
+export function brauchtPnlUsdtPruefung(t) {
+    return !!t && t.category === 'bot' && !istSpotBot(t.botType) && !!t.coinM && !!t.einheitUsdt
+        && !t.ohneUsdt && !(Number(t.pnlUsdtStand) >= PNL_USDT_STAND)
+}
+
+/**
+ * USDT-Wert eines Coin-M-Bots auf die heutige Formel stellen (Audit 19.12.2026, H4).
+ * Die alte Formel zog die nachgelegte Marge nicht ab: ein Bot mit +0,0456 SOL Ergebnis stand mit
+ * +851,58 USDT im Journal. `info.pnlUsdt` kommt aus Pionex' Rohdaten über `normalizeBotOrder`.
+ * Gebühr und Funding werden aus den Coin-Werten neu umgerechnet, der alte Wert bleibt als
+ * `pnlUsdtAlt` am Trade (Rücknahme). `info` null oder ohne Wert: nur die Marke 'unbekannt'.
+ */
+export function tradePnlUsdtAbgleich(t, info) {
+    if (!brauchtPnlUsdtPruefung(t)) return t
+    const neu = Number(info?.pnlUsdt)
+    const coinErgebnis = zahl(t.netCoin) ?? 0
+    // 0 bei einem Coin-Ergebnis ≠ 0 heisst «nicht gemessen» (wie in tradeInUsdt)
+    if (!info || !Number.isFinite(neu) || (neu === 0 && coinErgebnis !== 0)) return { ...t, pnlUsdtStand: 'unbekannt' }
+    const alt = Number(t.netProceeds) || 0
+    if (Math.abs(neu - alt) < 0.005) return { ...t, pnlUsdtStand: PNL_USDT_STAND }
+    const inCoin = {
+        ...t, einheitUsdt: false,
+        netProceeds: t.netCoin, netSharePL: t.netCoin, grossProceeds: t.grossCoin, grossSharePL: t.grossCoin,
+        tradingFee: t.feeCoin, commission: t.feeCoin, fundingFee: t.fundingCoin,
+        pnlUsdt: neu, quoteCloseP: Number(info.quoteCloseP) > 0 ? info.quoteCloseP : t.quoteCloseP,
+    }
+    return { ...tradeInUsdt(inCoin), pnlUsdtAlt: alt, pnlUsdtStand: PNL_USDT_STAND }
+}
+
 /**
  * Eine Tageszeile mit Pionex abgleichen. `nettoNachBot`: Map buOrderId → Netto (Margin-Münze);
  * `infoNachBot` (optional): Map buOrderId → Coin-M-Angaben für `tradeCoinMNachtrag`.
@@ -178,12 +211,13 @@ export function tradeCoinMNachtrag(t, info) {
  */
 export function tagAusPionex(zeile, nettoNachBot, infoNachBot = null) {
     const trades = Array.isArray(zeile?.trades) ? zeile.trades : []
-    const offen = (t) => brauchtPionexAbgleich(t) || (infoNachBot && brauchtCoinMPruefung(t))
+    const offen = (t) => brauchtPionexAbgleich(t) || (infoNachBot && (brauchtCoinMPruefung(t) || brauchtPnlUsdtPruefung(t)))
     if (!trades.some(offen)) return { geaendert: false }
     const neu = (t) => {
         const id = botIdAusTradeId(t.trade ?? t.id)
         let x = brauchtPionexAbgleich(t) ? tradeAusPionex(t, nettoNachBot.get(id) ?? null) : t
         if (infoNachBot && brauchtCoinMPruefung(x)) x = tradeCoinMNachtrag(x, infoNachBot.get(id) ?? null)
+        if (infoNachBot && brauchtPnlUsdtPruefung(x)) x = tradePnlUsdtAbgleich(x, infoNachBot.get(id) ?? null)
         return x
     }
     const neueTrades = trades.map(neu)

@@ -29,7 +29,7 @@ import * as marktdaten from './marktdaten/index.js'
 import { ladeListungen } from './hype-radar/listungen.js'
 import { logWarn } from './logger.js'
 import { tradesAusZeilen, mitNotizen } from './chart-journal.js'
-import { holeHebelzonen } from './hebelzonen.js'
+import { holeHebelzonen, CHART_SPANNE_PCT, CHART_STUNDEN } from './hebelzonen.js'
 import { getFundingHistory, getClosedCandles, timeframeMs } from './market-data.js'
 import { ausCache } from './marktradar-api.js'
 import { saubereVorlage } from './chart-vorlagen.js'
@@ -869,7 +869,8 @@ export function setupChartRoutes(app) {
     /**
      * GET /api/chart/hebelzonen?symbol=
      * Dieselbe Verdichtung wie in der Handelslage — ein MODELL aus OI-Verlauf
-     * und Kerzen, keine Messung (siehe `shared/leverageMap.js`). Zwischen-
+     * und Kerzen, keine Messung (siehe `shared/leverageMap.js`) —, aber über
+     * 4 Tage und ±20 % (`CHART_STUNDEN`/`CHART_SPANNE_PCT`). Zwischen-
      * gespeichert 2 min; die Rohpunkte teilen sich ohnehin den Cache der
      * Liquidationskarte.
      */
@@ -882,8 +883,9 @@ export function setupChartRoutes(app) {
             await marktdaten.binanceRest('oiHistorie', 'futures')
             // `ausCache` verteilt die Antwort per Spread — deshalb verpackt,
             // sonst würde aus `null` ein leeres Objekt mit Zeitstempel.
-            const { zonen, veraltet } = await ausCache(`chart_hebelzonen2|${symbol}`, 2 * 60 * 1000,
-                async () => ({ zonen: await holeHebelzonen(symbol, { sollIst: true }) }))
+            // Fenster und Band der Liquidationskarte (4 Tage, ±20 %), nicht die engen Werte der Handelslage
+            const { zonen, veraltet } = await ausCache(`chart_hebelzonen3|${symbol}`, 2 * 60 * 1000,
+                async () => ({ zonen: await holeHebelzonen(symbol, { sollIst: true, spannePct: CHART_SPANNE_PCT, stunden: CHART_STUNDEN }) }))
             res.json({ symbol, zonen: zonen || null, veraltet: !!veraltet })
         } catch (e) {
             if (marktdaten.sendeWennAus(res, e)) return

@@ -16,6 +16,7 @@ import { formGeld2, formGeld0 } from '../../utils/journal/format.js'
 import Symbol from '@/components/basis/Symbol.vue'
 import InfoTipp from '@/components/InfoTipp.vue'
 import TitelKarte from './TitelKarte.vue'
+import UnterkontoStaende from './UnterkontoStaende.vue'
 import { kontostand, heuteZaehler } from './rechnung.js'
 
 const { t } = useI18n()
@@ -103,6 +104,8 @@ onBeforeUnmount(() => clearTimeout(syncTimer))
                 <InfoTipp schluessel="dashboard.bonusHint" />
             </div>
         </div>
+
+        <UnterkontoStaende />
 
         <table v-if="allTimeVolume > 0" class="kb-volumen">
             <tbody>

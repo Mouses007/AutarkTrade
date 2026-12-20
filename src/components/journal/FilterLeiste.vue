@@ -18,6 +18,8 @@ import {
 } from '../../stores/journal/filter.js'
 import { verfuegbareTags } from '../../stores/journal/tagebuch.js'
 import { gewaehlteAnlageklasse } from '../../stores/journal/anlageklasse.js'
+import { gewaehltesUnterkonto, unterkonten, ladeUnterkonten, HAUPTKONTO } from '../../stores/journal/unterkonto.js'
+import { gewaehlteBoerse } from '../../stores/journal/filter.js'
 import { aktienAn } from '../../stores/markt.js'
 import { formDatum, formMonat, formGrossAnfang } from '../../utils/journal/format.js'
 import { starteKalender, starteDashboard, starteTagesansicht, useMountAuswertung, pruefeSichtbarkeit } from '../../utils/journal/ablauf.js'
@@ -32,15 +34,19 @@ const OHNE_TAG = 't000t'
 // tagesansicht, bilder). Ein alter Name hier blendet den Filter still aus — darum
 // prüft src/utils/__selftest-seitenkennungen.mjs jeden Schlüssel gegen das Menü.
 const ZEILEN = {
-    journalUebersicht: ['zeitraum', 'bruttoNetto', 'richtung', 'anlageklasse', 'zeitrahmen', 'kennzahl', 'tags'],
-    kalender: ['monat', 'bruttoNetto', 'anlageklasse', 'plZufriedenheit'],
-    tagesansicht: ['monat', 'bruttoNetto', 'richtung', 'anlageklasse', 'tags'],
+    journalUebersicht: ['zeitraum', 'bruttoNetto', 'richtung', 'unterkonto', 'anlageklasse', 'zeitrahmen', 'kennzahl', 'tags'],
+    kalender: ['monat', 'bruttoNetto', 'unterkonto', 'anlageklasse', 'plZufriedenheit'],
+    tagesansicht: ['monat', 'bruttoNetto', 'richtung', 'unterkonto', 'anlageklasse', 'tags'],
     bilder: ['bruttoNetto', 'richtung', 'tags'],
-    auswertung: ['zeitraum', 'richtung', 'anlageklasse', 'tags'],
+    auswertung: ['zeitraum', 'richtung', 'unterkonto', 'anlageklasse', 'tags'],
 }
 const zeilen = computed(() => ZEILEN[seitenId.value] || [])
 // «Anlageklasse» gibt es nur mit eingeschaltetem Aktien-Teil (und dann wirkt der Filter auch erst).
+// «Unterkonto» nur bei Bitunix mit eingetragenen Unterkonten.
+const mitUnterkonten = computed(() => (gewaehlteBoerse.value || 'bitunix') === 'bitunix' && unterkonten.value.length > 0)
 const zeigt = (zeile) => zeilen.value.includes(zeile) && (zeile !== 'anlageklasse' || aktienAn.value)
+    && (zeile !== 'unterkonto' || mitUnterkonten.value)
+onMounted(ladeUnterkonten)
 
 const offen = ref(false)
 const positionenOffen = ref(false)
@@ -137,6 +143,7 @@ async function speichern() {
     betragGross.value = gewaehltBruttoNetto.value ? formGrossAnfang(gewaehltBruttoNetto.value) : gewaehltBruttoNetto.value
     speichere('at.journal.richtungen', gewaehlteRichtungen.value)
     speichere('at.journal.anlageklasse', gewaehlteAnlageklasse.value)
+    speichere('at.journal.unterkonto', gewaehltesUnterkonto.value)
     speichere('at.journal.zeitrahmen', gewaehlterZeitrahmen.value)
     speichere('at.journal.kennzahl', gewaehlteKennzahl.value)
     if (seitenId.value === 'tagesansicht' || seitenId.value === 'kalender') {
@@ -234,6 +241,18 @@ onMounted(() => {
                     </div>
                 </div>
                 <span class="filterInfo"><InfoTipp schluessel="filters.richtung" /></span>
+            </div>
+
+            <!-- Bitunix-Unterkonto (nur wenn welche eingetragen sind) -->
+            <div v-if="zeigt('unterkonto')" class="filterZeile">
+                <div class="filterSteuer">
+                    <select v-model="gewaehltesUnterkonto" class="at-feld klein" :aria-label="t('journalKonto.titel')">
+                        <option value="">{{ t('journalKonto.alle') }}</option>
+                        <option :value="HAUPTKONTO">{{ t('journalKonto.haupt') }}</option>
+                        <option v-for="k in unterkonten" :key="k.uid" :value="k.uid">{{ k.name || t('journalKonto.unter', { uid: k.uid }) }}</option>
+                    </select>
+                </div>
+                <span class="filterInfo"><InfoTipp schluessel="journalKonto.info" /></span>
             </div>
 
             <!-- Anlageklasse (nur mit Aktien-Teil) -->

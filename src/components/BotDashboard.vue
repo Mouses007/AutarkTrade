@@ -139,7 +139,9 @@ const coinMGroups = computed(() => {
         e.gross += coinBetrag(t, 'grossSharePL')
         e.fees += coinBetrag(t, 'tradingFee')
         e.funding += coinBetrag(t, 'fundingFee')
-        e.usdt += parseFloat(t.pnlUsdt ?? 0)   // echter USD-Wert (invers gerechnet)
+        // In USDT umgeschriebene Trades tragen ihr Netto schon in USDT; `pnlUsdt` ist bei
+        // nicht gemessenen (0) leer geblieben, die Tabelle zählte sie dann mit null.
+        e.usdt += t.einheitUsdt ? (t.netSharePL ?? 0) : parseFloat(t.pnlUsdt ?? 0)
         const p = isNet.value ? coinBetrag(t, 'netSharePL') : coinBetrag(t, 'grossSharePL')
         if (p > 0) e.wins++; else if (p < 0) e.losses++
         map.set(coin, e)

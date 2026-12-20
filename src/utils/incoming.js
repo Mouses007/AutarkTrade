@@ -295,11 +295,29 @@ async function fetchRecentlyClosed(broker) {
     try {
         const response = await axios.get(`/api/${broker}/recent-closed`)
 
-        if (!response.data.ok || !response.data.positions?.length) {
+        if (!response.data.ok) return
+
+        /*
+         * Der Server schreibt den Scan-Stand nicht mehr selbst fort: erst wenn
+         * hier alles gespeichert ist, meldet `bestaetige` das Fenster als
+         * erledigt (server/scan-stand.js). Bis 4.4.8 war der Stand schon
+         * weiter, bevor gespeichert war: brach dieser Lauf ab, fehlten die
+         * übrigen Positionen für immer (Audit 19.12.2026, H1).
+         */
+        const bis = response.data.bis
+        const bestaetige = async () => {
+            if (!bis) return
+            await axios.post(`/api/${broker}/recent-closed/bestaetigt`, { bis })
+                .catch((e) => console.log(' -> History-Scan: Stand nicht bestätigt:', e.message))
+        }
+
+        if (!response.data.positions?.length) {
+            await bestaetige()
             return
         }
 
         const positions = response.data.positions
+        let fehlgeschlagen = 0
         console.log(` -> ${positions.length} kürzlich geschlossene Positionen aus History`)
 
         const popupsEnabled = appEinstellungen.value?.showTradePopups !== 0
@@ -401,6 +419,10 @@ async function fetchRecentlyClosed(broker) {
                 if (!err?.message?.includes('UNIQUE') && err?.response?.status !== 500 && err?.response?.status !== 409) {
                     console.error(' -> Fehler beim Anlegen der geschlossenen Position:', err?.response?.data ?? err?.message ?? err)
                 }
+                // Hat wirklich ein anderer die Zeile? Sonst war es ein echter
+                // Fehler, und das Fenster gilt nicht als erledigt.
+                const beimAnderen = await dbFirst('incoming_positions', { equalTo: { positionId: positionId } }).catch(() => null)
+                if (!beimAnderen) fehlgeschlagen++
                 continue
             }
             const anspruchId = anspruch?.objectId ?? anspruch?.id ?? null
@@ -412,7 +434,11 @@ async function fetchRecentlyClosed(broker) {
                 // Anspruch freigeben, sonst bliebe die Position dauerhaft ohne Trade
                 // (Dedup 1 würde sie beim nächsten Durchlauf überspringen)
                 if (anspruchId) await dbDelete('incoming_positions', anspruchId).catch(() => {})
-                throw err
+                // Die übrigen Positionen trotzdem verbuchen; diese kommt beim
+                // nächsten Lauf wieder, weil der Stand nicht bestätigt wird.
+                fehlgeschlagen++
+                console.error(` -> Geschlossene Position ${histPos.symbol} nicht verbucht:`, err?.response?.data ?? err?.message ?? err)
+                continue
             }
 
             if (popupsEnabled) {
@@ -422,6 +448,9 @@ async function fetchRecentlyClosed(broker) {
                 console.log(` -> Geschlossene Position ${histPos.symbol} als Trade importiert (Popups deaktiviert)`)
             }
         }
+
+        if (fehlgeschlagen === 0) await bestaetige()
+        else console.log(` -> History-Scan: ${fehlgeschlagen} Position(en) nicht verbucht, Fenster bleibt offen`)
     } catch (error) {
         console.log(' -> History-Scan fehlgeschlagen:', error.message)
     }
@@ -516,6 +545,8 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         id: tradeId,
         account: broker,
         broker: broker,
+        // Bitunix-Unterkonto (nur wenn die Position von einem kommt)
+        ...(histPos.unterkonto ? { unterkonto: String(histPos.unterkonto) } : {}),
         td: dateUnix,
         currency: 'USDT',
         type: 'futures',
@@ -627,13 +658,15 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         })
 
         // Rebuild P&L
-        let totalGross = 0, totalNet = 0, totalFees = 0, gwc = 0, glc = 0, tc = 0
+        let totalGross = 0, totalNet = 0, totalFees = 0, gwc = 0, glc = 0, nwc = 0, nlc = 0, tc = 0
         existingTrades.forEach(t => {
             totalGross += t.grossProceeds
             totalNet += t.netProceeds
             totalFees += t.commission
             gwc += t.grossWinsCount
             glc += t.grossLossCount
+            nwc += t.netWinsCount || 0
+            nlc += t.netLossCount || 0
             tc += 1
         })
 
@@ -641,7 +674,7 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
             trades: existingTrades,
             executions: existingExecs,
             blotter: Object.values(blotterMap),
-            pAndL: { grossProceeds: totalGross, netProceeds: totalNet, fees: totalFees, grossWinsCount: gwc, grossLossCount: glc, trades: tc }
+            pAndL: { grossProceeds: totalGross, netProceeds: totalNet, fees: totalFees, grossWinsCount: gwc, grossLossCount: glc, netWinsCount: nwc, netLossCount: nlc, trades: tc }
         })
     } else {
         // Create new day
@@ -661,6 +694,8 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
             fees: fee,
             grossWinsCount: isGrossWin ? 1 : 0,
             grossLossCount: isGrossWin ? 0 : 1,
+            netWinsCount: tradeObj.netWinsCount || 0,
+            netLossCount: tradeObj.netLossCount || 0,
             trades: 1
         }
 

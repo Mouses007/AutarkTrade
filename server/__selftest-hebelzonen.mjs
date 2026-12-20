@@ -22,7 +22,7 @@
  */
 
 import { buildLeverageMap, LEVERAGE_TIERS } from '../shared/leverageMap.js'
-import { verdichteHebelkarte } from './hebelzonen.js'
+import { verdichteHebelkarte, periodeFuer, CHART_SPANNE_PCT, CHART_STUNDEN } from './hebelzonen.js'
 
 let bestanden = 0
 let fehlgeschlagen = 0
@@ -305,6 +305,15 @@ console.log('\nZweite, nähere Zone')
     const d = verdichteHebelkarte(dicht, { mid: 100, bandPct: 0.04 })
     check('direkt benachbarte Bänder ergeben nur EINE Zone',
         d.unten.length === 1, `${d.unten.length} Zonen: ${d.unten.map(z => z.preis.toFixed(2)).join(', ')}`)
+}
+
+// Chart-Overlay (19.12.2026): Fenster der Liquidationskarte, unabhängig vom Chart-Timeframe
+{
+    const w = periodeFuer(CHART_STUNDEN)
+    check('Chart: 4 Tage → 15-min-Punkte, 384 Stück (wie die Liquidationskarte)', w.periode === '15m' && w.punkte === 384, JSON.stringify(w))
+    check('41,6 h passen noch in 5-min-Punkte', periodeFuer(41.6).periode === '5m')
+    check('Fenster über 500 × 1 h fällt auf 4h zurück', periodeFuer(24 * 30).periode === '4h')
+    check('Chart-Band reicht unter ein Tief 13 % unter dem Kurs', CHART_SPANNE_PCT >= 15)
 }
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)

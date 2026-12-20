@@ -14,6 +14,7 @@ import { refreshAccountBalance } from '../../stores/accountBalance.js'
 import { seitenId, tradeZeitzone, abfrageGrenze, journalHatDaten, tagesSeite, tagesAbfrageGrenze, listeZuEnde, markierterEintrag } from '../../stores/app/rahmen.js'
 import { gewaehlterBereich, gewaehlteRichtungen, gewaehlteKonten, tagAuswahl, gewaehlteBoerse, selectedTradeCategory, tageZurueck } from '../../stores/journal/filter.js'
 import { wirksameAnlageklasse, holeAktienSymbole } from '../../stores/journal/anlageklasse.js'
+import { wirksamesUnterkonto, ladeUnterkonten, unterkonten, gewaehltesUnterkonto } from '../../stores/journal/unterkonto.js'
 import { journalTage, gefilterteTageAlle, gefilterteTradesFlach, imports } from '../../stores/journal/auswertung.js'
 import { pAndL, blotter } from '../../stores/journal/import.js'
 import { tags, zufriedenheitTage, zufriedenheitTrades, excursions, verfuegbareTags } from '../../stores/journal/tagebuch.js'
@@ -113,7 +114,10 @@ export async function filtereTrades(_param) {
         const gewaehlt = tagAuswahl.value
         // Ohne Filter «Anlageklasse» kein Abruf: der Kern läuft dann wie vor dem Aktien-Teil.
         const anlageklasse = wirksameAnlageklasse()
+        // Unterkonten nur nachladen, wenn ein Filter gemerkt ist und die Liste noch fehlt
+        if (gewaehltesUnterkonto.value && !unterkonten.value.length) await ladeUnterkonten()
         const passt = erstelleFilter({
+            unterkonto: wirksamesUnterkonto(gewaehlteBoerse.value),
             anlageklasse,
             aktienSymbole: anlageklasse ? await holeAktienSymbole() : null,
             boerse: gewaehlteBoerse.value,

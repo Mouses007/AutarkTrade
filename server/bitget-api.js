@@ -4,6 +4,7 @@ import { encrypt, decrypt, maskKey } from './crypto.js'
 import { merkeBoersenStatus, loescheBoersenVermerk, fehlerText, nichtEingerichtet } from './boersen-status.js'
 import { setzeBoersenAnker } from './trade-popups.js'
 import { umgebungAn } from './umgebung.js'
+import { bestaetigtRoute } from './scan-stand.js'
 
 // Rohantworten der Börsen enthalten Positionen, Kontostände, PnL und IDs.
 // Standardmässig NICHT ins Log — Logs landen in Container-Ausgaben, Backups und
@@ -570,20 +571,23 @@ export function setupBitgetRoutes(app) {
             const { positions: allPositions, abStart, gekappt } =
                 await holeHistorieSeit(config, startTime, endTime)
 
-            // Update lastHistoryScan
-            await knex('bitget_config').where('id', 1).update({ lastHistoryScan: endTime })
+            // Den Stand schreibt `…/recent-closed/bestaetigt` fort, wenn der
+            // Browser gespeichert hat (scan-stand.js).
 
             if (gekappt) {
                 console.warn(` -> Bitget History-Scan: Abfrage auf ${new Date(abStart).toISOString()} gekuerzt`
                     + ` (aelteres gibt Bitget nicht heraus) — Luecke seit ${new Date(startTime).toISOString()}`)
             }
             console.log(` -> Bitget History-Scan: ${allPositions.length} geschlossene Positionen seit ${new Date(abStart).toISOString()}`)
-            res.json({ ok: true, positions: allPositions, count: allPositions.length, gekappt })
+            res.json({ ok: true, positions: allPositions, count: allPositions.length, gekappt, bis: endTime })
         } catch (error) {
             console.error(' -> Bitget recent closed positions error:', error.message)
             res.status(500).json({ ok: false, error: 'Bitget History-Scan fehlgeschlagen', positions: [], count: 0 })
         }
     })
+
+    bestaetigtRoute(app, '/api/bitget/recent-closed/bestaetigt', { getKnex, tabelle: 'bitget_config', spalte: 'lastHistoryScan' })
+    bestaetigtRoute(app, '/api/bitget/quick-import/bestaetigt', { getKnex, tabelle: 'bitget_config', spalte: 'lastApiImport' })
 
     // Quick API import: fetch history, return positions for frontend processing
     app.post('/api/bitget/quick-import', async (req, res) => {
@@ -616,8 +620,7 @@ export function setupBitgetRoutes(app) {
             const { positions: allPositions, abStart, gekappt } =
                 await holeHistorieSeit(config, startTime, endTime)
 
-            // Update last import timestamp
-            await knex('bitget_config').where('id', 1).update({ lastApiImport: endTime })
+            // Den Importstand schreibt `…/quick-import/bestaetigt` fort.
 
             res.json({
                 ok: true,

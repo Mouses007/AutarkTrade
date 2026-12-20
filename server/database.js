@@ -674,6 +674,8 @@ async function runMigrations(knex, client) {
     // Unterkonten (19.12.2026): UIDs, kommagetrennt, und Importstand je UID als JSON
     await addColumnIfNotExists('bitunix_config', 'subAccountIds', (t) => t.text('subAccountIds').defaultTo(''))
     await addColumnIfNotExists('bitunix_config', 'subAccountImports', (t) => t.text('subAccountImports').defaultTo('{}'))
+    // Errechneter Kontostand je Unterkonto: {uid: {betrag, seit}} (bitunix-konten.js)
+    await addColumnIfNotExists('bitunix_config', 'subAccountKonten', (t) => t.text('subAccountKonten').defaultTo('{}'))
 
     // incoming_positions additions
     await addColumnIfNotExists('incoming_positions', 'tags', (t) => t.text('tags').defaultTo('[]'))

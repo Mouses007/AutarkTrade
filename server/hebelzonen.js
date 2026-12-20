@@ -106,6 +106,29 @@ const FENSTER_PUNKTE = 500
 const MIN_PUNKTE = 60
 
 /**
+ * Chart-Overlay (19.12.2026, Wunsch: „unter dem letzten Tief links liegen sicher massiv
+ * Liquidierungen — sowas muss angezeigt werden, egal auf welchem Timeframe"): Mit den
+ * ±3 % / 41,6 h der Handelslage zeigte der Chart nur einen schmalen Streifen um den Kurs,
+ * während die Liquidationskarte (4 Tage, ±23 %) Blöcke bis −18 % zeigte. Der Chart bekommt
+ * deshalb das Fenster der Karten-Vorgabe und ein weites Band — fest, nicht vom Chart-
+ * Timeframe abhängig. Die Handelslage bleibt bei den engen Werten oben.
+ */
+export const CHART_SPANNE_PCT = 20
+export const CHART_STUNDEN = 96
+/** Breite eines Soll/Ist-Bandes im Chart in Prozent des Mid — wie bisher 3 % / 12 Bänder. */
+const CHART_BAND_PCT = 0.25
+
+/** Perioden der OI-Historie in Minuten; die feinste, mit der 500 Punkte das Fenster decken. */
+const PERIODEN = [['5m', 5], ['15m', 15], ['1h', 60], ['4h', 240]]
+export function periodeFuer(stunden) {
+    for (const [p, min] of PERIODEN) {
+        const noetig = Math.ceil(stunden * 60 / min)
+        if (noetig <= FENSTER_PUNKTE) return { periode: p, punkte: noetig, minuten: min }
+    }
+    return { periode: '4h', punkte: FENSTER_PUNKTE, minuten: 240 }
+}
+
+/**
  * Schwellen der Abdeckung — gegen die Messung gesetzt, nicht geschätzt.
  *
  * Bei voller Tiefe erreichen die grossen Märkte 7–16 % (BTC 11,0, ETH 7,3,
@@ -320,12 +343,16 @@ async function liquidationenSeit(sym, von) {
  *   der Hebelkarte samt abgeräumter Masse gegen die aufgezeichneten Liquidationen.
  *   Nur für den Chart — die Handelslage braucht es nicht und soll keine DB lesen.
  */
-export async function holeHebelzonen(symbol, { sollIst = false } = {}) {
+export async function holeHebelzonen(symbol, { sollIst = false, spannePct = SPANNE_PCT, stunden = null } = {}) {
     const sym = String(symbol || '').toUpperCase()
     if (!sym) return null
+    // Ohne `stunden` die volle 5-min-Tiefe (Handelslage); sonst die feinste Periode, die das Fenster deckt
+    const wahl = stunden ? periodeFuer(stunden) : { periode: '5m', punkte: FENSTER_PUNKTE, minuten: 5 }
+    // Mindestens 5 h Daten, gleich welche Periode
+    const minPunkte = Math.max(2, Math.ceil(MIN_PUNKTE * 5 / wahl.minuten))
 
     const [punkteAntwort, rate] = await Promise.all([
-        holeLeverageMapPunkte(sym, '5m').catch((e) => {
+        holeLeverageMapPunkte(sym, wahl.periode).catch((e) => {
             logWarn('hebelzonen', `Punkte für ${sym}: ${e.message}`)
             return null
         }),
@@ -349,39 +376,40 @@ export async function holeHebelzonen(symbol, { sollIst = false } = {}) {
         return null
     }
 
-    const punkte = alle.slice(-FENSTER_PUNKTE)
-    if (punkte.length < MIN_PUNKTE) return null
+    const punkte = alle.slice(-wahl.punkte)
+    if (punkte.length < minPunkte) return null
 
     const letzte = punkte[punkte.length - 1]
     const mid = Number(letzte?.c)
     if (!nz(mid) || mid <= 0) return null
 
-    const bucketSize = pickBucketSize(grobeTickgroesse(mid), mid, SPANNE_PCT, ZIELZEILEN)
+    const bucketSize = pickBucketSize(grobeTickgroesse(mid), mid, spannePct, Math.round(ZIELZEILEN * Math.max(1, spannePct / SPANNE_PCT / 2)))
     const map = buildLeverageMap(punkte, {
         mid,
         bucketSize,
-        spanPct: SPANNE_PCT,
+        spanPct: spannePct,
         mmr: rate.mmr,
         maxHebel: Number(rate.maxHebel) || 0,
         tiers: LEVERAGE_TIERS,
         seed: false,
     })
 
-    const befund = verdichteHebelkarte(map, { mid })
+    // Die Sätze (nächste dichte Zone) bleiben im engen Band — „was ein Intraday-Ausbruch erreicht"
+    const befund = verdichteHebelkarte(map, { mid, spannePct: Math.min(spannePct, SPANNE_PCT) })
     if (!befund) return null
 
     let soll = null
     if (sollIst) {
         try {
             const hist = buildLeverageHistory(punkte, {
-                mid, bucketSize, spanPct: SPANNE_PCT, mmr: rate.mmr,
+                mid, bucketSize, spanPct: spannePct, mmr: rate.mmr,
                 maxHebel: Number(rate.maxHebel) || 0, tiers: LEVERAGE_TIERS, seed: false,
             })
             const events = await liquidationenSeit(sym, Number(punkte[0].t) || Date.now()).catch((e) => {
                 logWarn('hebelzonen', `Liquidationen für ${sym}: ${e.message}`)
                 return null
             })
-            soll = sollIstZonen(hist, events, { mid, spannePct: SPANNE_PCT })
+            soll = sollIstZonen(hist, events, { mid, spannePct, baender: Math.max(12, Math.round(spannePct / CHART_BAND_PCT)) })
         } catch (e) {
             logWarn('hebelzonen', `Soll/Ist für ${sym}: ${e.message}`)
         }

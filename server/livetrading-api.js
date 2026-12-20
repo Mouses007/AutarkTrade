@@ -288,7 +288,7 @@ async function holeSitzungsRohdaten(von, bis) {
     }
 
     const [offenRoh, histAlle] = await Promise.all([
-        getPendingPositions(config.apiKey, config.secretKey, {}),
+        getPendingPositions(config.apiKey, config.secretKey, { includeSubAccounts: unterkontenAus(config).length > 0 }),
         /*
          * BEWUSST `getHistoryPositions` und NICHT der Endpunkt
          * /api/bitunix/recent-closed: der schreibt bei jedem Aufruf
@@ -328,14 +328,14 @@ async function holeSitzungsRohdaten(von, bis) {
  *
  * ## `netProceeds` heisst hier `realizedPNL` — und das ist Absicht
  *
- * Im Journal bedeutet `netProceeds` nach dem Kanon aus `bitunix-api.js`
- * (`fix-double-fees`) `realizedPNL - funding`. Hier steht bewusst `realizedPNL`
- * selbst, weil die laufende Kachel über `berechneSitzung().realisiertUsd`
- * genau diese Summe zeigt. Der ganze Zweck dieser Änderung ist, dass Kachel
- * und Archiv **dieselbe** Zahl nennen; ein um das Funding verschobener
- * Archivwert wäre der alte Widerspruch in klein. Funding geht deshalb nicht
- * unter, es steht als eigenes Feld daneben und als `fundingUsd` an der
- * Sitzung.
+ * Das ist derselbe Kanon wie im Journal (`bitunixBetraege` in
+ * `bitunix-konten.js`): `realizedPNL` ist das Wallet-Delta, Handelsgebühr und
+ * Funding sind schon drin. Die laufende Kachel zeigt über
+ * `berechneSitzung().realisiertUsd` genau diese Summe, Kachel und Archiv
+ * nennen also **dieselbe** Zahl. Funding steht zusätzlich als eigenes Feld
+ * daneben und als `fundingUsd` an der Sitzung. (Bis 19.12.2026 stand hier,
+ * der Journal-Kanon sei `realizedPNL - funding`: das war der Fehler der
+ * Korrekturroute, nicht die Regel des Imports.)
  */
 export function schnappschussAusPositionen(geschlossen = []) {
     const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)

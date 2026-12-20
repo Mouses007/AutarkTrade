@@ -5,7 +5,8 @@ import { merkeBoersenStatus, loescheBoersenVermerk, fehlerText, nichtEingerichte
 import { setzeBoersenAnker } from './trade-popups.js'
 import { istGewinn } from '../shared/gewinn.js'
 import { umgebungAn } from './umgebung.js'
-import { bitunixUnterkonten, ungueltigeUnterkonten, leseUnterkontoStaende, historieAllerKonten } from './bitunix-konten.js'
+import { bitunixUnterkonten, ungueltigeUnterkonten, leseUnterkontoStaende, historieAllerKonten, markiereUnterkonten, leseUnterkontoKonten, setzeUnterkontoKonto, setzeUnterkontoName, bitunixBetraege, staendeNachImport } from './bitunix-konten.js'
+import { bisNachLauf, bestaetigtRoute } from './scan-stand.js'
 
 // Rohantworten der Börsen enthalten Positionen, Kontostände, PnL und IDs.
 // Standardmässig NICHT ins Log — Logs landen in Container-Ausgaben, Backups und
@@ -88,7 +89,7 @@ export async function bitunixRequest(method, path, apiKey, secretKey, params = {
 
 /**
  * Get historical positions from Bitunix.
- * Returns: symbol, entryPrice, closePrice, maxQty, side (LONG/SHORT), fee, funding, realizedPNL, leverage, ctime, mtime
+ * Returns: symbol, entryPrice, closePrice, maxQty, side (BUY/SELL, gemessen 19.12.2026), fee, funding, realizedPNL, leverage, ctime, mtime
  */
 export async function getHistoryPositions(apiKey, secretKey, options = {}) {
     const params = {}
@@ -109,9 +110,13 @@ export async function getHistoryPositions(apiKey, secretKey, options = {}) {
  * Returns: positionId, symbol, entryPrice, unrealizedPNL, maxQty, side, leverage, markPrice, etc.
  */
 export async function getPendingPositions(apiKey, secretKey, options = {}) {
-    const params = {}
-    if (options.symbol) params.symbol = options.symbol
-    if (options.positionId) params.positionId = options.positionId
+    const { symbol, positionId, includeSubAccounts } = options
+    // Leere Filter weglassen. Ohne `includeSubAccounts` liefert Bitunix nur das
+    // Hauptkonto (bitunix-konten.js).
+    const params = Object.fromEntries(
+        Object.entries({ symbol, positionId, includeSubAccounts: includeSubAccounts ? true : undefined })
+            .filter(([, wert]) => wert)
+    )
 
     return bitunixRequest('GET', '/api/v1/futures/position/get_pending_positions', apiKey, secretKey, params)
 }
@@ -262,6 +267,26 @@ export async function getDecryptedConfig() {
 }
 
 /**
+ * UID des Kontos, dem der Schlüssel gehört: Bitunix trägt sie als
+ * `subAccountId` an jeder Position des Hauptkontos. Je Schlüssel einmal
+ * gefragt und gemerkt; '' = unbekannt (kein Zugang, noch keine Position).
+ */
+const eigeneUidMerker = new Map()
+export async function eigeneKontoUid(config) {
+    if (!config?.apiKey || !config?.secretKey) return ''
+    if (eigeneUidMerker.has(config.apiKey)) return eigeneUidMerker.get(config.apiKey)
+    try {
+        const r = await getHistoryPositions(config.apiKey, config.secretKey, { skip: 0, limit: 1 })
+        const sub = r?.data?.positionList?.[0]?.subAccountId
+        const uid = sub != null && sub !== '' ? String(sub) : ''
+        if (uid) eigeneUidMerker.set(config.apiKey, uid)
+        return uid
+    } catch {
+        return ''
+    }
+}
+
+/**
  * Seitenquelle für `historieAllerKonten`: ein Konto, ein Fenster, eine Seite.
  */
 export function bitunixSeitenquelle(config) {
@@ -307,7 +332,21 @@ export function setupBitunixRoutes(app) {
                 if (falsch.length) {
                     return res.status(400).json({ error: `Unterkonto-UID ungültig: ${falsch.join(', ')} (nur Ziffern)` })
                 }
-                subAccountIds = bitunixUnterkonten(subAccountIds).join(',')
+                // Die UID des Kontos, dem der Schlüssel gehört, ist kein Unterkonto:
+                // seine offenen Positionen trügen sonst die Unterkonto-Kennung und
+                // fehlten im Stand des Hauptkontos (Audit 19.12.2026, M1).
+                const liste = bitunixUnterkonten(subAccountIds)
+                if (liste.length) {
+                    const alt = await getDecryptedConfig()
+                    const eigene = await eigeneKontoUid({
+                        apiKey: apiKey && !apiKey.includes('•') ? apiKey : alt?.apiKey,
+                        secretKey: secretKey && !secretKey.includes('•') ? secretKey : alt?.secretKey,
+                    })
+                    if (eigene && liste.includes(eigene)) {
+                        return res.status(400).json({ error: `${eigene} ist die UID dieses Kontos selbst, kein Unterkonto. Bitte aus dem Feld entfernen.` })
+                    }
+                }
+                subAccountIds = liste.join(',')
             }
 
             const existing = await knex('bitunix_config').where('id', 1).first()
@@ -349,9 +388,14 @@ export function setupBitunixRoutes(app) {
     // realizedPNL faelschlich als gross interpretiert und tradingFee nochmal
     // abgezogen. Dieser Endpoint laedt die echte Bitunix-History und korrigiert
     // jeden DB-Trade per positionId, sodass:
-    //   gross = realizedPNL + |fee|
-    //   net   = realizedPNL - funding   (= gross - (|fee| + funding))
+    //   net        = realizedPNL                     (Wallet-Delta, Funding schon drin)
+    //   gross      = realizedPNL + |fee| − funding
+    //   commission = |fee|                           (Funding separat in fundingFee)
+    // Dieselbe Regel wie im Import (`bitunixBetraege`). Bis 4.4.8 stand hier
+    // net = realizedPNL − funding: ein Lauf hätte jeden Trade mit Funding
+    // verfälscht (Audit 19.12.2026, H3, an 12 Positionen gegen die Fills belegt).
     // Tagesaggregate (pAndL) werden aus den korrigierten Einzeltrades neu berechnet.
+    // `?trocken=1` rechnet nur und schreibt nichts.
     // ============================================================
     app.post('/api/bitunix/fix-double-fees', async (req, res) => {
         try {
@@ -360,6 +404,7 @@ export function setupBitunixRoutes(app) {
                 return res.status(400).json({ error: 'API-Schluessel nicht konfiguriert.' })
             }
             const knex = getKnex()
+            const trocken = req.query.trocken === '1' || req.body?.trocken === true
 
             // 1) Komplette Bitunix-History laden (paginiert)
             const bitMap = new Map()
@@ -396,15 +441,15 @@ export function setupBitunixRoutes(app) {
                     const b = bitMap.get(posId)
                     if (!b) { unmatched++; continue }
 
-                    const realizedPNL = parseFloat(b.realizedPNL || 0)
-                    const tradingFee = Math.abs(parseFloat(b.fee || 0))
-                    const fundingFee = parseFloat(b.funding || 0)
-                    const fee = tradingFee + fundingFee
-                    const newGross = realizedPNL + tradingFee
-                    const newNet = newGross - fee  // = realizedPNL - funding
+                    const { netto: newNet, brutto: newGross, tradingFee, fundingFee } = bitunixBetraege(b)
+                    const fee = tradingFee
                     const oldNet = parseFloat(t.netProceeds || 0)
                     const delta = newNet - oldNet
-                    if (Math.abs(delta) < 0.0001) continue
+                    // Auch ein richtiges Netto mit falscher Aufteilung zählt
+                    // (Funding in der Gebühr, fehlendes Funding-Feld).
+                    const gleich = (x, y) => Math.abs((parseFloat(x) || 0) - y) < 0.0001
+                    if (gleich(t.netProceeds, newNet) && gleich(t.grossProceeds, newGross)
+                        && gleich(t.commission, fee) && gleich(t.fundingFee, fundingFee)) continue
 
                     const isGrossWin = istGewinn(newGross)
                     const isNetWin = istGewinn(newNet)
@@ -437,7 +482,8 @@ export function setupBitunixRoutes(app) {
                     dayChanged = true
                 }
 
-                if (dayChanged) {
+                if (dayChanged && trocken) daysFixed++
+                if (dayChanged && !trocken) {
                     // pAndL Tagesaggregate aus korrigierten Trades neu berechnen
                     let gp = 0, np = 0, gw = 0, gl = 0, nw = 0, nl = 0
                     let gwc = 0, glc = 0, nwc = 0, nlc = 0, fees = 0, tFee = 0, fFee = 0
@@ -478,10 +524,11 @@ export function setupBitunixRoutes(app) {
             }
 
             // 3) Settings-Flag setzen
-            await knex('settings').where('id', 1).update({ feeFixV297Migrated: 1 }).catch(() => {})
+            if (!trocken) await knex('settings').where('id', 1).update({ feeFixV297Migrated: 1 }).catch(() => {})
 
             res.json({
                 ok: true,
+                trocken,
                 bitunixHistoryCount: bitMap.size,
                 daysFixed,
                 tradesFixed,
@@ -530,6 +577,35 @@ export function setupBitunixRoutes(app) {
             res.json(result)
         } catch (error) {
             res.status(500).json({ error: 'Interner Serverfehler' })
+        }
+    })
+
+    // Import mit Datumsbereich: Haupt- UND Unterkonten, alle Seiten. Bis 4.4.8
+    // ging dieser Weg nur über den Proxy oben, also ohne Unterkonten: deren
+    // Trades älter als 30 Tage kamen über keinen Weg ins Journal (Audit Z3).
+    // Antwort in der Form der Börse, damit der Aufrufer sie gleich liest.
+    app.get('/api/bitunix/positions-alle', async (req, res) => {
+        try {
+            const config = await getDecryptedConfig()
+            if (!config || !config.apiKey || !config.secretKey) {
+                return res.status(400).json({ error: 'API key and secret not configured' })
+            }
+            const startTime = Number(req.query.startTime)
+            const endTime = Number(req.query.endTime)
+            if (!Number.isSafeInteger(startTime) || !Number.isSafeInteger(endTime) || startTime <= 0 || endTime < startTime) {
+                return res.status(400).json({ error: 'Zeitraum ungültig' })
+            }
+            const historie = await historieAllerKonten({
+                unterkonten: unterkontenAus(config), holeSeite: bitunixSeitenquelle(config),
+                startJeKonto: () => startTime, endTime, maxSkip: 6000,
+            })
+            for (const f of historie.fehler) console.warn(` -> Import Unterkonto ${f.uid}: ${f.meldung}`)
+            res.json({
+                code: 0, data: { positionList: historie.positionen },
+                ...(historie.fehler.length ? { unterkontoFehler: historie.fehler } : {}),
+            })
+        } catch (error) {
+            res.status(502).json({ error: 'Bitunix API: ' + (error.message || 'unbekannt') })
         }
     })
 
@@ -586,15 +662,31 @@ export function setupBitunixRoutes(app) {
             for (const f of historie.fehler) console.warn(` -> History-Scan Unterkonto ${f.uid}: ${f.meldung}`)
             const allPositions = historie.positionen
 
-            // Update lastHistoryScan
-            await knex('bitunix_config').where('id', 1).update({ lastHistoryScan: endTime })
+            // Der Stand wird NICHT hier fortgeschrieben, sondern erst, wenn der
+            // Browser gespeichert hat (`…/bestaetigt`, siehe scan-stand.js).
+            // Scheiterte ein Unterkonto, bleibt er stehen.
+            const bis = bisNachLauf({ startTime, endTime, vollstaendig: historie.fehler.length === 0 })
 
             console.log(` -> History-Scan: ${allPositions.length} geschlossene Positionen seit ${new Date(startTime).toISOString()}`)
-            res.json({ ok: true, positions: allPositions, count: allPositions.length })
+            res.json({ ok: true, positions: allPositions, count: allPositions.length, bis })
         } catch (error) {
             console.error(' -> Recent closed positions error:', error.message)
             res.json({ ok: false, error: 'Interner Serverfehler', positions: [], count: 0 })
         }
+    })
+
+    bestaetigtRoute(app, '/api/bitunix/recent-closed/bestaetigt', { getKnex, tabelle: 'bitunix_config', spalte: 'lastHistoryScan' })
+
+    // Schnell-Import gespeichert: Importstand des Hauptkontos und der
+    // Unterkonten fortschreiben. Ein gescheitertes Unterkonto behält seinen
+    // Stand, damit der nächste Import es wieder versucht; ausgetragene fallen weg.
+    bestaetigtRoute(app, '/api/bitunix/quick-import/bestaetigt', {
+        getKnex, tabelle: 'bitunix_config', spalte: 'lastApiImport',
+        danach: async (knex, bis, body) => {
+            const config = await knex('bitunix_config').select('subAccountIds', 'subAccountImports').where('id', 1).first()
+            const neu = staendeNachImport(unterkontenAus(config), leseUnterkontoStaende(config?.subAccountImports), body.unterkontoFehler, bis)
+            await knex('bitunix_config').where('id', 1).update({ subAccountImports: JSON.stringify(neu) })
+        },
     })
 
     // Quick API import: fetch, process, and save trades in one call
@@ -633,17 +725,8 @@ export function setupBitunixRoutes(app) {
             })
             const allPositions = historie.positionen
 
-            // Importstände fortschreiben — ein gescheitertes Unterkonto nicht,
-            // damit der nächste Import es wieder versucht. Ausgetragene fallen weg.
-            const neueStaende = {}
-            for (const uid of unterkonten) {
-                if (historie.ok.includes(uid)) neueStaende[uid] = endTime
-                else if (staende[uid]) neueStaende[uid] = staende[uid]
-            }
-            await knex('bitunix_config').where('id', 1).update({
-                lastApiImport: endTime,
-                subAccountImports: JSON.stringify(neueStaende),
-            })
+            // Die Importstände schreibt `…/quick-import/bestaetigt` fort, wenn
+            // der Browser gespeichert hat (scan-stand.js).
             for (const f of historie.fehler) console.warn(` -> Quick-Import Unterkonto ${f.uid}: ${f.meldung}`)
 
             res.json({
@@ -668,7 +751,11 @@ export function setupBitunixRoutes(app) {
                 return res.json(nichtEingerichtet('bitunix'))
             }
 
-            const result = await getPendingPositions(config.apiKey, config.secretKey, {})
+            // Die eigene Konto-UID im Feld ist kein Unterkonto: sonst trügen die
+            // Positionen des Hauptkontos die Kennung und fehlten in seinem Stand.
+            const eigene = await eigeneKontoUid(config)
+            const unterkonten = unterkontenAus(config).filter(uid => uid !== eigene)
+            const result = await getPendingPositions(config.apiKey, config.secretKey, { includeSubAccounts: unterkonten.length > 0 })
 
             // Rohantwort nur auf Wunsch: das Live-Trading-Fenster fragt die
             // Positionen im Sekundentakt ab, und diese Zeile ersäufte damit
@@ -683,7 +770,7 @@ export function setupBitunixRoutes(app) {
 
             // Pending positions API: data is directly an array (unlike history where it's data.positionList)
             const raw = Array.isArray(result.data) ? result.data : (result.data?.positionList || [])
-            const positions = raw.map(normalizeOpenPosition).filter(Boolean)
+            const positions = markiereUnterkonten(raw, unterkonten).map(normalizeOpenPosition).filter(Boolean)
 
             console.log(` -> Bitunix open positions fetched: ${positions.length}`)
             // Gelungener Abruf löscht einen etwaigen Zugangs-Vermerk (schreibt
@@ -796,6 +883,43 @@ export function setupBitunixRoutes(app) {
         }
     })
 
+    // Unterkonten mit Name und Ausgangsstand für den errechneten Kontostand.
+    // Die UID des Kontos, dem der Schlüssel gehört, ist kein Unterkonto: sie
+    // fällt hier heraus, auch wenn sie im Feld steht.
+    const zeileVon = (uid, konten) => ({ uid, name: konten[uid]?.name || '', betrag: konten[uid]?.betrag ?? null, seit: konten[uid]?.seit ?? null })
+    app.get('/api/bitunix/unterkonten', async (req, res) => {
+        try {
+            const config = await getDecryptedConfig()
+            const konten = leseUnterkontoKonten(config?.subAccountKonten)
+            const eigene = await eigeneKontoUid(config)
+            res.json({ ok: true, unterkonten: unterkontenAus(config).filter(uid => uid !== eigene).map(uid => zeileVon(uid, konten)) })
+        } catch (error) {
+            res.status(500).json({ error: fehlerText(error) })
+        }
+    })
+
+    // `betrag`: Ausgangsstand setzen (gilt ab jetzt, ältere Ergebnisse zählen
+    // nicht mehr mit; null entfernt ihn). `name`: Anzeigename.
+    app.put('/api/bitunix/unterkonten/:uid', async (req, res) => {
+        try {
+            const knex = getKnex()
+            const config = await knex('bitunix_config').where('id', 1).first()
+            const uid = String(req.params.uid)
+            if (!unterkontenAus(config).includes(uid)) return res.status(404).json({ error: 'Unterkonto nicht eingetragen' })
+            let konten = leseUnterkontoKonten(config.subAccountKonten)
+            if (req.body && 'name' in req.body) konten = setzeUnterkontoName(konten, uid, req.body.name)
+            if (req.body && 'betrag' in req.body) {
+                const r = setzeUnterkontoKonto(konten, uid, req.body.betrag, Date.now() / 1000)
+                if (r.fehler) return res.status(400).json({ error: 'Betrag ungültig' })
+                konten = r.konten
+            }
+            await knex('bitunix_config').where('id', 1).update({ subAccountKonten: JSON.stringify(konten) })
+            res.json({ ok: true, ...zeileVon(uid, konten) })
+        } catch (error) {
+            res.status(500).json({ error: fehlerText(error) })
+        }
+    })
+
     // Get account balance from Bitunix API
     app.get('/api/bitunix/balance', async (req, res) => {
         try {
@@ -831,9 +955,13 @@ export function setupBitunixRoutes(app) {
             // Dashboard um den Bonusbetrag dauerhaft zu niedrig vs. Wallet.
             // → Bonus separat ausweisen, balance-Feld zaehlt nur echtes Equity.
             const bonus = parseFloat(account.bonus || 0)
-            const balance = available + margin + crossUnrealizedPNL + isolationUnrealizedPNL - bonus
+            // `frozen` ist die Margin offener ORDERS: sie liegt weiter im Wallet.
+            // Ohne sie zeigte das Journal bei einer wartenden Order zu wenig
+            // (gemessen 19.12.2026: 477.38 statt 487.70 bei 10 USDT in Orders).
+            const frozen = parseFloat(account.frozen || 0)
+            const balance = available + margin + frozen + crossUnrealizedPNL + isolationUnrealizedPNL - bonus
 
-            res.json({ ok: true, balance, available, margin, crossUnrealizedPNL, isolationUnrealizedPNL, bonus })
+            res.json({ ok: true, balance, available, margin, frozen, crossUnrealizedPNL, isolationUnrealizedPNL, bonus })
         } catch (error) {
             console.error(' -> Bitunix balance error:', error.message)
             res.status(500).json({ error: 'Interner Serverfehler' })
@@ -857,8 +985,9 @@ export function setupBitunixRoutes(app) {
                     const margin = parseFloat(account.margin || 0)
                     const unrealizedPL = parseFloat(account.crossUnrealizedPNL || 0) + parseFloat(account.isolationUnrealizedPNL || 0)
                     const bonus = parseFloat(account.bonus || 0)
-                    const usd = available + margin + unrealizedPL - bonus
-                    wallets.push({ key: 'futures', label: 'Futures (USDT-M)', usd, fields: { available, margin, unrealizedPL, bonus } })
+                    const frozen = parseFloat(account.frozen || 0)
+                    const usd = available + margin + frozen + unrealizedPL - bonus
+                    wallets.push({ key: 'futures', label: 'Futures (USDT-M)', usd, fields: { available, margin, frozen, unrealizedPL, bonus } })
                 }
             } catch (e) { console.warn(' -> Bitunix overview futures:', e.message) }
 

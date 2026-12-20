@@ -23,11 +23,21 @@ export async function useQuickApiImport(explicitBroker) {
     const broker = explicitBroker || gewaehlteBoerse.value || 'bitunix'
     console.log(` -> Starting quick API import for ${broker}`)
 
-    // 1. Call server endpoint that fetches positions and updates lastApiImport
+    // 1. Positionen vom Server holen. Den Importstand schreibt der Server erst
+    // fort, wenn `bestaetige` das Speichern meldet (server/scan-stand.js): bis
+    // 4.4.8 war er schon weiter, bevor hier gespeichert war (Audit 19.12.2026, Z2).
     const response = await axios.post(`/api/${broker}/quick-import`)
 
     if (!response.data.ok) {
         throw new Error(response.data.error || i18n.global.t('messages.importFailed'))
+    }
+
+    const bestaetige = async () => {
+        const bis = response.data.endTime
+        if (!bis) return
+        const fehlerUids = (response.data.unterkontoFehler || []).map(f => String(f.uid))
+        await axios.post(`/api/${broker}/quick-import/bestaetigt`, { bis, unterkontoFehler: fehlerUids })
+            .catch((e) => logWarn('quick-import', `Importstand nicht bestätigt: ${e.message}`))
     }
 
     const allPositions = response.data.positions || []
@@ -39,6 +49,7 @@ export async function useQuickApiImport(explicitBroker) {
         ? ' ' + i18n.global.t('messages.unterkontoFehler', { uids: unterkontoFehler.map(f => f.uid).join(', ') })
         : ''
     if (allPositions.length === 0) {
+        await bestaetige()
         return { success: true, message: i18n.global.t('messages.noNewPositions') + zusatz, count: 0 }
     }
 
@@ -110,6 +121,7 @@ export async function useQuickApiImport(explicitBroker) {
     }
 
     if (newPositions.length === 0) {
+        await bestaetige()
         return { success: true, message: i18n.global.t('messages.allTradesImported') + zusatz, count: 0 }
     }
 
@@ -236,6 +248,8 @@ export async function useQuickApiImport(explicitBroker) {
         }
         savedCount += dayTrades.length
     }
+    // Alles gespeichert (ein Fehler oben wirft und lässt den Stand stehen)
+    await bestaetige()
 
     // 6. Ensure broker account exists in settings
     if (appEinstellungen.value && appEinstellungen.value.accounts) {

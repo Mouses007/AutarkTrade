@@ -86,6 +86,20 @@ console.log('Coin-M-Bot, der in der Coin statt in USDT im Journal steht (echter 
     p('danach nichts mehr zu tun für diese Zeile', (await knex('trades').where('id', id).first()).trades === vorher3)
 }
 
+// Coin-M: liquidierter Bot (Marge wirklich 0) gegen «nicht gemessen»
+{
+    const { normalizeBotOrder } = await import('./pionex-api.js')
+    const roh = (zusatz) => ({ buOrderId: 'x1', buOrderType: 'futures_grid', base: 'USDT.PERP', quote: 'SOL', buOrderData: { cateType: 'FUTURE_GRID_COIN_MARGINED', investCoin: 'SOL', quoteInvestment: '2', extraMargin: '0', marginBalance: '0', initQuotePrice: '115.71', closedQuotePrice: '117.12', ...zusatz } })
+    const liq = normalizeBotOrder(roh({ reasonBy: 'force_liquidation' }))
+    const offenGelassen = normalizeBotOrder(roh({ reasonBy: 'user' }))
+    const normal = normalizeBotOrder(roh({ reasonBy: 'user', marginBalance: '2.1' }))
+    const nahe = (x, y) => Math.abs(x - y) < 1e-6
+    const pruefe = (name, gut) => { if (gut) { ok++; console.log(`  ✓ ${name}`) } else { fehl++; console.log(`  ✗ ${name}`) } }
+    pruefe('liquidierter Coin-M-Bot: der Einsatz ist weg (−2 × 115.71)', nahe(liq.pnlUsdt, -231.42))
+    pruefe('Marge 0 ohne Liquidation bleibt «nicht gemessen» (0)', offenGelassen.pnlUsdt === 0)
+    pruefe('mit Marge unverändert: 2.1 × 117.12 − 2 × 115.71', nahe(normal.pnlUsdt, 2.1 * 117.12 - 231.42))
+}
+
 await knex.destroy()
 console.log(`\n${ok} bestanden, ${fehl} fehlgeschlagen`)
 process.exit(fehl ? 1 : 0)

@@ -10,6 +10,8 @@ import Abschnitt from '../gemeinsam/Abschnitt.vue'
 import Feld from '../gemeinsam/Feld.vue'
 import Knopf from '@/components/basis/Knopf.vue'
 import { pruefeZahl } from '@/utils/zahlEingabe.js'
+import { nettoHauptkonto, offenVerbuchtSumme } from '../../../../shared/kontostand.js'
+import { incomingPositions } from '@/stores/journal/offenePositionen.js'
 
 const { t } = useI18n()
 
@@ -46,16 +48,12 @@ async function loadBalanceFromApi() {
 
         // 2. Calculate all-time net P&L for this broker
         const trades = await dbFind('trades', { equalTo: { broker }, limit: 100000 })
-        let totalNetPnL = 0
-        for (const day of trades) {
-            if (day.pAndL && typeof day.pAndL === 'object') {
-                const np = Number(day.pAndL.netProceeds)
-                if (Number.isFinite(np)) totalNetPnL += np
-            }
-        }
+        // ohne Unterkonto-Trades: die liegen in einem anderen Wallet
+        const totalNetPnL = nettoHauptkonto(trades)
 
         // 3. Start-Einzahlung = realized equity - alle Journal-P&L
-        const calculatedStart = realizedEquity - totalNetPnL
+        // ohne das, was offene Positionen dem Wallet schon belastet haben (Gebühr, Funding)
+        const calculatedStart = realizedEquity - totalNetPnL - offenVerbuchtSumme(incomingPositions, broker)
         startBalance.value = Math.round(calculatedStart * 100) / 100
 
         const bonus = Number(response.data.bonus) || 0

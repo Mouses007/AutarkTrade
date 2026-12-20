@@ -30,6 +30,8 @@ import dayjs from '../utils/journal/zeit.js'
 import { dbFind, dbUpdateSettings } from '../utils/db.js'
 import { gewaehlteBoerse } from './filters.js'
 import { appEinstellungen } from './app/rahmen.js'
+import { nettoHauptkonto, offenVerbuchtSumme } from '../../shared/kontostand.js'
+import { incomingPositions } from './journal/offenePositionen.js'
 
 // Per-Broker-Cache: { bitunix: { totalNet, totalVol, vol30d, ts }, bitget: {...} }
 const cache = reactive({})
@@ -42,6 +44,8 @@ function getCurrentBroker() {
 export const allTimeNetPnL = computed(() => cache[getCurrentBroker()]?.totalNet ?? 0)
 export const allTimeVolume = computed(() => cache[getCurrentBroker()]?.totalVol ?? 0)
 export const last30dVolume = computed(() => cache[getCurrentBroker()]?.vol30d ?? 0)
+/** Ergebnisse der Bitunix-Unterkonten: `{uid: [[Schlusszeit s, netto], …]}`. */
+export const unterkontoErgebnisse = computed(() => cache[getCurrentBroker()]?.unterkonten ?? {})
 
 /**
  * Aktueller Futures-Bonus (Bitunix Promo-/Referral-Bonus), der im Broker-
@@ -83,6 +87,9 @@ export async function refreshAccountBalance({ broker, force = false } = {}) {
             let totalVol = 0
             let vol30d = 0
             const cutoff30d = dayjs().subtract(30, 'day').unix()
+            // Trades eines Unterkontos liegen in einem anderen Wallet: sie zählen
+            // nicht zum Stand des Hauptkontos und werden je UID gesammelt.
+            const unterkonten = {}
 
             for (const day of allTrades) {
                 if (day.pAndL && typeof day.pAndL === 'object') {
@@ -91,6 +98,13 @@ export async function refreshAccountBalance({ broker, force = false } = {}) {
                 }
                 if (day.trades && Array.isArray(day.trades)) {
                     for (const trade of day.trades) {
+                        if (trade.unterkonto) {
+                            const netto = Number(trade.netProceeds)
+                            if (Number.isFinite(netto)) {
+                                totalNet -= netto
+                                ;(unterkonten[trade.unterkonto] ||= []).push([Number(trade.exitTime) || day.dateUnix, netto])
+                            }
+                        }
                         // Bot-Trades (Grid): buyQuantity hält bereits das kumulierte
                         // USDT-Volumen (totalVolume) → NICHT mit Preis multiplizieren,
                         // sonst explodiert das Volumen (Mrd.). Reguläre Trades: qty×Preis.
@@ -126,7 +140,7 @@ export async function refreshAccountBalance({ broker, force = false } = {}) {
                 }
             } catch (_) { /* offline → Bonus bleibt unveraendert */ }
 
-            cache[b] = { totalNet, totalVol, vol30d, bonus, ts: Date.now() }
+            cache[b] = { totalNet, totalVol, vol30d, bonus, unterkonten, ts: Date.now() }
         } finally {
             loading.value = false
             inflight.delete(b)
@@ -176,15 +190,12 @@ export async function syncStartBalanceFromBroker() {
         const realizedEquity = apiBalance - unrealized
 
         const trades = await dbFind('trades', { equalTo: { broker }, limit: 100000 })
-        let totalNet = 0
-        for (const day of trades) {
-            if (day.pAndL && typeof day.pAndL === 'object') {
-                const np = Number(day.pAndL.netProceeds)
-                if (Number.isFinite(np)) totalNet += np
-            }
-        }
+        // Wie in refreshAccountBalance: Unterkonto-Trades liegen in einem anderen Wallet
+        const totalNet = nettoHauptkonto(trades)
 
-        const calculatedStart = Math.round((realizedEquity - totalNet) * 100) / 100
+        // Gebühr und Funding offener Positionen fehlen dem Wallet schon, das
+        // Journal bucht sie erst beim Schliessen: nicht in den Startwert.
+        const calculatedStart = Math.round((realizedEquity - totalNet - offenVerbuchtSumme(incomingPositions, broker)) * 100) / 100
         const existing = appEinstellungen.value?.balances || {}
         const balances = { ...existing, [broker]: { start: calculatedStart } }
         await dbUpdateSettings({ balances, startBalance: calculatedStart })

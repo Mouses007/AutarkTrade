@@ -12,7 +12,8 @@ import { anzeigeWaehrung, normWaehrung } from './waehrung.js'
 import { ohneSeitenZeilen } from './ai-task-config.js'
 import { felderBeimAnlegen, felderBeimSchliessen, baselineBeimEinschalten, setzeBoersenAnker } from './trade-popups.js'
 import { leseTage, tageText } from '../shared/news-tage.js'
-import { bitunixUnterkonten } from './bitunix-konten.js'
+import { bitunixUnterkonten, ungueltigeUnterkonten } from './bitunix-konten.js'
+import { eigeneKontoUid, getDecryptedConfig } from './bitunix-api.js'
 
 const VALID_TABLES = [
     'trades', 'diaries', 'screenshots', 'satisfactions', 'tags', 'notes', 'excursions',
@@ -482,10 +483,27 @@ export function registriereApiRouten(app) {
                 updateData.secretKey = req.body.secretKey ? encrypt(req.body.secretKey) : ''
             }
             // Allow updating other safe fields
-            if (req.body.lastHistoryScan !== undefined) updateData.lastHistoryScan = req.body.lastHistoryScan
-            if (req.body.lastApiImport !== undefined) updateData.lastApiImport = req.body.lastApiImport
+            // Dieselben Prüfungen wie in POST /api/bitunix/config (Audit 19.12.2026, Z5)
+            for (const feld of ['lastHistoryScan', 'lastApiImport']) {
+                if (req.body[feld] === undefined) continue
+                const n = Number(req.body[feld])
+                if (!Number.isSafeInteger(n) || n < 0) return res.status(400).json({ error: `${feld} ungültig` })
+                updateData[feld] = n
+            }
             if (req.body.apiImportStartDate !== undefined) updateData.apiImportStartDate = req.body.apiImportStartDate
-            if (req.body.subAccountIds !== undefined) updateData.subAccountIds = bitunixUnterkonten(req.body.subAccountIds).join(',')
+            if (req.body.subAccountIds !== undefined) {
+                // Erst die Form, dann die eigene UID: beides weist die Eingabe ab
+                const eingabe = req.body.subAccountIds
+                const liste = bitunixUnterkonten(eingabe)
+                const falsch = ungueltigeUnterkonten(eingabe)
+                let ablehnung = falsch.length ? `Unterkonto-UID ungültig: ${falsch.join(', ')} (nur Ziffern)` : ''
+                if (!ablehnung && liste.length) {
+                    const eigene = await eigeneKontoUid(await getDecryptedConfig())
+                    if (eigene && liste.includes(eigene)) ablehnung = `${eigene} ist die UID dieses Kontos selbst, kein Unterkonto.`
+                }
+                if (ablehnung) return res.status(400).json({ error: ablehnung })
+                updateData.subAccountIds = liste.join(',')
+            }
 
             await knex('bitunix_config').where('id', 1).update(updateData)
             if (req.body.apiKey && !String(req.body.apiKey).includes('•')) await setzeBoersenAnker('bitunix')

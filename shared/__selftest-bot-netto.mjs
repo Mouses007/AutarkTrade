@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { nettoAusMarge, nettoAusGewinn, brauchtNettoKorrektur, tradeNettoKorrigiert, tagNettoKorrigiert, istSpotBot, botIdAusTradeId, tradeAusPionex, tagAusPionex, brauchtPionexAbgleich, investitionHeute, realisiertLaufend } from './botNetto.js'
+import { nettoAusMarge, nettoAusGewinn, brauchtNettoKorrektur, tradeNettoKorrigiert, tagNettoKorrigiert, istSpotBot, botIdAusTradeId, tradeAusPionex, tagAusPionex, brauchtPionexAbgleich, investitionHeute, realisiertLaufend, brauchtPnlUsdtPruefung, tradePnlUsdtAbgleich, PNL_USDT_STAND } from './botNetto.js'
+import { tradeInUsdt } from './coinM.js'
 
 let ok = 0, fehl = 0
 const p = (name, bed, zusatz = '') => {
@@ -90,6 +91,31 @@ console.log('Laufender Bot: nachgelegte Investition ist kein Gewinn (Widget und 
     p('ohne quoteInvestment bleibt usdtInvestment der Rückfall', investitionHeute({ usdtInvestment: '9.2' }) === 9.2 && investitionHeute({ initUsdtInvestment: '7' }) === 7)
     p('Coin-M: quoteInvestment in der Coin, Rückfall initQuoteInvestment', investitionHeute({ quoteInvestment: '1.5', usdtInvestment: '200' }, true) === 1.5 && investitionHeute({ initQuoteInvestment: '2' }, true) === 2)
     p('ohne Marge → null', realisiertLaufend({ quoteInvestment: '10' }) === null && realisiertLaufend(null) === null)
+}
+
+console.log('Coin-M: USDT-Wert der alten Formel (Audit 19.12.2026, H4)')
+{
+    // Bot in SOL: +0,0456 SOL Ergebnis, alte Formel zählte die nachgelegte Marge als Gewinn
+    const roh = { id: 't1_0_B1', symbol: 'SOLUSD', category: 'bot', botType: 'grid', coinM: true, marginCoin: 'SOL', buyQuantity: 1,
+        netProceeds: 0.0456, grossProceeds: 0.05, tradingFee: 0.004, commission: 0.004, fundingFee: -0.0004, pnlUsdt: 851.58, quoteCloseP: 84.6 }
+    const alt = tradeInUsdt(roh)
+    p('Ausgang: alter Wert im Netto', nahe(alt.netProceeds, 851.58) && alt.einheitUsdt === true)
+    p('…braucht die Prüfung', brauchtPnlUsdtPruefung(alt))
+    const neu = tradePnlUsdtAbgleich(alt, { coinM: true, pnlUsdt: 3.86, quoteCloseP: 84.6 })
+    p('Netto = heutige Formel', nahe(neu.netProceeds, 3.86) && nahe(neu.pnlUsdt, 3.86))
+    p('Brutto − Gebühr + Funding = Netto', nahe(neu.grossProceeds - neu.commission + neu.fundingFee, neu.netProceeds))
+    p('Gebühr und Funding aus den Coin-Werten', nahe(neu.commission, 0.004 * 84.6) && nahe(neu.fundingFee, -0.0004 * 84.6))
+    p('Coin-Werte unverändert', neu.netCoin === 0.0456 && neu.grossCoin === 0.05 && neu.feeCoin === 0.004)
+    p('alter Wert bleibt für die Rücknahme', nahe(neu.pnlUsdtAlt, 851.58) && neu.pnlUsdtStand === PNL_USDT_STAND)
+    p('Gewinnzähler folgen dem neuen Netto', neu.netWinsCount === 1 && nahe(neu.netWins, 3.86))
+    p('zweiter Lauf ändert nichts', tradePnlUsdtAbgleich(neu, { coinM: true, pnlUsdt: 99 }) === neu && !brauchtPnlUsdtPruefung(neu))
+    const gleich = tradePnlUsdtAbgleich(alt, { coinM: true, pnlUsdt: 851.581 })
+    p('gleicher Wert: nur die Marke', nahe(gleich.netProceeds, 851.58) && gleich.pnlUsdtAlt === undefined && gleich.pnlUsdtStand === PNL_USDT_STAND)
+    p('Pionex kennt den Bot nicht mehr: nichts ändern', tradePnlUsdtAbgleich(alt, null).netProceeds === alt.netProceeds && tradePnlUsdtAbgleich(alt, null).pnlUsdtStand === 'unbekannt')
+    p('pnlUsdt 0 bei Coin-Ergebnis ≠ 0 gilt als nicht gemessen', tradePnlUsdtAbgleich(alt, { pnlUsdt: 0 }).netProceeds === alt.netProceeds)
+    p('USDT-Bot und Spot-Grid brauchen sie nicht', !brauchtPnlUsdtPruefung({ category: 'bot', botType: 'grid', einheitUsdt: true }) && !brauchtPnlUsdtPruefung({ category: 'bot', botType: 'spot_grid', coinM: true, einheitUsdt: true }))
+    const tag = tagAusPionex({ trades: [{ ...alt, nettoAusPionex: true, coinMGeprueft: true }], executions: [] }, new Map(), new Map([['B1', { coinM: true, pnlUsdt: 3.86, quoteCloseP: 84.6 }]]))
+    p('Tageszeile: geändert, Tagessumme folgt', tag.geaendert && nahe(tag.pAndL.netProceeds, 3.86))
 }
 
 console.log(`\n${ok} bestanden, ${fehl} fehlgeschlagen`)
