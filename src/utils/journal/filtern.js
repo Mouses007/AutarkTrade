@@ -34,9 +34,15 @@ export function baueNachschlag({ tagZeilen = [], tagesZufriedenheit = [], tradeZ
         tagName: new Map(),
     }
     for (const z of tagZeilen) {
-        if (z.tradeId != null) n.tagsJeTrade.set(String(z.tradeId), alsListe(z.tags))
-        // auch Trade-Zeilen landen hier unter ihrem dateUnix — so gewollt (§4.1)
-        if (z.dateUnix != null) n.tagesTags.set(String(z.dateUnix), alsListe(z.tags))
+        // Tages-Tag ist eine Zeile nur ohne `tradeId` oder mit der Tageszahl als
+        // `tradeId` (Altdaten, f3-tags.md §2.2). Trade-Zeilen tragen in der
+        // Produktion `dateUnix = td` (Playbook, Incoming) und dürfen NICHT als
+        // Tages-Tag gelten — sonst erbt jeder Trade des Tages ihre Tags
+        // (Gegenaudit 13.1).
+        const tradeId = z.tradeId == null ? '' : String(z.tradeId)
+        const tagesZeile = tradeId === '' || (z.dateUnix != null && tradeId === String(z.dateUnix))
+        if (!tagesZeile) n.tagsJeTrade.set(tradeId, alsListe(z.tags))
+        else if (z.dateUnix != null) n.tagesTags.set(String(z.dateUnix), alsListe(z.tags))
     }
     for (const z of tagesZufriedenheit) n.tagesZufriedenheit.set(String(z.dateUnix), z.satisfaction)
     for (const z of tradeZufriedenheit) n.tradeZufriedenheit.set(String(z.tradeId), z.satisfaction)
@@ -69,9 +75,12 @@ export function erstelleFilter({ boerse, kategorie, bereich, richtungen, konten,
     const auswahl = new Set(gewaehlteTags || [])
     const ohneTagGewaehlt = auswahl.has(OHNE_TAG)
 
-    // Eine Tag-Quelle passt, wenn sie einen gewählten Tag trägt — oder leer
-    // ist und „ohne Tag" gewählt wurde. Zwei Quellen, ODER (§7.10).
-    const quellePasst = (liste) => (liste.length > 0 ? liste.some(id => auswahl.has(id)) : ohneTagGewaehlt)
+    // Zwei Quellen, Trade-Tags und Tages-Tags (§7.10): ein Trade passt, wenn
+    // eine davon einen gewählten Tag trägt; „ohne Tag" passt nur, wenn BEIDE
+    // leer sind (Gegenaudit 13.1).
+    const tagsPassen = (eigene, tages) => (eigene.length === 0 && tages.length === 0
+        ? ohneTagGewaehlt
+        : eigene.some(id => auswahl.has(id)) || tages.some(id => auswahl.has(id)))
 
     return function passtFilter(t, n) {
         if (boerse && t.broker !== boerse) return false
@@ -92,8 +101,7 @@ export function erstelleFilter({ boerse, kategorie, bereich, richtungen, konten,
         if (!(kat === 'bot' || ohneKonten || konten.includes(t.account) || t.account === boerse)) return false
 
         if (istBot(t) || istAgent(t)) return true
-        return quellePasst(n.tagsJeTrade.get(String(t.id)) || [])
-            || quellePasst(n.tagesTags.get(String(t.td)) || [])
+        return tagsPassen(n.tagsJeTrade.get(String(t.id)) || [], n.tagesTags.get(String(t.td)) || [])
     }
 }
 

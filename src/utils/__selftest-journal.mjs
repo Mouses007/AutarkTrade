@@ -598,6 +598,62 @@ appEinstellungen.value = { ...appEinstellungen.value, modusAktienAn: 0 }
 ergebnis.anlageklasse.schalterAus = await nachKlasse('aktien', STAMM)
 klassen.gewaehlteAnlageklasse.value = ''
 
+// --- 7. Tag-Zeilen im Format der Produktion (Gegenaudit CL-13-1/13.1) --------
+// Die Teile 2–3 schreiben Trade-Tags mit `dateUnix = entryTime` und Tages-Tags
+// mit leerer `tradeId` — so schreibt die Produktion nicht. Playbook und
+// Incoming setzen `dateUnix = td` (den Handelstag); alte Tages-Tags tragen
+// `tradeId = String(dateUnix)` (f3-tags.md §2.2). Ein eigener Tag mit drei
+// Trades: A (+20, «LSOB»), B (−100, je nach Fall ohne Tag oder «FOMO»),
+// C (+5, nie getaggt). Die Tag-Tabelle wird je Fall ersetzt und danach
+// zurückgestellt; Teil 7 läuft zuletzt, damit 1–6 unberührt bleiben.
+const TAG_FORMAT = {}
+{
+    const d = globalThis.__journalDaten
+    const td = ms('2026-05-06T00:00:00Z') / 1000
+    const baue = (k, netPL, start) => quick.buildTradeObj({ id: `t${td}_${k}_9100${k}`, broker: 'bitunix', td, side: 'B', quantity: 1,
+        entryTime: td + start, exitTime: td + start + 600, entryPrice: 100, exitPrice: 100 + netPL, symbol: 'BTCUSDT',
+        grossPL: netPL, netPL, fee: 0, tradingFee: 0, fundingFee: 0, isGrossWin: netPL > 0, isNetWin: netPL > 0 })
+    const [A, B, C] = [baue(0, 20, 3600), baue(1, -100, 7200), baue(2, 5, 10800)]
+    d.trades.push({ objectId: '9100', date: '2026-05-06', dateUnix: td, broker: 'bitunix', trades: [A, B, C],
+        executions: [A, B, C].map(t => ({ ...t, trade: t.id })), blotter: [], pAndL: {}, openPositions: false })
+    TAG_FORMAT.ids = { A: A.id, B: B.id, C: C.id }
+
+    const zA = { tradeId: A.id, dateUnix: td, tags: ['tag_1'] }
+    const zB = { tradeId: B.id, dateUnix: td, tags: ['tag_4'] }
+    const zAlt = { tradeId: String(td), dateUnix: td, tags: ['tag_1'] }
+    const FAELLE = {
+        nurA: [zA],
+        aDannB: [zA, zB],
+        bDannA: [zB, zA],
+        altTagestag: [zAlt],
+    }
+    const AUSWAHL = { lsob: ['tag_1'], fomo: ['tag_4'], ohneTag: ['t000t'], standard: ALLE_TAGS }
+    const name = (id) => Object.keys(TAG_FORMAT.ids).find(k => TAG_FORMAT.ids[k] === id) || id
+    const vorher = d.tags
+    for (const [fall, zeilen] of Object.entries(FAELLE)) {
+        d.tags = zeilen.map((z, i) => ({ objectId: String(9200 + i), ...z }))
+        TAG_FORMAT[fall] = {}
+        for (const [auswahl, tags] of Object.entries(AUSWAHL)) {
+            stelleEin({ zeitraum: { start: td, end: td + 86400 }, tags })
+            await Promise.all([tage.ladeExkursionen(), tage.ladeZufriedenheit(), tage.ladeTags()])
+            await tage.ladeVerfuegbareTags()
+            await kern.filtereTrades()
+            await kern.summiereTrades()
+            await kern.gruppiereTrades()
+            const flach = sauber(st.gefilterteTradesFlach)
+            TAG_FORMAT[fall][auswahl] = {
+                trades: flach.map(t => name(t.id)).sort(),
+                netto: sauber(st.totals).netProceeds ?? 0,
+                tags: Object.fromEntries(flach.map(t => [name(t.id), (t.tags || []).map(x => x.id)]).sort()),
+                gruppeTags: Object.fromEntries(Object.entries(sauber(st.groups.tags || {})).sort()
+                    .map(([id, liste]) => [id, liste.map(t => name(t.id)).sort()])),
+            }
+        }
+    }
+    d.tags = vorher
+}
+ergebnis.tagFormate = TAG_FORMAT
+
 console.log = stilleLog
 
 // ---------------------------------------------------------------------------
@@ -647,6 +703,27 @@ pruefe('Kalender hat Monatsdaten', Object.keys(ergebnis.kalender.maerz.kalenderD
     pruefe('Unterkonto-Trade trägt seine UID, Hauptkonto-Trade kein Feld',
         sub.unterkonto === '4711' && !('unterkonto' in haupt) && sub.netProceeds === haupt.netProceeds)
 }
+{
+    // Teil 7: Tag-Zeilen im Format der Produktion (Gegenaudit 13.1)
+    const f = ergebnis.tagFormate
+    const zeige = (x) => JSON.stringify(x)
+    for (const fall of ['nurA', 'aDannB', 'bDannA']) {
+        pruefe(`Tag-Format ${fall}: Filter «LSOB» trifft nur A (+20)`, zeige(f[fall].lsob.trades) === '["A"]' && f[fall].lsob.netto === 20, zeige(f[fall].lsob))
+        pruefe(`Tag-Format ${fall}: Standardauswahl hängt B/C keine fremden Tags an`,
+            zeige(f[fall].standard.tags.A) === '["tag_1"]' && zeige(f[fall].standard.tags.B) === (fall === 'nurA' ? '[]' : '["tag_4"]')
+            && zeige(f[fall].standard.tags.C) === '[]' && zeige(f[fall].standard.gruppeTags.tag_1) === '["A"]', zeige(f[fall].standard))
+    }
+    pruefe('Tag-Format nurA: «ohne Tag» liefert B und C', zeige(f.nurA.ohneTag.trades) === '["B","C"]', zeige(f.nurA.ohneTag))
+    for (const fall of ['aDannB', 'bDannA']) {
+        pruefe(`Tag-Format ${fall}: Filter «FOMO» trifft nur B (−100)`, zeige(f[fall].fomo.trades) === '["B"]' && f[fall].fomo.netto === -100, zeige(f[fall].fomo))
+        pruefe(`Tag-Format ${fall}: «ohne Tag» liefert nur C`, zeige(f[fall].ohneTag.trades) === '["C"]', zeige(f[fall].ohneTag))
+    }
+    pruefe('Tag-Format: Ladereihenfolge ändert nichts', zeige(f.aDannB) === zeige(f.bDannA))
+    pruefe('Alter Tages-Tag (tradeId = String(td)) erreicht alle Trades des Tages',
+        zeige(f.altTagestag.lsob.trades) === '["A","B","C"]' && f.altTagestag.lsob.netto === -75
+        && zeige(f.altTagestag.standard.tags) === '{"A":["tag_1"],"B":["tag_1"],"C":["tag_1"]}', zeige(f.altTagestag.lsob))
+    pruefe('Alter Tages-Tag: «ohne Tag» trifft keinen Trade des Tages', zeige(f.altTagestag.ohneTag.trades) === '[]', zeige(f.altTagestag.ohneTag))
+}
 
 if (SCHREIBEN) {
     mkdirSync(dirname(GOLDEN), { recursive: true })
@@ -665,6 +742,7 @@ if (SCHREIBEN) {
             ['Tagesansicht', 'tagesansicht'],
             ...['maerz', 'oktober', 'maerzUSA'].map(n => [`Kalender „${n}"`, `kalender.${n}`]),
             ['Anlageklasse: Import-Vermerk und Filter', 'anlageklasse'],
+            ['Tag-Zeilen im Format der Produktion', 'tagFormate'],
         ]
         const hole = (o, pfad) => pfad.split('.').reduce((x, k) => x?.[k], o)
         for (const [name, pfad] of teile) {
