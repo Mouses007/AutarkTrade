@@ -270,15 +270,29 @@ export async function baueExport() {
     const dbConfig = loadDbConfig()
     const tables = {}
 
-    for (const table of BACKUP_TABLES) {
-        try {
-            const hasTable = await knex.schema.hasTable(table)
-            if (hasTable) {
-                tables[table] = await knex(table).select('*')
+    /*
+     * Ein Stand, keine Lücken (Gegenaudit O3): Bis 21.12.2026 las jede Tabelle für
+     * sich, und ein Lesefehler liess sie mit einer Konsolenwarnung still aus der
+     * Sicherung fallen — die tägliche Datei ersetzte die gute vom Vortag, nach 14
+     * Tagen gab es keine Sicherung mit der Tabelle mehr. Jetzt liest der Export in
+     * EINER Lesetransaktion (PostgreSQL: repeatable read = ein Schnappschuss), und
+     * ein Lesefehler bricht ab; nur eine fehlende Tabelle wird übersprungen.
+     */
+    const pg = knex.client.config.client === 'pg'
+    const trx = await knex.transaction(pg ? { isolationLevel: 'repeatable read', readOnly: true } : undefined)
+    try {
+        for (const table of BACKUP_TABLES) {
+            if (!(await trx.schema.hasTable(table))) continue
+            try {
+                tables[table] = await trx(table).select('*')
+            } catch (e) {
+                throw new Error(`Backup: Tabelle "${table}" nicht lesbar — Export abgebrochen: ${e.message}`)
             }
-        } catch (e) {
-            console.warn(`Backup: Tabelle "${table}" übersprungen:`, e.message)
         }
+        await trx.commit()
+    } catch (e) {
+        await trx.rollback().catch(() => {})
+        throw e
     }
 
     // Sensitive Felder redaktieren

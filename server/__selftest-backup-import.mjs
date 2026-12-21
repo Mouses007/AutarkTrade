@@ -23,7 +23,7 @@ delete process.env.AT_TESTBETRIEB
 
 const express = (await import('express')).default
 const { initDb, getKnex } = await import('./database.js')
-const { setupBackupRoutes, pruefeImportTabellen, wirdGeleert, leseSicherungsDatei } = await import('./backup-api.js')
+const { setupBackupRoutes, pruefeImportTabellen, wirdGeleert, leseSicherungsDatei, baueExport } = await import('./backup-api.js')
 
 let bestanden = 0
 let fehlgeschlagen = 0
@@ -91,6 +91,16 @@ try {
     const kaputt = await roh(Buffer.from('kein json'))
     check('Datei-Route: unlesbare Datei → 400', kaputt.status === 400)
     check('…Bestand bleibt', (await anzahl()) === 2)
+
+    // O3: Export liest in einer Transaktion und bricht bei einem Lesefehler ab
+    const gut = await baueExport()
+    check('Export enthält die Trades', Array.isArray(gut.tables.trades) && gut.tables.trades.length === 2)
+    await knex.raw("ALTER TABLE trades ADD COLUMN kaputt TEXT GENERATED ALWAYS AS (json_extract(date, '$.a')) VIRTUAL")
+    let exportFehler = null
+    try { await baueExport() } catch (e) { exportFehler = e }
+    check('Lesefehler bricht den Export ab statt die Tabelle wegzulassen', /trades/.test(exportFehler?.message || ''), exportFehler?.message || 'kein Fehler')
+    await knex.raw('ALTER TABLE trades DROP COLUMN kaputt')
+    check('danach wieder vollständig', (await baueExport()).tables.trades?.length === 2)
 
     // CL-19-1: fehlt die Zeile, legt der nächste Start sie wieder an
     // (eigener Prozess, denn `initDb` läuft je Prozess nur einmal)

@@ -156,8 +156,6 @@ async function importDb() {
             // und .json.gz wird dort entpackt (Gegenaudit O7)
             const res = await axios.post('/api/db-import/datei', file, {
                 headers: { 'Content-Type': 'application/octet-stream' },
-                maxContentLength: Infinity,
-                maxBodyLength: Infinity,
             })
             if (res.data.ok) {
                 const counts = Object.entries(res.data.imported).map(([t, n]) => `${t}: ${n}`).join(', ')
