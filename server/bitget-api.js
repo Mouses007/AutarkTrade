@@ -279,7 +279,7 @@ export async function testConnection(apiKey, secretKey, passphrase) {
  * Bitget uses: holdSide, openAvgPrice, total, unrealizedPL, liquidationPrice, etc.
  * We normalize to: positionId, symbol, side, entryPrice, qty, unrealizedPNL, markPrice, leverage
  */
-function normalizeOpenPosition(p) {
+export function normalizeOpenPosition(p) {
     if (!p) return null
 
     // Bitget holdSide: 'long' or 'short' → normalize to 'LONG'/'SHORT'
@@ -315,7 +315,9 @@ function normalizeOpenPosition(p) {
         maxQty: p.total ?? p.available ?? 0,
         unrealizedPNL: p.unrealizedPL ?? 0,
         liqPrice: p.liquidationPrice ?? 0,
-        markPrice: p.markPrice ?? p.liquidationPrice ?? 0,
+        markPrice: p.markPrice ?? 0,   // kein Rückfall auf den Liquidationspreis (Gegenaudit 02.1)
+        // Bitget v2 all-position führt die Marge als marginSize (Gegenaudit CL-02-1)
+        margin: parseFloat(p.marginSize ?? p.margin ?? 0),
         ctime: p.cTime ?? p.ctime ?? '',
         mtime: p.uTime ?? p.utime ?? ''
     }
@@ -343,7 +345,7 @@ function normalizeOpenPosition(p) {
  * `leverage` wird bewusst NICHT ergaenzt — `history-position` liefert es nicht,
  * und eine erfundene 0 waere schlechter als eine fehlende Angabe.
  */
-function normalizeClosedPosition(p) {
+export function normalizeClosedPosition(p) {
     return {
         ...p,
         ctime: p.ctime ?? p.cTime ?? '',
@@ -684,7 +686,8 @@ export function setupBitgetRoutes(app) {
             if (pos) {
                 console.log(` -> Bitget history position ${pos.symbol}: side=${pos.holdSide}, openAvgPrice=${pos.openAvgPrice}, closeAvgPrice=${pos.closeAvgPrice}, pnl=${pos.pnl}`)
             }
-            res.json({ ok: true, position: pos })
+            // Gegenaudit 02.2: wie recent-closed normalisiert — sonst las das Frontend ctime (Eröffnung) als Schluss
+            res.json({ ok: true, position: pos ? normalizeClosedPosition(pos) : null })
         } catch (error) {
             res.status(500).json({ error: 'Interner Serverfehler' })
         }

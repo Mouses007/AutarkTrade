@@ -698,7 +698,7 @@ function getTradeDurationMinutes(pos) {
     if (!hd) return null
     if (typeof hd === 'string') { try { hd = JSON.parse(hd) } catch { return null } }
     const openTime = parseInt(hd.ctime || hd.cTime || 0)
-    const closeTime = parseInt(hd.mtime || hd.uTime || 0)
+    const closeTime = parseInt(hd.mtime || hd.uTime || hd.utime || 0)
     if (!openTime || !closeTime || closeTime <= openTime) return null
     return (closeTime - openTime) / (1000 * 60)
 }
@@ -1510,14 +1510,16 @@ function getPositionDate(pos) {
                             | <span class="at-warn">TP: {{ getTpSlForPosition(pos.positionId).tp }}</span>
                         </template>
                         <!-- Bots: echte Liquidation + Investment in Margin-Münze (coin-M: z.B. SOL);
-                             Futures: bisheriges Verhalten (markPrice als Liq, Marge in USDT). -->
+                             Futures: Liquidation aus bitunixData.liqPrice, Marktpreis getrennt, Marge in USDT. -->
                         <template v-if="isBotPosition(pos)">
                             <span v-if="parseFloat(pos.bitunixData?.liqPrice) > 0"> | {{ t('incoming.liquidation') }} {{ parseFloat(pos.bitunixData.liqPrice).toFixed(2) }}</span>
                             <span v-if="parseFloat(pos.bitunixData?.margin) > 0"> | {{ t('incoming.margin') }} {{ parseFloat(pos.bitunixData.margin).toFixed(pos.coinM ? 4 : 2) }} {{ pos.marginCoin || 'USDT' }}</span>
                             <span v-if="parseFloat(pos.markPrice) > 0"> | {{ t('incoming.marketPrice') }} {{ parseFloat(pos.markPrice).toFixed(2) }}</span>
                         </template>
                         <template v-else>
-                            <span v-if="pos.markPrice"> | {{ t('incoming.liquidation') }} {{ parseFloat(pos.markPrice || 0).toFixed(2) }}</span>
+                            <!-- Gegenaudit 02.1: hier stand der Marktpreis unter «Liquidation» -->
+                            <span v-if="parseFloat(pos.bitunixData?.liqPrice) > 0"> | {{ t('incoming.liquidation') }} {{ parseFloat(pos.bitunixData.liqPrice).toFixed(2) }}</span>
+                            <span v-if="parseFloat(pos.markPrice) > 0"> | {{ t('incoming.marketPrice') }} {{ parseFloat(pos.markPrice).toFixed(2) }}</span>
                             | {{ t('incoming.margin') }} {{ parseFloat(pos.bitunixData?.margin || 0).toFixed(2) }} USDT
                         </template>
                         <span v-if="getPositionDate(pos)"> | {{ getPositionDate(pos) }}</span>

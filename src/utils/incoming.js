@@ -192,7 +192,7 @@ async function syncPositionsWithDb(apiPositions, broker, { vollstaendig = true }
                 unrealizedPNL: parseFloat(apiPos.unrealizedPNL ?? apiPos.unrealized_pnl ?? 0),
                 // Mark price first, liquidation as fallback (was reversed before — caused mark
                 // price field to be populated with the liquidation price).
-                markPrice: parseFloat(apiPos.markPrice ?? apiPos.mark_price ?? apiPos.liqPrice ?? apiPos.liq_price ?? 0),
+                markPrice: parseFloat(apiPos.markPrice ?? apiPos.mark_price ?? 0),
                 quantity: parseFloat(apiPos.qty ?? apiPos.maxQty ?? apiPos.quantity ?? existing.quantity ?? 0),
                 entryPrice: parseFloat(apiPos.avgOpenPrice ?? apiPos.entryPrice ?? apiPos.avg_open_price ?? 0),
                 // symbol/side/leverage aktuell halten (z.B. nach Normalisierungs-Fix)
@@ -217,7 +217,7 @@ async function syncPositionsWithDb(apiPositions, broker, { vollstaendig = true }
                     // Mark-Preis zuerst — wie beim Aktualisieren oben. Hier stand
                     // die Reihenfolge noch verkehrt, und eine neue Position trug
                     // bis zum ersten Update ihren Liquidationspreis als Mark.
-                    markPrice: parseFloat(apiPos.markPrice ?? apiPos.mark_price ?? apiPos.liqPrice ?? apiPos.liq_price ?? 0),
+                    markPrice: parseFloat(apiPos.markPrice ?? apiPos.mark_price ?? 0),
                     status: 'open',
                     broker: broker,
                     bitunixData: apiPos
@@ -268,7 +268,7 @@ async function handleClosedPositions(closedPositions, broker) {
             } else {
                 // No popups: auto-detect trade type based on duration, transfer metadata and delete
                 const openTime = parseInt(histPos.ctime || histPos.cTime || 0)
-                const closeTime = parseInt(histPos.mtime || histPos.uTime || 0)
+                const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.utime || 0)
                 if (openTime && closeTime && closeTime > openTime) {
                     const durationMin = (closeTime - openTime) / (1000 * 60)
                     const scalpMax = appEinstellungen.value?.scalpMaxMinutes ?? 15
@@ -354,7 +354,7 @@ async function fetchRecentlyClosed(broker) {
              *    Abfrage und macht den Abgleich unabhängig davon, welcher
              *    Codestand den Eintrag angelegt hat.
              */
-            const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.ctime || histPos.cTime)
+            const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.utime || histPos.ctime || histPos.cTime)
             const openTime = parseInt(histPos.ctime || histPos.cTime || closeTime)
             const kandidatenTage = [...new Set([
                 dayjs(closeTime).utc().startOf('day').unix(),
@@ -508,7 +508,7 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         fee = tradingFee                                          // commission = trading fee
     }
     // Bitunix: mtime/ctime; Bitget: uTime/cTime; Pionex-Futures: updateTime/createTime; Bot: closeTime/createTime
-    const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.updateTime || histPos.closeTime || histPos.ctime || histPos.cTime || 0)
+    const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.utime || histPos.updateTime || histPos.closeTime || histPos.ctime || histPos.cTime || 0)
     const openTime = parseInt(histPos.ctime || histPos.cTime || histPos.createTime || histPos.openTime || closeTime)
     const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
 
@@ -977,7 +977,7 @@ export async function useTransferClosingMetadata(incoming, histPos, {
     // (updateTime/createTime) und Pionex-Bots (closeTime/createTime).
     // Schließzeit-Felder zuerst, Öffnungszeit (createTime) nur als letzter Fallback.
     const closeTime = parseInt(
-        histPos.mtime || histPos.uTime || histPos.updateTime ||
+        histPos.mtime || histPos.uTime || histPos.utime || histPos.updateTime ||
         histPos.closeTime || histPos.ctime || histPos.cTime || histPos.createTime
     )
     if (!closeTime || isNaN(closeTime)) {

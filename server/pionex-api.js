@@ -5,6 +5,7 @@ import { nettoAusMarge, nettoAusGewinn, investitionHeute, realisiertLaufend } fr
 import { setzeBoersenAnker } from './trade-popups.js'
 import { BASE_URL, pionexRequest } from './pionex-transport.js'
 import { journalSymbol } from './pionex-symbole.js'
+import { normalisiereBot, liqRisiko } from './bots/pionex-bots.js'
 import { bisNachLauf, bestaetigtRoute } from './scan-stand.js'
 
 /**
@@ -237,6 +238,13 @@ function liqPriceFor(coinM, d) {
     return 0
 }
 
+/** Liquidation eines laufenden Bots in USDT (rein) — wie die Bot-Seite, Rückfall liqPriceFor. */
+export function liqLaufenderBot(o, kurs = null) {
+    const n = normalisiereBot(o)
+    const liq = n ? liqRisiko(n.richtung, n.liquidation, kurs) : null
+    return liq ?? liqPriceFor(botInstrument(o).coinM, o?.buOrderData || {})
+}
+
 async function normalizeRunningBot(o) {
     const n = normalizeBotOrder(o)
     if (!n) return null
@@ -303,7 +311,11 @@ async function normalizeRunningBot(o) {
         // Liquidationspreis: linear direkt aus liquidationPrice. Coin-M ist invers —
         // liquidationPrice ist dort oft "0"; der echte Schätzwert liegt (invers) in
         // estimateLiquidationPrice(Up|Down). 1/est = Liq in USDT (gegen Pionex-UI verifiziert).
-        liqPrice: liqPriceFor(inst.coinM, d),
+        // Gegenaudit CL-03-1: dieselbe Rechnung wie die Bot-Seite (normalisiereBot + liqRisiko).
+        // Pionex befüllt je Bot verschiedene Felder — XRP long: liquidationPrice "0", Schätzwert
+        // Down 0.5612; SUI: liquidationPrice 1.0397 ohne Schätzwerte. liqPriceFor nahm bei
+        // linearen Bots nur liquidationPrice, Karte und ESP32 zeigten bei XRP keine Liquidation.
+        liqPrice: liqLaufenderBot(o, markPrice),
         markPrice,
         ctime: n.createTime,
         mtime: n.closeTime,
@@ -374,7 +386,7 @@ export async function testConnection(apiKey, secretKey) {
  */
 const cleanPionexSymbol = journalSymbol
 
-function normalizeOpenPosition(p) {
+export function normalizeOpenPosition(p) {
     if (!p) return null
     const positionId = String(p.positionId ?? p.id ?? '')
     if (!positionId) return null
@@ -395,7 +407,7 @@ function normalizeOpenPosition(p) {
         maxQty: qty,
         unrealizedPNL: p.unrealizedPnL ?? p.unrealizedPnl ?? 0,
         liqPrice: p.liquidationPrice ?? 0,
-        markPrice: p.markPrice ?? p.liquidationPrice ?? 0,
+        markPrice: p.markPrice ?? 0,   // kein Rückfall auf den Liquidationspreis (Gegenaudit 02.1)
         // Marge: Pionex liefert sie als initialMargin (nicht `margin`) → für die
         // Incoming-Karte (liest bitunixData.margin) explizit bereitstellen.
         margin: parseFloat(p.initialMargin ?? p.margin ?? 0),

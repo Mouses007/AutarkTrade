@@ -164,7 +164,7 @@ export async function getTpSlOrders(apiKey, secretKey, options = {}) {
  * Normalize a single open/pending position from Bitunix API.
  * API may return camelCase or snake_case; we always return camelCase with positionId as string.
  */
-function normalizeOpenPosition(p) {
+export function normalizeOpenPosition(p) {
     if (!p) return null
     const positionId = String(p.positionId ?? p.position_id ?? p.id ?? '')
     if (!positionId) return null
@@ -178,8 +178,9 @@ function normalizeOpenPosition(p) {
         qty: p.qty ?? p.quantity ?? p.maxQty ?? p.max_qty ?? 0,
         maxQty: p.maxQty ?? p.max_qty ?? p.qty ?? p.quantity ?? 0,
         unrealizedPNL: p.unrealizedPNL ?? p.unrealized_pnl ?? p.unrealizedPnl ?? 0,
-        liqPrice: p.liqPrice ?? p.liq_price ?? p.markPrice ?? p.mark_price ?? 0,
-        markPrice: p.markPrice ?? p.mark_price ?? p.liqPrice ?? p.liq_price ?? 0,
+        // Keine Querrückfälle (Gegenaudit 02.1): fehlt einer der Preise, bleibt er 0 = unbekannt
+        liqPrice: p.liqPrice ?? p.liq_price ?? 0,
+        markPrice: p.markPrice ?? p.mark_price ?? 0,
         ...p
     }
 }
