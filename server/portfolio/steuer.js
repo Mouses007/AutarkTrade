@@ -479,7 +479,14 @@ export async function berechneSteuerjahr(jahr) {
             vermoegenAnfang += fv.guthabenChf || 0
         } catch { /* Spot allein */ }
     }
-    const kriterien = gewerbsKriterien({ volumen, vermoegenAnfang, kurzfristigErloes: vs.kurzfristigErloes, haltedauerUnbekanntErloes: vs.haltedauerUnbekanntErloes, erloes: vs.erloes, futuresTrades: futures?.summe?.n ?? await futuresTrades(von, bis) })
+    // Lücken im Volumen (Gegenaudit B4): Handelszeilen ohne CHF-Wert, Futures-Tage ohne Kurs, Journal ausgefallen
+    const spotOhneChf = bew.filter((b) => b.zeit >= von && b.zeit <= bis && ['kauf', 'verkauf', 'tausch'].includes(b.art) && b.einordnung !== 'ignorieren' && b.chfWert == null && !istMigration(b)).length
+    const futuresOhneKurs = (futures?.boersen || []).reduce((s, x) => s + (x.ohneKurs || 0), 0)
+    const volumenLuecken = spotOhneChf + futuresOhneKurs + (futures?.fehler ? 1 : 0)
+    if (futures?.fehler) hinweise.push({ art: 'futuresFehler', text: `Futures-Journal nicht lesbar (${futures.fehler}) — Futures-Volumen und -Ergebnis fehlen, das Volumen-Kriterium ist darum offen.` })
+    if (futuresOhneKurs) hinweise.push({ art: 'futuresOhneKurs', text: `${futuresOhneKurs} Futures-Handelstag(e) ohne USD/CHF-Kurs — sie fehlen in Netto und Volumen.` })
+    const kriterien = gewerbsKriterien({ volumen, vermoegenAnfang, kurzfristigErloes: vs.kurzfristigErloes, haltedauerUnbekanntErloes: vs.haltedauerUnbekanntErloes, erloes: vs.erloes,
+        ohneErloesKurzfristig: vs.ohneErloesKurzfristig, volumenLuecken, futuresTrades: futures?.summe?.n ?? await futuresTrades(von, bis) })
     if (futures?.guthaben?.some((g) => g.sicherheit === 'abgeleitet')) {
         hinweise.push({ art: 'futuresAbgeleitet', text: 'Futures-Guthaben am Stichtag ist zurückgerechnet (heute − Ergebnis seither). Ein- und Auszahlungen nach dem Stichtag sind darin nicht abgezogen — mit dem Kontoauszug der Börse prüfen und den Wert eintragen.' })
     }

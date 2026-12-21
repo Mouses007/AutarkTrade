@@ -287,9 +287,13 @@ export function einstandZusammen(einstand, ids) {
 /** Summen der Abgänge eines Jahres. */
 export function veraeusserungen(abgaenge) {
     const handel = abgaenge.filter((a) => a.art !== 'gebuehr')
-    const s = { anzahl: handel.length, erloes: 0, kosten: 0, gewinn: 0, ohneEinstand: 0, ohneErloes: 0, kurzfristigErloes: 0, haltedauerUnbekanntErloes: 0 }
+    const s = { anzahl: handel.length, erloes: 0, kosten: 0, gewinn: 0, ohneEinstand: 0, ohneErloes: 0, ohneErloesKurzfristig: 0, kurzfristigErloes: 0, haltedauerUnbekanntErloes: 0 }
     for (const a of handel) {
-        if (a.erloes == null) s.ohneErloes++; else s.erloes += a.erloes
+        if (a.erloes == null) {
+            s.ohneErloes++
+            // Kurzfristig, aber ohne Erlös: er fehlt im Anteil — die Haltedauer ist nicht entscheidbar (Gegenaudit B4)
+            if (a.kurzfristigAnteil > 0 || a.unbekanntAnteil > 0) s.ohneErloesKurzfristig++
+        } else s.erloes += a.erloes
         if (a.kosten == null) s.ohneEinstand++; else s.kosten += a.kosten
         if (a.gewinn != null) s.gewinn += a.gewinn
         if (a.erloes != null) s.kurzfristigErloes += a.erloes * a.kurzfristigAnteil
@@ -302,16 +306,24 @@ export function veraeusserungen(abgaenge) {
  * Die fünf Kriterien (ESTV KS 36, analog Krypto) als Ampel. `null` = nicht
  * aus den Daten entscheidbar — die Oberfläche sagt dann, was zu prüfen ist.
  *
+ * `ohneErloesKurzfristig` (kurzfristige Abgänge ohne CHF-Erlös) und `volumenLuecken`
+ * (Handelszeilen ohne CHF-Wert, Futures-Tage ohne Kurs, ausgefallenes Journal)
+ * machen ein „erfüllt" unentscheidbar (Gegenaudit B4) — ein „nicht erfüllt" bleibt,
+ * denn das Fehlende kann es nur verstärken.
+ *
  * @param {{ volumen:number, vermoegenAnfang:number|null, kurzfristigErloes:number, haltedauerUnbekanntErloes?:number, erloes:number,
- *           futuresTrades:number }} m
+ *           futuresTrades:number, ohneErloesKurzfristig?:number, volumenLuecken?:number }} m
  */
 export function gewerbsKriterien(m) {
     const haltedauer = m.erloes > 0 ? m.kurzfristigErloes / m.erloes : 0
+    const haltedauerOffen = m.haltedauerUnbekanntErloes > 0.0001 * m.erloes || (m.ohneErloesKurzfristig || 0) > 0
+    const volumenErfuellt = m.vermoegenAnfang > 0 ? m.volumen <= 5 * m.vermoegenAnfang : (m.volumen > 0 ? null : true)
     return [
         // Kurzfristig verkauft → nicht erfüllt. Sonst: Erlös aus Losen mit unbekanntem
-        // Kaufdatum (mehr verkauft als belegt zugegangen) → nicht entscheidbar.
-        { id: 'haltedauer', erfuellt: haltedauer >= 0.0001 ? false : (m.haltedauerUnbekanntErloes > 0.0001 * m.erloes ? null : true), wert: haltedauer, unbekannt: m.erloes > 0 ? (m.haltedauerUnbekanntErloes || 0) / m.erloes : 0 },
-        { id: 'volumen', erfuellt: m.vermoegenAnfang > 0 ? m.volumen <= 5 * m.vermoegenAnfang : (m.volumen > 0 ? null : true), wert: m.vermoegenAnfang > 0 ? m.volumen / m.vermoegenAnfang : null },
+        // Kaufdatum (mehr verkauft als belegt zugegangen) oder ein kurzfristiger Abgang
+        // ohne Erlös → nicht entscheidbar.
+        { id: 'haltedauer', erfuellt: haltedauer >= 0.0001 ? false : (haltedauerOffen ? null : true), wert: haltedauer, unbekannt: m.erloes > 0 ? (m.haltedauerUnbekanntErloes || 0) / m.erloes : 0, ohneErloes: m.ohneErloesKurzfristig || 0 },
+        { id: 'volumen', erfuellt: volumenErfuellt === true && (m.volumenLuecken || 0) > 0 ? null : volumenErfuellt, wert: m.vermoegenAnfang > 0 ? m.volumen / m.vermoegenAnfang : null, luecken: m.volumenLuecken || 0 },
         { id: 'einkommen', erfuellt: null, wert: null },
         { id: 'fremdfinanzierung', erfuellt: null, wert: null },
         { id: 'derivate', erfuellt: m.futuresTrades > 0 ? false : true, wert: m.futuresTrades },

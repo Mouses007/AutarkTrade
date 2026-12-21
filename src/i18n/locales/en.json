@@ -8517,6 +8517,8 @@
     "biKarte": "Paid directly by card",
     "biAusgezahlt": "Back to the bank",
     "biNetto": "Net put in",
+    "biUnvollstaendig": "incomplete",
+    "biUnvollstaendigText": "Incomplete: {kurse} amount(s) without exchange rate, accounts without answer: {konten}. The difference is therefore not meaningful.",
     "biAbgeleitet": "Of which {v} reconstructed (Crypto.com from the Delta book and CoinTracking).",
     "biWert": "Value today",
     "biSpot": "Spot portfolio",

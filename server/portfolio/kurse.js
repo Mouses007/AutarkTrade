@@ -167,9 +167,21 @@ export async function fxAm(datum, waehrung = 'CHF') {
     const k = getKnex()
     const z = await k('portfolio_kurse').where({ schluessel, datum }).first().catch(() => null)
     if (z?.usd > 0) return z.usd
-    // Eine Woche um den Tag laden: Wochenenden/Feiertage haben keinen EZB-Kurs.
     const t = Date.parse(datum + 'T00:00:00Z')
     const von = new Date(t - 6 * 86400e3).toISOString().slice(0, 10)
+    /*
+     * Wochenende/Feiertag (Gegenaudit CL-15-1): Die EZB fixiert dort nicht, eine
+     * eigene Zeile gibt es nie — bis 21.12.2026 fragte jeder Samstag das Netz, und
+     * bei einer Störung kam null zurück, obwohl der Freitagskurs gespeichert war
+     * (eine Samstagseinzahlung zählte dann 0 CHF, die Bilanz zeigte +80 %).
+     * Liegen zwischen dem jüngsten gespeicherten Kurs und dem Tag nur Samstage und
+     * Sonntage, IST er der Kurs des Tages; sonst erst das Netz, bei einer Störung
+     * er als Ersatz (höchstens 6 Tage alt).
+     */
+    const vorher = await k('portfolio_kurse').where({ schluessel }).andWhere('datum', '<', datum).andWhere('datum', '>=', von)
+        .orderBy('datum', 'desc').first().catch(() => null)
+    if (vorher?.usd > 0 && nurWochenendeDazwischen(vorher.datum, datum)) return vorher.usd
+    // Eine Woche um den Tag laden: Wochenenden/Feiertage haben keinen EZB-Kurs.
     try {
         const d = await frankfurter(`from=${von}&to=${datum}`)
         let letzter = null
@@ -180,7 +192,19 @@ export async function fxAm(datum, waehrung = 'CHF') {
         }
         if (letzter) return letzter
     } catch { /* unten */ }
-    return null
+    return vorher?.usd > 0 ? vorher.usd : null
+}
+
+/** Liegen zwischen `von` (ausschliesslich) und `bis` (einschliesslich) nur Sa/So? (rein) */
+export function nurWochenendeDazwischen(von, bis) {
+    const a = Date.parse(von + 'T00:00:00Z')
+    const b = Date.parse(bis + 'T00:00:00Z')
+    if (!(b > a)) return false
+    for (let t = a + 86400e3; t <= b; t += 86400e3) {
+        const tag = new Date(t).getUTCDay()
+        if (tag !== 0 && tag !== 6) return false
+    }
+    return true
 }
 
 async function merkeKurs(schluessel, datum, usd, quelle) {
@@ -276,7 +300,11 @@ export async function kurseFuer(posten) {
             if (p.kette !== kette || !p.kontrakt) continue
             const key = `${String(p.asset).toUpperCase()}|${p.kontrakt}`
             const geld = geldTokenWaehrung(p.asset, p.kontrakt, kette)
-            if (geld) { kurse.set(key, { usd: geld === 'CHF' ? 1 / fx.chf : 1 / fx.eur, quelle: `Fiat24 · 1 ${p.asset} = 1 ${geld}` }); continue }
+            if (geld) {
+                const ohne = geld === 'EUR' && fx.eurAusChf
+                kurse.set(key, ohne ? { usd: null, quelle: 'kein EUR-Kurs' } : { usd: geld === 'CHF' ? 1 / fx.chf : 1 / fx.eur, quelle: `Fiat24 · 1 ${p.asset} = 1 ${geld}` })
+                continue
+            }
             // Kanonischer Stablecoin (Herausgeber-Vertrag): fest 1 USD wie an der Börse.
             if (STABIL[String(p.asset).toUpperCase()] && istKanon(p.asset, p.kontrakt, kette)) { kurse.set(key, { usd: 1, quelle: 'Stablecoin (Herausgeber-Vertrag)' }); continue }
             let t = d.get(kette === 'sol' ? p.kontrakt : String(p.kontrakt).toLowerCase()) || d.get(p.kontrakt)
@@ -301,7 +329,8 @@ export async function kurseFuer(posten) {
 
 function kursEinfach(asset, fx, { karte, ersatz }) {
     if (asset === 'USD' || (asset in STABIL && asset !== 'EUR' && asset !== 'CHF')) return { usd: 1, quelle: 'Stablecoin' }
-    if (asset === 'EUR') return { usd: 1 / fx.eur, quelle: `Wechselkurs (${fx.quelle})` }
+    // Ohne EUR-Kurs ist `eur` der CHF-Wert — 1 EUR = 1 CHF wäre 12 % falsch (Gegenaudit 15.1)
+    if (asset === 'EUR') return fx.eurAusChf ? { usd: null, quelle: 'kein EUR-Kurs' } : { usd: 1 / fx.eur, quelle: `Wechselkurs (${fx.quelle})` }
     if (asset === 'CHF') return { usd: 1 / fx.chf, quelle: `Wechselkurs (${fx.quelle})` }
     const a = ALIAS[asset] || asset
     // Ein Kurs von 0 ist kein Kurs (eingestellte Paare stehen bei Binance mit 0 im Ticker).

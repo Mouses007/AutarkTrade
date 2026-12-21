@@ -301,7 +301,7 @@ export async function holeBitpanda(seit, alterStand = {}) {
     const klasseVon = (id) => klassen.get(id) || bestimmeKlasse({ id, kuerzel: symbole.get(id), stamm, liste }).klasse || null
 
     let usdJeEur = null
-    try { usdJeEur = 1 / (await fxHeute()).eur } catch { /* ohne Ersatzkurs */ }
+    try { const fx = await fxHeute(); if (!fx.eurAusChf) usdJeEur = 1 / fx.eur } catch { /* ohne Ersatzkurs */ }   // kein EUR-Kurs ≠ Parität (Gegenaudit 15.1)
     const bestand = ausBitpandaPortfolio(portfolio, symbole, { usdJeEur, klasseVon })
     // Kürzel → Art für alles, was je bewegt oder gehalten wurde: die Bewertung
     // der Bewegungen darf eine Aktie nicht über ein gleichnamiges Coin-Paar rechnen.

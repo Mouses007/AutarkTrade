@@ -17,7 +17,8 @@ const fehler = ref('')
 onMounted(async () => {
     try { b.value = (await axios.get('/api/portfolio/bilanz')).data } catch (e) { fehler.value = e.response?.data?.error || e.message }
 })
-const anteil = computed(() => (b.value?.nettoChf > 0 ? b.value.differenzChf / b.value.nettoChf : null))
+// Fehlt ein Kurs oder ein Konto, ist der Prozentwert keine Aussage (Gegenaudit B3)
+const anteil = computed(() => (b.value?.nettoChf > 0 && !b.value.unvollstaendig ? b.value.differenzChf / b.value.nettoChf : null))
 const jahre = computed(() => Object.entries(b.value?.jeJahr || {}).sort((x, y) => x[0] - y[0]))
 const maxJahr = computed(() => Math.max(1, ...jahre.value.map(([, v]) => v.ein)))
 </script>
@@ -31,7 +32,7 @@ const maxJahr = computed(() => Math.max(1, ...jahre.value.map(([, v]) => v.ein))
                     <span><small>{{ t('portfolio.biRein') }}</small><b>{{ geld(b.nettoChf) }}</b></span>
                     <Symbol name="pfeilRechts" :groesse="14" class="bk-pfeil" />
                     <span><small>{{ t('portfolio.biHeute') }}</small><b>{{ geld(b.wertChf) }}</b></span>
-                    <span :class="b.differenzChf >= 0 ? 'at-gut' : 'at-schlecht'"><small>{{ t('portfolio.biDifferenz') }}</small><b>{{ geld(b.differenzChf, { vorzeichen: true }) }}<template v-if="anteil != null"> ({{ (anteil * 100).toFixed(0) }} %)</template></b></span>
+                    <span :class="b.differenzChf >= 0 ? 'at-gut' : 'at-schlecht'"><small>{{ t('portfolio.biDifferenz') }}</small><b>{{ geld(b.differenzChf, { vorzeichen: true }) }}<template v-if="anteil != null"> ({{ (anteil * 100).toFixed(0) }} %)</template></b><small v-if="b.unvollstaendig" class="bk-unvollst">{{ t('portfolio.biUnvollstaendig') }}</small></span>
                 </span>
             </template>
             <Kreisel v-else-if="!fehler" still />
@@ -46,6 +47,7 @@ const maxJahr = computed(() => Math.max(1, ...jahre.value.map(([, v]) => v.ein))
                     <div v-if="b.karteChf" class="bk-reihe"><span>{{ t('portfolio.biKarte') }}</span><span>{{ geld(b.karteChf) }}</span></div>
                     <div class="bk-reihe"><span>{{ t('portfolio.biAusgezahlt') }}</span><span>− {{ geld(b.ausgezahltChf) }}</span></div>
                     <div class="bk-reihe summe"><span>{{ t('portfolio.biNetto') }}</span><span>{{ geld(b.nettoChf) }}</span></div>
+                    <p v-if="b.unvollstaendig" class="bk-notiz bk-unvollst">{{ t('portfolio.biUnvollstaendigText', { kurse: b.unvollstaendig.kurse || 0, konten: (b.unvollstaendig.konten || []).join(', ') || '—' }) }}</p>
                     <p v-if="b.abgeleitetChf" class="bk-notiz">{{ t('portfolio.biAbgeleitet', { v: geld(b.abgeleitetChf) }) }}</p>
                 </div>
                 <div>
@@ -85,6 +87,7 @@ const maxJahr = computed(() => Math.max(1, ...jahre.value.map(([, v]) => v.ein))
 .bk h4 { font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--leise); margin: 0 0 0.4rem; }
 .bk-reihe { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.85rem; padding: 0.2rem 0; font-variant-numeric: tabular-nums; }
 .bk-reihe.summe { border-top: 1px solid var(--line-stark); font-weight: 700; margin-top: 0.2rem; padding-top: 0.35rem; }
+.bk-unvollst { color: var(--warn); }
 .bk-notiz { font-size: 0.75rem; color: var(--leise); margin: 0.5rem 0 0; }
 .bk-jahre { display: flex; gap: 0.6rem; align-items: flex-end; height: 5.5rem; margin-top: 0.4rem; }
 .bk-jahr { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; flex: 1; max-width: 3rem; height: 100%; }
