@@ -1,5 +1,5 @@
 import { tradeInUsdt } from '../../shared/coinM.js'
-import { nettoAusGewinn } from '../../shared/botNetto.js'
+import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import axios from 'axios'
 import dayjs from './journal/zeit.js'
 import { dbCreate, dbFind, dbDelete, dbUpdate as dbUpdateRecord, dbFindTradeIdByPositionId } from './db.js'
@@ -446,37 +446,11 @@ export function createBitgetTradeObj(pos, i) {
 function createPionexTradeObj(pos, i) {
     const isBot = pos.botType !== undefined || pos.totalRealizedProfit !== undefined || pos.buOrderId !== undefined
 
-    // Spot-Grid hat ein eigenes Layout: Profit = gridProfit + realizedProfit,
-    // Gebühren in totalFeeInQuote (USDT), KEIN Funding, kein Hebel.
-    const isSpot = !!pos.spotGrid || /spot|token_grid/i.test(pos.botType || '')
-    // Die Weiche hängt am Bot-Kennzeichen, NICHT am Feld `totalRealizedProfit`: reguläre Futures tragen
-    // dasselbe Feld bereits netto und würden sonst doppelt belastet.
+    // Geldfelder: eine Rechnung für Schnellimport und Live-Pfad (shared/pionexGeld.js, Gegenaudit B1)
+    const geld = pionexGeldfelder(pos)
+    const isSpot = geld.spot
     const istBotOrder = !isSpot && (pos.botType !== undefined || pos.buOrderId !== undefined)
-
-    let netPL, tradingFee, fundingFee, grossPL, fee
-    if (isSpot) {
-        // gridProfit ist bereits netto (nach Gebühren); grossPL rekonstruiert.
-        netPL = parseFloat(pos.gridProfit ?? 0) + parseFloat(pos.realizedProfit ?? 0)
-        tradingFee = Math.abs(parseFloat(pos.totalFeeInQuote ?? pos.totalFee ?? 0))
-        fundingFee = 0
-        grossPL = netPL + tradingFee
-        fee = tradingFee
-    } else {
-        tradingFee = Math.abs(parseFloat(pos.totalFee ?? pos.fee ?? pos.tradingFee ?? 0))
-        fundingFee = parseFloat(pos.totalFundingFee ?? pos.fundingFee ?? pos.funding ?? 0)  // signiert
-        if (istBotOrder) {
-            // Futures-Grid-Bot: `totalRealizedProfit` ist der Gewinn VOR Gebühren und Funding. Netto ist,
-            // was aus der Marge zurückkam (`nettoBot` vom Server); ohne Marge die Näherung (shared/botNetto.js).
-            const ausMarge = parseFloat(pos.nettoBot)
-            netPL = Number.isFinite(ausMarge) ? ausMarge : nettoAusGewinn(pos.totalRealizedProfit ?? pos.gridProfit ?? 0, tradingFee, fundingFee)
-        } else {
-            // Reguläre Futures-Position: der Server liefert das Wallet-Delta schon netto.
-            const netRaw = pos.totalRealizedProfit ?? pos.realizedPnl ?? pos.amountSettled ?? pos.gridProfit ?? pos.pnl ?? 0
-            netPL = parseFloat(netRaw || 0)
-        }
-        grossPL = netPL + tradingFee - fundingFee
-        fee = tradingFee
-    }
+    const { netPL, tradingFee, fundingFee, grossPL, fee } = geld
 
     const closeTime = parseInt(pos.closeTime ?? pos.updateTime ?? pos.uTime ?? Date.now())
     const openTime = parseInt(pos.createTime ?? pos.openTime ?? pos.cTime ?? closeTime)
@@ -501,7 +475,7 @@ function createPionexTradeObj(pos, i) {
 
     // Spot-Grid hat kein totalVolume → USDT-Investment als Volumen-Proxy.
     const quantity = isSpot
-        ? Math.abs(parseFloat(pos.usdtInvestment ?? pos.totalVolume ?? 1))
+        ? (geld.menge ?? 1)
         : Math.abs(parseFloat(pos.totalVolume ?? pos.netSize ?? pos.sizeLong ?? pos.sizeShort ?? pos.size ?? 1))
     const isGrossWin = istGewinn(grossPL)
     const isNetWin = istGewinn(netPL)
@@ -541,6 +515,7 @@ function createPionexTradeObj(pos, i) {
         // …und schon exakt aus Pionex' Rohdaten (server/bot-netto-abgleich.js fasst ihn nicht mehr an)
         if (istBotOrder && Number.isFinite(parseFloat(pos.nettoBot))) obj.nettoAusPionex = true
         if (isBot) obj.coinMGeprueft = true   // Coin-M-Angaben kommen hier immer vom Server
+        if (geld.gebuehrUnbekannt) obj.gebuehrUnbekannt = true   // Pionex lieferte keine Gebühr — nicht 0
     } else {
         obj.category = 'futures'
     }

@@ -41,6 +41,7 @@ import { spamPruefer } from './spam.js'
 import { STABIL, FIAT } from './normal.js'
 import { uebergaben } from './uebergabe.js'
 import { futuresSteuerjahr } from './futures-steuer.js'
+import { istSpotBot } from './futures-rechnung.js'
 import { bitpandaAktienArten, bitpandaMehrdeutige, aktienKlasseVon, ohneAktienSeiten, aktienHinweis, aktienMehrdeutigHinweis, ladeBewegungsKlassen } from './aktien-art.js'
 
 const SPALTEN = ['id', 'quelle', 'zeit', 'art', 'asset', 'menge', 'gegenAsset', 'gegenMenge', 'gebuehrAsset', 'gebuehrMenge',
@@ -162,7 +163,7 @@ async function futuresTrades(von, bis) {
         for (const z of zeilen) {
             let t = z.trades
             if (typeof t === 'string') { try { t = JSON.parse(t) } catch { t = [] } }
-            n += Array.isArray(t) ? t.length : 0
+            n += Array.isArray(t) ? t.filter((x) => x && !istSpotBot(x)).length : 0   // Spot-Grid ist kein Derivat (B2)
         }
         return n
     } catch { return 0 }

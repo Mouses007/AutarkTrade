@@ -1,7 +1,7 @@
 /**
  * Selbsttest Futures im Steuerjahr (futures-rechnung.js, rein).
  */
-import { flacheTrades, futuresJahr, nettoNach, stichtagSaldo, tradeVolumen, vorJournalJe } from './futures-rechnung.js'
+import { flacheTrades, futuresJahr, nettoNach, stichtagSaldo, tradeVolumen, vorJournalJe, istSpotBot } from './futures-rechnung.js'
 
 let ok = 0, fail = 0
 const pruefe = (name, bed) => { if (bed) ok++; else { fail++; console.error('✗', name) } }
@@ -62,6 +62,20 @@ pruefe('vor dem Journal je Börse: nur Bitunix unbekannt', g5.find((x) => x.boer
     pruefe('Börse ohne Trades: unbekannt', vj.has('bitget'))
 }
 pruefe('vor dem Journal: Auszugswert gilt trotzdem', g4.find((x) => x.boerse === 'bitget').usd === 7)
+
+// Gegenaudit B2: ein Pionex-Spot-Grid ist kein Futures-Trade
+{
+    const T = (d) => Date.parse(`${d}T12:00:00Z`) / 1000
+    const spot = { broker: 'pionex', category: 'bot', type: 'futures', botType: 'spot_grid', buyQuantity: 800, netProceeds: 50, exitTime: T('2026-03-01') }
+    const fgrid = { broker: 'pionex', category: 'bot', type: 'futures', botType: 'futures_grid', buyQuantity: 300, netProceeds: 10, exitTime: T('2026-03-02') }
+    const nurSpot = flacheTrades([{ trades: JSON.stringify([spot]) }])
+    pruefe('B2: Journal nur mit Spot-Grid → 0 Futures-Trades', nurSpot.length === 0)
+    const beide = flacheTrades([{ trades: JSON.stringify([spot, fgrid]) }])
+    pruefe('B2: Futures-Grid zählt genau einmal', beide.length === 1 && beide[0].botType === 'futures_grid')
+    pruefe('B2: Volumen nur vom Futures-Grid', futuresJahr(beide, { von: 0, bis: Infinity })[0]?.volumenUsd === 300)
+    pruefe('B2: Rückrechnung zieht den Spot-Gewinn nicht ab', nettoNach(nurSpot, 0).size === 0)
+    pruefe('B2: Merkmal auch über spotGrid', istSpotBot({ spotGrid: true }) && !istSpotBot({ botType: 'grid' }))
+}
 
 console.log(`Futures-Steuer: ${ok} ok, ${fail} Fehler`)
 if (fail) process.exit(1)

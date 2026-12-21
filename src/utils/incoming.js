@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import dayjs from './journal/zeit.js'
 import { dbFind, dbFirst, dbCreate, dbUpdate, dbDelete, dbFindTradeIdByPositionId } from './db.js'
 import { incomingPositions, incomingPollingActive, incomingLastFetched, incomingBrokerFehler, pendingOpeningCount, pendingClosingCount, pendingOpeningByBroker, pendingClosingByBroker } from '../stores/trades.js'
@@ -8,7 +9,6 @@ import { gewaehlteBoerse } from '../stores/filters.js'
 import { refreshAccountBalance } from '../stores/accountBalance.js'
 import { eingerichteteBoersen, pruefeNichtEingerichtet } from './boersenZugang.js'
 import { istGewinn } from '../../shared/gewinn.js'
-import { nettoAusGewinn } from '../../shared/botNetto.js'
 import { tradeInUsdt } from '../../shared/coinM.js'
 import i18n from '../i18n'
 import { holeNeueBewertungen } from './tradePopups.js'
@@ -479,21 +479,11 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
     // Bitget:   pnl ist BRUTTO. fee = openFee + closeFee + funding (signed),
     //           netPL bevorzugt netProfit, sonst pnl - fee
     let grossPL, fee, tradingFee, fundingFee, netPL
+    let pionexGeld = null
     if (isPionex) {
-        tradingFee = Math.abs(parseFloat(histPos.totalFee ?? histPos.fee ?? histPos.tradingFee ?? 0))
-        fundingFee = parseFloat(histPos.totalFundingFee ?? histPos.fundingFee ?? histPos.funding ?? 0)
-        if (histPos.botType && !histPos.spotGrid) {
-            // Futures-Grid-Bot: `totalRealizedProfit` ist VOR Gebühren und Funding — Netto ist, was aus der
-            // Marge zurückkam (`nettoBot` vom Server), sonst die Näherung (shared/botNetto.js).
-            const ausMarge = parseFloat(histPos.nettoBot)
-            netPL = Number.isFinite(ausMarge) ? ausMarge : nettoAusGewinn(histPos.totalRealizedProfit ?? histPos.gridProfit ?? 0, tradingFee, fundingFee)
-        } else {
-            // Reguläre Pionex-Futures-Position: Wallet-Delta, vom Server schon netto geliefert
-            const netRaw = histPos.totalRealizedProfit ?? histPos.realizedPnl ?? histPos.amountSettled ?? histPos.gridProfit ?? histPos.pnl ?? 0
-            netPL = parseFloat(netRaw || 0)
-        }
-        grossPL = netPL + tradingFee - fundingFee
-        fee = tradingFee
+        // Eine Rechnung für Schnellimport und Live-Pfad (shared/pionexGeld.js, Gegenaudit B1)
+        pionexGeld = pionexGeldfelder(histPos)
+        ;({ netPL, grossPL, tradingFee, fundingFee, fee } = pionexGeld)
     } else if (isBitget) {
         grossPL = parseFloat(histPos.pnl || 0)            // Bitget pnl = BRUTTO (vor Gebuehren)
         const openFee = Math.abs(parseFloat(histPos.openFee || 0))
@@ -535,7 +525,8 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
     }
     const isGrossWin = istGewinn(grossPL)
     const isNetWin = istGewinn(netPL)
-    const quantity = Math.abs(parseFloat(histPos.maxQty || histPos.closeTotalPos || histPos.openTotalPos || histPos.totalVolume || histPos.sizeLong || histPos.sizeShort || histPos.netSize || 1))
+    const quantity = pionexGeld?.spot && pionexGeld.menge != null ? pionexGeld.menge
+        : Math.abs(parseFloat(histPos.maxQty || histPos.closeTotalPos || histPos.openTotalPos || histPos.totalVolume || histPos.sizeLong || histPos.sizeShort || histPos.netSize || 1))
     const entryTime = dayjs(openTime).utc().unix()
     const exitTime = dayjs(closeTime).utc().unix()
 
@@ -598,6 +589,7 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         tradeObj.category = 'bot'
         if (!histPos.spotGrid) tradeObj.nettoNachGebuehren = true   // Marke für server/migrationen/bot-netto.js
         if (!histPos.spotGrid && Number.isFinite(parseFloat(histPos.nettoBot))) tradeObj.nettoAusPionex = true
+        if (pionexGeld?.gebuehrUnbekannt) tradeObj.gebuehrUnbekannt = true   // Pionex lieferte keine Gebühr — nicht 0
         if (histPos.setLeverage) tradeObj.leverage = parseFloat(histPos.setLeverage)
         if (histPos.initQuoteInvestment) tradeObj.investment = parseFloat(histPos.initQuoteInvestment)
         // Coin-M: Beträge kommen in der Coin (SOL) und müssen in USDT umgeschrieben werden — wie im

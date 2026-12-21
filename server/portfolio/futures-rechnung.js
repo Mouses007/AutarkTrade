@@ -18,6 +18,16 @@
 
 export const BOERSEN = ['bitunix', 'bitget', 'pionex']
 
+/**
+ * Ein Pionex-Spot-Grid ist kein Futures-Trade (Gegenaudit B2): sein Einsatz zählte als
+ * Futures-Volumen, das Derivate-Kriterium fiel auf «nicht erfüllt», und die Rückrechnung
+ * des Guthabens zog seinen Gewinn ab, obwohl das Guthaben ihn nie enthielt. Der
+ * Datensatz trägt `botType` seit jeher — keine Migration nötig.
+ */
+export function istSpotBot(x) {
+    return !!x?.spotGrid || /spot|token_grid/i.test(String(x?.botType || ''))
+}
+
 /** Journal-Zeilen → flache Liste der geschlossenen Futures-Trades. */
 export function flacheTrades(zeilen) {
     const aus = []
@@ -25,7 +35,7 @@ export function flacheTrades(zeilen) {
         let t = z.trades
         if (typeof t === 'string') { try { t = JSON.parse(t) } catch { t = [] } }
         for (const x of Array.isArray(t) ? t : []) {
-            if (!x || x.openPosition || x.type === 'spot' || x.category === 'spot') continue
+            if (!x || x.openPosition || x.type === 'spot' || x.category === 'spot' || istSpotBot(x)) continue
             const exit = Number(x.exitTime)
             if (!exit) continue
             aus.push(x)
