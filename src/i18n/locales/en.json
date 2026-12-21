@@ -7242,7 +7242,7 @@
       "hebelDuenn": "Leverage zones: model, thin data",
       "sollIstTreffer": "Leverage zones expected/actual · hits {b} of {n} ({h} h)",
       "sollIstOhne": "Leverage zones expected/actual · not recorded",
-      "sollIstInfo": "One bar per price zone on the right: red = longs (forced sells), teal = shorts (forced buys).\nWithout “Swept”: only what the model (from open interest) expects to be still open NOW; already swept is left out.\nWith “Swept”: faint = the whole prediction in the window (open plus swept), strong = what was actually liquidated (own recording, Binance); ✓ confirmed, ○ empty — only for zones price passed through, plus the hit rate. Swept zones can refill with new positions. Actual values are relative: Binance reports at most one liquidation per second.\nComputed over the last 4 days and ±20 % around the price, the same on every timeframe.",
+      "sollIstInfo": "One bar per price zone on the right: red = longs (forced sells), teal = shorts (forced buys).\nWithout “Swept”: only what the model (from open interest) expects to be still open NOW; already swept is left out.\nWith “Swept”: faint = the whole prediction in the window (open plus swept), strong = what was actually liquidated (own recording, Binance); ✓ confirmed, ○ empty — only for zones price passed through, plus the hit rate. Swept zones can refill with new positions. Actual values are relative: Binance reports at most one liquidation per second.\nComputed over the last 30 days (as far back as Binance provides the open-interest history, in 4h steps) and ±50 % around the price, the same on every timeframe.",
       "hebelKeine": "Leverage zones: none",
       "momentumTf": "Momentum only on 5m/15m/1h/4h/1d/1w",
       "titel": {

@@ -310,10 +310,12 @@ console.log('\nZweite, nähere Zone')
 // Chart-Overlay (19.12.2026): Fenster der Liquidationskarte, unabhängig vom Chart-Timeframe
 {
     const w = periodeFuer(CHART_STUNDEN)
-    check('Chart: 4 Tage → 15-min-Punkte, 384 Stück (wie die Liquidationskarte)', w.periode === '15m' && w.punkte === 384, JSON.stringify(w))
+    check('Chart: 30 Tage → 4h-Punkte, 180 Stück (volle Tiefe von openInterestHist)', w.periode === '4h' && w.punkte === 180, JSON.stringify(w))
+    check('4 Tage hätten noch 15-min-Punkte', periodeFuer(96).periode === '15m' && periodeFuer(96).punkte === 384)
     check('41,6 h passen noch in 5-min-Punkte', periodeFuer(41.6).periode === '5m')
     check('Fenster über 500 × 1 h fällt auf 4h zurück', periodeFuer(24 * 30).periode === '4h')
     check('Chart-Band reicht unter ein Tief 13 % unter dem Kurs', CHART_SPANNE_PCT >= 15)
+    check('Chart-Band reicht über ein Plateau 35 % über dem Kurs (BTC 60 k bei 45 k)', CHART_SPANNE_PCT >= 40)
 }
 
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)

@@ -112,9 +112,16 @@ const MIN_PUNKTE = 60
  * während die Liquidationskarte (4 Tage, ±23 %) Blöcke bis −18 % zeigte. Der Chart bekommt
  * deshalb das Fenster der Karten-Vorgabe und ein weites Band — fest, nicht vom Chart-
  * Timeframe abhängig. Die Handelslage bleibt bei den engen Werten oben.
+ *
+ * 21.12.2026 (Wunsch: „da oben, bevor der Abverkauf kam, müsste es noch einiges haben"):
+ * 4 Tage / ±20 % kannten die Positionen vom 60 000-Plateau vor dem BTC-Abverkauf nicht —
+ * weder das Fenster reichte so weit zurück noch das Band so weit hinauf (Kurs 45 400 → Ende
+ * bei 54 500). Jetzt die volle Tiefe, die Binance für `openInterestHist` überhaupt liefert
+ * (30 Tage, gemessen 180 × 4h-Punkte), und ±50 %: BTC 4h zeigte danach 60–66 k mit
+ * ~1,2 Mrd. USD (Shorts vom Plateau, 10x/25x), vorher nichts. Preis: 4h-Auflösung.
  */
-export const CHART_SPANNE_PCT = 20
-export const CHART_STUNDEN = 96
+export const CHART_SPANNE_PCT = 50
+export const CHART_STUNDEN = 24 * 30
 /** Breite eines Soll/Ist-Bandes im Chart in Prozent des Mid — wie bisher 3 % / 12 Bänder. */
 const CHART_BAND_PCT = 0.25
 
