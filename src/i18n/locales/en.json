@@ -8461,6 +8461,8 @@
     "stErloes": "Proceeds",
     "stEinstand": "Cost",
     "stDatum": "Date",
+    "stStablecoin": "{n} stablecoin payments (money)",
+    "stStablecoinInfo": "Stablecoins count as money: buying a coin with USDT is not a disposal. These payments count neither as proceeds nor for the holding period.",
     "stOhneEinstand": "{n} without known cost",
     "stKurzInfo": "Part disposed of within 6 months",
     "stKriterienTitel": "Professional trading? (indication)",

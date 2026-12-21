@@ -348,6 +348,7 @@ const ARTNAME = { staking: 'Staking', airdrop: 'Airdrop', belohnung: 'Belohnung'
                         <span class="ps-chip">{{ t('portfolio.stErloes') }} <b>{{ chf(daten.veraeusserungen.erloes) }}</b></span>
                         <span class="ps-chip">{{ t('portfolio.stEinstand') }} <b>{{ chf(daten.veraeusserungen.kosten) }}</b></span>
                         <span class="ps-chip">{{ t('portfolio.stGewinn') }} <b>{{ chf(daten.veraeusserungen.gewinn, { vorzeichen: true }) }}</b></span>
+                        <span v-if="daten.veraeusserungen.stablecoin?.anzahl" class="ps-chip" :title="t('portfolio.stStablecoinInfo')">{{ t('portfolio.stStablecoin', { n: daten.veraeusserungen.stablecoin.anzahl }) }} <b>{{ chf(daten.veraeusserungen.stablecoin.betrag) }}</b></span>
                         <span v-if="daten.veraeusserungen.ohneEinstand" class="ps-chip warn">{{ t('portfolio.stOhneEinstand', { n: daten.veraeusserungen.ohneEinstand }) }}</span>
                     </div>
                     <div class="ps-tabelle">

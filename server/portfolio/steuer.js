@@ -29,7 +29,7 @@
  * hier nie, schon gar nicht über den Coin, der gleich heisst (FACH-P-001).
  */
 import { getKnex } from '../database.js'
-import { bestandAm, einkommen, fifo, veraeusserungen, gewerbsKriterien, istMigration, einstandJeAsset, einstandZusammen, ortSchluessel, bestandesrechnung, veraenderungen } from './steuer-rechnung.js'
+import { GELD_STABIL, bestandAm, einkommen, fifo, veraeusserungen, gewerbsKriterien, istMigration, einstandJeAsset, einstandZusammen, ortSchluessel, bestandesrechnung, veraenderungen } from './steuer-rechnung.js'
 import { tokenIdentitaet, ladeGegenKontrakte } from './token-id.js'
 import { tagesKursUsd, fxAm, gleicherCoin, bitpandaKursChf, coingeckoKursChf, GELD_TOKEN } from './kurse.js'
 import { totalverluste } from './totalverlust.js'
@@ -464,7 +464,10 @@ export async function berechneSteuerjahr(jahr) {
     const usdChf = await fxAm(fxTag, 'CHF').catch(() => null)
     const usdEur = await fxAm(fxTag, 'EUR').catch(() => null)
     const devisen = { datum: fxTag, usdChf, eurChf: usdChf && usdEur ? usdChf / usdEur : null, quelle: 'EZB' }
-    const volumenSpot = bew.filter((b) => b.zeit >= von && b.zeit <= bis && ['kauf', 'verkauf', 'tausch'].includes(b.art) && b.einordnung !== 'ignorieren' && b.chfWert != null && !istMigration(b))
+    // Geld ↔ Geld (CHF → USDT, USDT → USDC) ist Geldwechsel, kein Handel (E1)
+    const geldSeite = (a) => !a || ['CHF', 'EUR', 'USD'].includes(String(a).toUpperCase()) || GELD_STABIL.includes(String(a).toUpperCase())
+    const geldwechsel = (b) => b.art === 'tausch' && geldSeite(b.asset) && geldSeite(b.gegenAsset) && b.gegenAsset
+    const volumenSpot = bew.filter((b) => b.zeit >= von && b.zeit <= bis && ['kauf', 'verkauf', 'tausch'].includes(b.art) && b.einordnung !== 'ignorieren' && b.chfWert != null && !istMigration(b) && !geldwechsel(b))
         .reduce((s, b) => s + Math.abs(Number(b.chfWert)), 0)
     // Futures: Ergebnis, Volumen, Guthaben am Stichtag. Fällt das Journal aus,
     // bleibt der Spot-Bericht stehen.
@@ -480,7 +483,7 @@ export async function berechneSteuerjahr(jahr) {
         } catch { /* Spot allein */ }
     }
     // Lücken im Volumen (Gegenaudit B4): Handelszeilen ohne CHF-Wert, Futures-Tage ohne Kurs, Journal ausgefallen
-    const spotOhneChf = bew.filter((b) => b.zeit >= von && b.zeit <= bis && ['kauf', 'verkauf', 'tausch'].includes(b.art) && b.einordnung !== 'ignorieren' && b.chfWert == null && !istMigration(b)).length
+    const spotOhneChf = bew.filter((b) => b.zeit >= von && b.zeit <= bis && ['kauf', 'verkauf', 'tausch'].includes(b.art) && b.einordnung !== 'ignorieren' && b.chfWert == null && !istMigration(b) && !geldwechsel(b)).length
     const futuresOhneKurs = (futures?.boersen || []).reduce((s, x) => s + (x.ohneKurs || 0), 0)
     const volumenLuecken = spotOhneChf + futuresOhneKurs + (futures?.fehler ? 1 : 0)
     if (futures?.fehler) hinweise.push({ art: 'futuresFehler', text: `Futures-Journal nicht lesbar (${futures.fehler}) — Futures-Volumen und -Ergebnis fehlen, das Volumen-Kriterium ist darum offen.` })
@@ -499,7 +502,7 @@ export async function berechneSteuerjahr(jahr) {
             jeCoin: [...jeCoin.values()].sort((a, b) => b.chf - a.chf),
             zeilen: ek.zeilen.map((b) => ({ id: b.id, zeit: b.zeit, quelle: name(b.quelle), art: ['staking', 'airdrop', 'belohnung'].includes(b.art) ? b.art : 'eingeordnet', asset: b.asset, menge: b.menge, chfWert: b.chfWert, sicherheit: b.sicherheit })),
         },
-        veraeusserungen: { ...vs, abgaenge: abgaenge.filter((a) => a.art !== 'gebuehr').map((a) => ({ ...a, quelle: name(a.quelle) })) },
+        veraeusserungen: { ...vs, abgaenge: abgaenge.filter((a) => a.art !== 'gebuehr' && !a.geld).map((a) => ({ ...a, quelle: name(a.quelle) })) },
         kriterien: kriterien.map((x) => (x.id === 'volumen' ? { ...x, volumen, volumenSpot, volumenFutures, vermoegenAnfang }
             : x.id === 'haltedauer' ? { ...x, monate: halteMonate } : x)),
         kanton: kt, estv, totalverlustAusgeblendet: ausgeblendet, bestandesrechnung: bestandJahr, veraenderungen: veraenderungJahr, devisen,

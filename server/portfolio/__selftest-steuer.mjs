@@ -366,5 +366,26 @@ console.log('\nBestandesrechnung (27.10.2026)')
     void ortSchluessel
 }
 
+// ── E1 / CL-16-1: Stablecoins sind Geld ──
+{
+    const T = (tag) => Date.parse(`2026-${tag}T12:00:00Z`)
+    const bew = [
+        { id: 1, quelle: 'b', zeit: T('02-01'), art: 'tausch', asset: 'USDT', menge: 1000, gegenAsset: 'CHF', gegenMenge: -900, chfWert: 900 },
+        { id: 2, quelle: 'b', zeit: T('03-01'), art: 'kauf', asset: 'BTC', menge: 0.002, gegenAsset: 'USDT', gegenMenge: -150, chfWert: 135 },
+        { id: 3, quelle: 'b', zeit: T('04-01'), art: 'kauf', asset: 'ETH', menge: 0.05, gegenAsset: 'USDT', gegenMenge: -150, chfWert: 135 },
+        // fremder „USDT" (eigener Vertrag) ist ein Token, kein Geld
+        { id: 4, quelle: 'w', kette: 'eth', zeit: T('02-02'), art: 'einzahlung', asset: 'USDT', kontrakt: '0xfalsch', menge: 10, chfWert: 0 },
+        { id: 5, quelle: 'w', kette: 'eth', zeit: T('03-02'), art: 'verkauf', asset: 'USDT', kontrakt: '0xfalsch', menge: -10, gegenAsset: 'ETH', gegenMenge: 0.001, chfWert: 2 },
+    ]
+    const { abgaenge } = fifo(bew, { von: T('01-01'), bis: T('12-31') })
+    const vs = veraeusserungen(abgaenge)
+    check('E1: USDT-Ausgaben sind keine Veräusserungen', vs.stablecoin.anzahl === 2 && Math.abs(vs.stablecoin.betrag - 270) < 1e-9, JSON.stringify(vs.stablecoin))
+    check('E1: Erlös enthält keine Kaufsummen', Math.abs(vs.erloes - 2) < 1e-9, String(vs.erloes))
+    check('E1: fremder „USDT" bleibt ein Verkauf', vs.anzahl === 1)
+    const nurEcht = veraeusserungen(fifo(bew.filter((b) => b.quelle === 'b'), { von: T('01-01'), bis: T('12-31') }).abgaenge)
+    const k = gewerbsKriterien({ volumen: 270, vermoegenAnfang: 1000, kurzfristigErloes: nurEcht.kurzfristigErloes, haltedauerUnbekanntErloes: nurEcht.haltedauerUnbekanntErloes, erloes: nurEcht.erloes, ohneErloesKurzfristig: nurEcht.ohneErloesKurzfristig, futuresTrades: 0 })
+    check('E1: Jahr nur mit USDT-finanzierten Käufen → Haltedauer erfüllt', k.find((x) => x.id === 'haltedauer').erfuellt === true)
+}
+
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)
 process.exit(fehlgeschlagen ? 1 : 0)

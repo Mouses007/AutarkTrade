@@ -25,6 +25,17 @@
  */
 import { tokenIdentitaet } from './token-id.js'
 
+/*
+ * Stablecoins sind Geld (Entscheid E1 des Gegenaudits, 21.12.2026; CL-16-1). Wer
+ * CHF → USDT tauscht und damit BTC kauft, hat nichts veräussert — bis hierher zählte
+ * die USDT-Ausgabe als kurzfristiger Verkauf, und ein Jahr ohne einen einzigen
+ * verkauften Coin hatte Haltedauer „nicht erfüllt". Die Lose bleiben (Einstand und
+ * Bestand von USDT), ihre Abgänge tragen `geld: true` und stehen getrennt.
+ * Nur die echte Identität (ohne `|kontrakt`): ein „USDT" mit fremdem Vertrag ist ein Token.
+ */
+export const GELD_STABIL = ['USDT', 'USDC', 'FDUSD', 'DAI', 'BUSD', 'TUSD', 'USDE', 'PYUSD']
+export const istGeldId = (id) => typeof id === 'string' && !id.includes('|') && GELD_STABIL.includes(id.toUpperCase())
+
 
 /** Welche Bewegungen sind Einkommen? */
 export function istEinkommen(b) {
@@ -164,6 +175,7 @@ export function fifo(bewegungen, { fiat = ['CHF', 'EUR', 'USD'], von = -Infinity
         if (zeit >= von && zeit <= bis) {
             abgaenge.push({
                 id: b.id, zeit, quelle: b.quelle, asset: trenn < 0 ? asset : asset.slice(0, trenn), menge, art,
+                ...(istGeldId(asset) ? { geld: true } : {}),
                 ...(trenn < 0 ? {} : { kontrakt: asset.slice(trenn + 1) }),
                 erloes: erloes ?? null,
                 kosten: kostenBekannt ? kosten : null,
@@ -286,8 +298,12 @@ export function einstandZusammen(einstand, ids) {
 
 /** Summen der Abgänge eines Jahres. */
 export function veraeusserungen(abgaenge) {
-    const handel = abgaenge.filter((a) => a.art !== 'gebuehr')
-    const s = { anzahl: handel.length, erloes: 0, kosten: 0, gewinn: 0, ohneEinstand: 0, ohneErloes: 0, ohneErloesKurzfristig: 0, kurzfristigErloes: 0, haltedauerUnbekanntErloes: 0 }
+    const ohneGebuehr = abgaenge.filter((a) => a.art !== 'gebuehr')
+    const handel = ohneGebuehr.filter((a) => !a.geld)
+    // Stablecoin-Ausgaben (E1): getrennt ausgewiesen, nicht in Erlös, Haltedauer, Gewinn
+    const geld = ohneGebuehr.filter((a) => a.geld)
+    const stablecoin = { anzahl: geld.length, betrag: geld.reduce((x, a) => x + (a.erloes || 0), 0), gewinn: geld.reduce((x, a) => x + (a.gewinn || 0), 0) }
+    const s = { stablecoin, anzahl: handel.length, erloes: 0, kosten: 0, gewinn: 0, ohneEinstand: 0, ohneErloes: 0, ohneErloesKurzfristig: 0, kurzfristigErloes: 0, haltedauerUnbekanntErloes: 0 }
     for (const a of handel) {
         if (a.erloes == null) {
             s.ohneErloes++
