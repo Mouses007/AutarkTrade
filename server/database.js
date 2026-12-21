@@ -376,11 +376,17 @@ async function runMigrations(knex, client) {
             t.timestamp('createdAt').defaultTo(knex.fn.now())
             t.timestamp('updatedAt').defaultTo(knex.fn.now())
         })
-        // Seed the single settings row
-        const existing = await knex('settings').where('id', 1).first()
-        if (!existing) {
-            await knex('settings').insert({ id: 1 })
-        }
+    }
+    /*
+     * Die einzige Einstellungszeile bei JEDEM Start sicherstellen, nicht nur beim
+     * Anlegen der Tabelle (Gegenaudit CL-19-1): fehlte sie einmal (Import mit
+     * leerer `settings`-Liste, Handeingriff), blieb sie für immer weg — jedes
+     * `update where id = 1` traf nichts, ein neu gesetztes Passwort meldete
+     * Erfolg und das Gate blieb aus. Später ergänzte Spalten tragen ihre Vorgabe.
+     */
+    if (!(await knex('settings').where('id', 1).first())) {
+        await knex('settings').insert({ id: 1 })
+        console.warn(' -> [db] Einstellungszeile fehlte — mit Vorgaben neu angelegt')
     }
 
     // ==================== TRADES ====================

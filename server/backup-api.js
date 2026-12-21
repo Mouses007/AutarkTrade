@@ -1,4 +1,6 @@
 import fs from 'fs'
+import { gunzipSync } from 'zlib'
+import express from 'express'
 import { getKnex } from './database.js'
 import { loadDbConfig, getConfigPath, saveDbConfig } from './db-config.js'
 import { SETTINGS_SENSITIVE_FIELDS, isAllowedDbHost } from './api-routes.js'
@@ -337,6 +339,46 @@ export function redigierePortfolio(tables) {
     return tables
 }
 
+/**
+ * Prüft eine Sicherung VOR dem ersten Löschen (Gegenaudit O2). Bis 21.12.2026
+ * leerte `tables.trades = {}` (oder "abc", 1, true) die Tabelle, fügte nichts
+ * ein und meldete Erfolg. Jede bekannte Tabelle muss fehlen, `null` oder eine
+ * Liste von Objekten sein. Gibt `null` zurück oder den ersten Fehler als Text.
+ */
+export function pruefeImportTabellen(tables) {
+    if (!tables || typeof tables !== 'object' || Array.isArray(tables)) return 'Ungültiges Backup-Format: "tables" Objekt fehlt'
+    for (const table of BACKUP_TABLES) {
+        const wert = tables[table]
+        if (wert === undefined || wert === null) continue
+        if (!Array.isArray(wert)) return `Ungültiges Backup-Format: "${table}" ist keine Liste`
+        const i = wert.findIndex((z) => !z || typeof z !== 'object' || Array.isArray(z))
+        if (i >= 0) return `Ungültiges Backup-Format: "${table}" Zeile ${i + 1} ist kein Objekt`
+    }
+    return null
+}
+
+/**
+ * Wird eine Tabelle vor dem Einfügen geleert? `settings` nur, wenn die Sicherung
+ * eine Ersatzzeile mitbringt — eine leere Liste löschte sonst die einzige Zeile
+ * id 1 und mit ihr Passwort-Gate und alle gespeicherten Schlüssel (Gegenaudit O2).
+ */
+export function wirdGeleert(table, tables) {
+    if (IMPORT_UEBERSPRINGEN.has(table) || !tables[table]) return false
+    if (table === 'settings') return Array.isArray(tables.settings) && tables.settings.length > 0
+    return true
+}
+
+/** Sicherungsdatei (JSON oder gzip-JSON) aus rohen Bytes lesen (Gegenaudit O7). */
+export function leseSicherungsDatei(puffer) {
+    let roh = puffer
+    if (roh.length >= 2 && roh[0] === 0x1f && roh[1] === 0x8b) roh = gunzipSync(roh, { maxOutputLength: IMPORT_MAX_ENTPACKT })
+    return JSON.parse(roh.toString('utf8'))
+}
+
+/** Obergrenzen der Datei-Route: gepackt / entpackt. */
+export const IMPORT_MAX_DATEI = '300mb'
+const IMPORT_MAX_ENTPACKT = 1024 * 1024 * 1024
+
 export function setupBackupRoutes(app) {
 
     // ==================== EXPORT ====================
@@ -350,11 +392,25 @@ export function setupBackupRoutes(app) {
     })
 
     // ==================== IMPORT ====================
-    app.post('/api/db-import', async (req, res) => {
-        const { tables, dbConfig: backupDbConfig, confirmDbConfigOverwrite } = req.body
-        if (!tables || typeof tables !== 'object') {
-            return res.status(400).json({ ok: false, error: 'Ungültiges Backup-Format: "tables" Objekt fehlt' })
+    app.post('/api/db-import', (req, res) => importiere(req.body || {}, res))
+
+    // Ganze Sicherungsdatei als rohe Bytes (auch .json.gz der täglichen Sicherung,
+    // auch über 50 MB) — der JSON-Weg oben bleibt für ältere Oberflächen.
+    app.post('/api/db-import/datei', express.raw({ type: () => true, limit: IMPORT_MAX_DATEI }), (req, res) => {
+        let body
+        try {
+            if (!Buffer.isBuffer(req.body) || !req.body.length) throw new Error('leere Datei')
+            body = leseSicherungsDatei(req.body)
+        } catch (e) {
+            return res.status(400).json({ ok: false, error: `Sicherungsdatei nicht lesbar: ${e.message}` })
         }
+        return importiere(body, res)
+    })
+
+    async function importiere(body, res) {
+        const { tables, dbConfig: backupDbConfig, confirmDbConfigOverwrite } = body
+        const formatFehler = pruefeImportTabellen(tables)
+        if (formatFehler) return res.status(400).json({ ok: false, error: formatFehler })
 
         try {
             const knex = getKnex()
@@ -387,8 +443,7 @@ export function setupBackupRoutes(app) {
 
                 // 1. Tabellen in Abhängigkeitsreihenfolge leeren
                 for (const table of DELETE_ORDER) {
-                    if (IMPORT_UEBERSPRINGEN.has(table)) continue
-                    if (tables[table]) {
+                    if (wirdGeleert(table, tables)) {
                         try {
                             const hasTable = await trx.schema.hasTable(table)
                             if (hasTable) {
@@ -567,7 +622,7 @@ export function setupBackupRoutes(app) {
             console.error('Backup import error:', e)
             res.status(500).json({ ok: false, error: e.message || 'Import fehlgeschlagen' })
         }
-    })
+    }
 }
 
 /** Wie `addColumnIfNotExists` beim Start — die Spalten stehen zur Laufzeit längst. */

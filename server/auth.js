@@ -1133,11 +1133,13 @@ export function setupAuthRoutes(app) {
             const warErstEinrichtung = !authConfig.enabled
             const hash = await hashPassword(newPassword)
             const knex = getKnex()
-            await knex('settings').where('id', 1).update({
+            const getroffen = await knex('settings').where('id', 1).update({
                 authEnabled: 1,
                 authPasswordHash: hash,
                 updatedAt: knex.fn.now()
             })
+            // Ohne Zeile id 1 wäre das Gate trotz Erfolgsmeldung aus (Gegenaudit CL-19-1)
+            if (!getroffen) return res.status(500).json({ error: 'Einstellungen nicht gefunden — Passwort nicht gesetzt. Server neu starten.' })
             await loadAuthConfig()
             einrichtungsCode = erzeugeCode()
             /*

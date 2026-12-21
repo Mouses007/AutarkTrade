@@ -144,18 +144,20 @@ async function exportDb() {
 async function importDb() {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = '.json'
+    // Auch die gzip-Dateien der täglichen Sicherung (Gegenaudit O7)
+    input.accept = '.json,.gz,application/json,application/gzip'
     input.onchange = async (e) => {
         const file = e.target.files[0]
         if (!file) return
         dbImportLoading.value = true
         dbMigrationResult.value = null
         try {
-            const text = await file.text()
-            const data = JSON.parse(text)
-            const res = await axios.post('/api/db-import', data, {
+            // Die Datei geht roh zum Server: kein JSON.parse im Browser, keine 50-MB-Grenze,
+            // und .json.gz wird dort entpackt (Gegenaudit O7)
+            const res = await axios.post('/api/db-import/datei', file, {
+                headers: { 'Content-Type': 'application/octet-stream' },
                 maxContentLength: Infinity,
-                maxBodyLength: Infinity
+                maxBodyLength: Infinity,
             })
             if (res.data.ok) {
                 const counts = Object.entries(res.data.imported).map(([t, n]) => `${t}: ${n}`).join(', ')
@@ -164,7 +166,7 @@ async function importDb() {
                 dbMigrationResult.value = { ok: false, message: res.data.error || t('settings.importFailed') }
             }
         } catch (e) {
-            dbMigrationResult.value = { ok: false, message: t('settings.importFailed') + ': ' + e.message }
+            dbMigrationResult.value = { ok: false, message: t('settings.importFailed') + ': ' + (e.response?.data?.error || e.message) }
         }
         dbImportLoading.value = false
     }
