@@ -45,6 +45,42 @@ function git(cwd, args, opts = {}) {
 }
 
 /**
+ * Ist `cwd` eine Entwicklerkopie statt einer Auslieferung (Gegenaudit O1)?
+ * `holeRelease` + `macheFlach` sind für die Kundeninstallation gebaut: sie setzen
+ * den Baum hart zurück und löschen jede fremde Referenz. In einer Entwicklerkopie
+ * vernichtete das Zweige, Stashes, Tags und — aus einem zweiten Worktree gestartet —
+ * sogar master samt unveröffentlichten Commits. Eine Auslieferung hat genau einen
+ * Worktree, höchstens einen lokalen Zweig, keinen Stash, keine geänderten
+ * versionierten Dateien und keinen Commit vor der Gegenstelle.
+ * @returns {string[]} Gründe; leer = Auslieferung, das Update darf laufen
+ */
+export function entwicklerkopie(cwd) {
+    const gruende = []
+    const versuche = (args) => { try { return git(cwd, args, { timeout: 15000 }) } catch { return null } }
+    const baeume = versuche(['worktree', 'list', '--porcelain'])
+    const zahlBaeume = baeume == null ? 0 : (baeume.match(/^worktree /gm) || []).length
+    if (zahlBaeume > 1) gruende.push(`${zahlBaeume} Worktrees`)
+    const zweige = (versuche(['for-each-ref', '--format=%(refname)', 'refs/heads']) || '').split('\n').filter(Boolean)
+    if (zweige.length > 1) gruende.push(`${zweige.length} lokale Zweige`)
+    if (versuche(['rev-parse', '-q', '--verify', 'refs/stash'])) gruende.push('Stash vorhanden')
+    // package-lock.json schreibt der `npm install`-Rückfall auch bei Kunden um
+    const geaendert = versuche(['status', '--porcelain', '--untracked-files=no', '--', '.', ':(exclude)package-lock.json'])
+    if (geaendert) gruende.push(`${geaendert.split('\n').length} geänderte versionierte Datei(en)`)
+    // Commits vor der Gegenstelle — nur wenn es überhaupt eine gibt: nach `macheFlach`
+    // hat die Auslieferung keine Remote-Referenzen mehr, dann sagte das nichts.
+    if ((versuche(['for-each-ref', '--count=1', '--format=%(refname)', 'refs/remotes']) || '').trim()) {
+        const vor = Number(versuche(['rev-list', '--count', 'HEAD', '--not', '--remotes']) || 0)
+        if (vor > 0) gruende.push(`${vor} Commit(s) nicht auf der Gegenstelle`)
+    }
+    return gruende
+}
+
+/** Rollback-Punkt aus der dauerhaften Referenz (überlebt den Neustart, Gegenaudit CL-24-1). */
+export function rollbackPunkt(cwd) {
+    try { return git(cwd, ['rev-parse', '-q', '--verify', `${ROLLBACK_REF}^{commit}`], { timeout: 5000 }) || null } catch { return null }
+}
+
+/**
  * @param {string} cwd Projektordner mit `.git`
  * @param {{rollback?: string|null}} [opt] Commit, der für den Rollback erhalten bleibt
  * @returns {{commits: number, geloescht: string[]}} Zahl der danach erreichbaren Commits, gelöschte Referenzen

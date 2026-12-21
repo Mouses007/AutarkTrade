@@ -30,7 +30,8 @@ function updateZugang() {
     const token = umgebung('UPDATE_TOKEN')
     return token ? { benutzer: umgebung('UPDATE_BENUTZER') || 'x-access-token', token } : null
 }
-import { macheFlach, holeRelease, TAG_MUSTER } from './update-flach.js'
+import { macheFlach, holeRelease, TAG_MUSTER, entwicklerkopie, rollbackPunkt, ROLLBACK_REF } from './update-flach.js'
+import { starteNeu } from './neustart.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -425,6 +426,12 @@ let confirmToken = null
 let confirmTokenExpires = 0
 const CONFIRM_TOKEN_TTL_MS = 5 * 60 * 1000 // 5 min
 
+/** Meldung für eine erkannte Entwicklerkopie (Gegenaudit O1). */
+function entwicklerText(gruende) {
+    return `Entwicklerkopie erkannt (${gruende.join(', ')}) — der Ein-Klick-Update würde Zweige, ` +
+        'Stashes und lokale Commits löschen und ist hier gesperrt. Bitte mit git aktualisieren.'
+}
+
 function issueConfirmToken() {
     confirmToken = crypto.randomBytes(16).toString('hex')
     confirmTokenExpires = Date.now() + CONFIRM_TOKEN_TTL_MS
@@ -551,6 +558,10 @@ export function setupUpdateRoutes(app) {
                 })
             }
 
+            // Entwicklerkopie: nie hart zurücksetzen und Referenzen löschen (Gegenaudit O1)
+            const dev = entwicklerkopie(PROJECT_ROOT)
+            if (dev.length) return res.status(409).json({ ok: false, entwicklerkopie: dev, error: entwicklerText(dev) })
+
             const steps = []
 
             // 0. Aktuellen Commit-Hash speichern (für Rollback)
@@ -637,11 +648,7 @@ export function setupUpdateRoutes(app) {
                 steps.push({ step: 'npm run build', output: buildOutput })
 
                 res.json({ ok: true, steps, newVersion })
-
-                setTimeout(() => {
-                    console.log('\n🔄 Update installed — restarting server...')
-                    process.exit(0)
-                }, 1500)
+                starteNeu('Update installiert')
             }
 
         } catch (err) {
@@ -662,7 +669,11 @@ export function setupUpdateRoutes(app) {
                 error: 'Git-Repository nicht gefunden. Rollback nicht moeglich.'
             })
         }
-        if (!preUpdateCommit) {
+        const dev = entwicklerkopie(PROJECT_ROOT)
+        if (dev.length) return res.status(409).json({ ok: false, entwicklerkopie: dev, error: entwicklerText(dev) })
+        // Nach dem Neustart des Updates ist der Speicher leer — die Referenz bleibt (Gegenaudit CL-24-1)
+        const punkt = preUpdateCommit || rollbackPunkt(PROJECT_ROOT)
+        if (!punkt) {
             return res.status(400).json({ ok: false, error: 'Kein Rollback-Punkt vorhanden. Rollback ist nur nach einem Update möglich.' })
         }
 
@@ -670,12 +681,16 @@ export function setupUpdateRoutes(app) {
             const steps = []
 
             // 1. Zurück zum gespeicherten Commit
-            const checkoutOutput = execSync(`git checkout ${preUpdateCommit} -- .`, {
+            // `reset --hard` statt `checkout <commit> -- .`: das liess HEAD auf dem neuen
+            // Stand und im Update neu hinzugekommene Dateien liegen (Gegenaudit CL-24-1)
+            if (!/^[0-9a-f]{40}$/.test(punkt)) throw new Error('Rollback-Punkt ungültig')
+            const checkoutOutput = execSync(`git reset --hard ${punkt}`, {
                 cwd: PROJECT_ROOT,
                 encoding: 'utf8',
                 timeout: 30000
             }).trim()
-            steps.push({ step: 'git checkout', output: checkoutOutput || 'OK' })
+            steps.push({ step: 'git reset --hard', output: checkoutOutput || 'OK' })
+            try { execSync(`git update-ref -d ${ROLLBACK_REF}`, { cwd: PROJECT_ROOT, timeout: 5000 }) } catch { /* gab es nicht */ }
 
             localVersionCache = null // package.json ist jetzt die des alten Stands
             const restoredVersion = getLocalVersion()
@@ -719,11 +734,7 @@ export function setupUpdateRoutes(app) {
                 steps.push({ step: 'npm run build', output: buildOutput })
 
                 res.json({ ok: true, steps, restoredVersion })
-
-                setTimeout(() => {
-                    console.log('\n🔄 Rollback durchgeführt — Server wird neu gestartet...')
-                    process.exit(0)
-                }, 1500)
+                starteNeu('Rollback durchgeführt')
             }
 
         } catch (err) {
@@ -734,7 +745,8 @@ export function setupUpdateRoutes(app) {
 
     // ── Rollback status ─────────────────────────────────────────────
     app.get('/api/update/rollback-status', (req, res) => {
-        res.json({ available: !!preUpdateCommit, commit: preUpdateCommit || null })
+        const punkt = preUpdateCommit || (existsSync(path.join(PROJECT_ROOT, '.git')) ? rollbackPunkt(PROJECT_ROOT) : null)
+        res.json({ available: !!punkt, commit: punkt || null })
     })
 
     // ── Startup check (non-blocking) ───────────────────────────────

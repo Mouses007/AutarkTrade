@@ -1,4 +1,5 @@
 import crypto from 'crypto'
+import { starteNeu } from './neustart.js'
 import { getKnex } from './database.js'
 import { loadDbConfig, saveDbConfig } from './db-config.js'
 import { setupEsp32AdminRoutes } from './esp32-api.js'
@@ -656,12 +657,8 @@ export function registriereApiRouten(app) {
         restartTokenExpires = 0
 
         res.json({ ok: true, message: 'Server wird neu gestartet...' })
-        // Give the response time to be sent, then exit.
-        // systemd / process manager will restart the process automatically.
-        setTimeout(() => {
-            console.log(' -> Server restart requested via API')
-            process.exit(0)
-        }, 500)
+        // Geordnet über SIGTERM, ohne Aufsicht mit Neustart-Helfer (Gegenaudit CL-24-2)
+        starteNeu('Neustart über die Oberfläche', { verzoegerungMs: 500 })
     })
 
     // ==================== GENERIC CRUD ====================

@@ -61,6 +61,14 @@ paketquelle_holen() {
 # Nach dem reset: alte Historie entfernen (Klone von vor F4 haben sie noch ganz).
 # Gleiches Verfahren wie server/update-flach.js: nur der aktuelle Zweig bleibt,
 # HEAD wird Grenze eines flachen Klons, Unerreichbares wird gelöscht.
+# Entwicklerkopie erkennen und abbrechen (Gegenaudit O1): `reset --hard` und
+# `paketquelle_flach` löschen dort Zweige, Stashes und lokale Commits. Dieselbe
+# Prüfung wie der Update-Knopf (`entwicklerkopie` in server/update-flach.js).
+paketquelle_entwicklerkopie() {
+    [ -d .git ] || [ -f .git ] || return 0
+    node --input-type=module -e "const m = await import('./server/update-flach.js'); const g = m.entwicklerkopie(process.cwd()); if (g.length) { console.error('  Entwicklerkopie erkannt (' + g.join(', ') + ') — Update abgebrochen, bitte mit git aktualisieren.'); process.exit(3) }"
+}
+
 paketquelle_flach() {
     _at_zweig=$(git symbolic-ref -q HEAD || true)
     git for-each-ref --format='%(refname)' | while read -r _at_ref; do

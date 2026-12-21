@@ -39,6 +39,7 @@ echo ""
 echo -e "${CYAN}[2/4]${RESET} Code aktualisieren..."
 if command -v git &>/dev/null; then
     . ./scripts/paketquelle.sh
+    paketquelle_entwicklerkopie || exit 3
     paketquelle_einrichten
     echo -e "${GRAY}  git fetch --depth 1 origin (neuestes Release)...${RESET}"
     if ! paketquelle_holen; then

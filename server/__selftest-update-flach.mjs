@@ -41,7 +41,7 @@ try {
     process.exit(0)
 }
 
-const { macheFlach, holeRelease, TAG_MUSTER, ROLLBACK_REF, FETCH_FLACH } = await import('./update-flach.js')
+const { macheFlach, holeRelease, TAG_MUSTER, ROLLBACK_REF, FETCH_FLACH, entwicklerkopie, rollbackPunkt } = await import('./update-flach.js')
 
 const env = {
     ...process.env,
@@ -104,6 +104,33 @@ try {
     git(kunde, 'reset', '-q', '--hard', 'HEAD')
     pruefe('Arbeitsstand unverändert', fs.readFileSync(path.join(kunde, 'a.txt'), 'utf8') === '3\n')
     { let f = ''; try { git(kunde, 'fsck', '--no-progress') } catch (e) { f = String(e.stderr || e.message) } pruefe('git fsck sauber', !f, f) }
+
+    console.log('Entwicklerkopie erkennen (Gegenaudit O1)')
+    pruefe('Auslieferung nach dem Update ist keine Entwicklerkopie', entwicklerkopie(kunde).length === 0, entwicklerkopie(kunde).join(', '))
+    pruefe('Rollback-Punkt aus der Referenz (überlebt den Neustart)', rollbackPunkt(kunde) === vorher)
+    const frisch = path.join(tmp, 'frisch')
+    git(tmp, 'clone', '-q', url, frisch)
+    pruefe('frischer voller Klon ist keine Entwicklerkopie', entwicklerkopie(frisch).length === 0, entwicklerkopie(frisch).join(', '))
+    fs.writeFileSync(path.join(frisch, 'package-lock.json'), '{}\n')
+    git(frisch, 'add', 'package-lock.json'); git(frisch, 'commit', '-q', '-m', 'lock'); git(frisch, 'update-ref', 'refs/remotes/origin/master', 'HEAD')
+    fs.writeFileSync(path.join(frisch, 'package-lock.json'), '{"neu":1}\n')
+    pruefe('umgeschriebene package-lock.json allein zählt nicht', entwicklerkopie(frisch).length === 0, entwicklerkopie(frisch).join(', '))
+    const dev = path.join(tmp, 'dev')
+    git(tmp, 'clone', '-q', url, dev)
+    fs.writeFileSync(path.join(dev, 'a.txt'), 'lokal\n')
+    git(dev, 'commit', '-q', '-am', 'unveröffentlicht')
+    const vorRefs = git(dev, 'for-each-ref')
+    pruefe('unveröffentlichter Commit wird erkannt', entwicklerkopie(dev).some((g) => /nicht auf der Gegenstelle/.test(g)))
+    git(dev, 'branch', 'feature')
+    pruefe('zweiter Zweig wird erkannt', entwicklerkopie(dev).some((g) => /lokale Zweige/.test(g)))
+    git(dev, 'worktree', 'add', '-q', path.join(tmp, 'dev-wt'), '-b', 'wt-zweig')
+    pruefe('zweiter Worktree wird erkannt', entwicklerkopie(dev).some((g) => /Worktrees/.test(g)))
+    pruefe('…auch aus dem Worktree heraus', entwicklerkopie(path.join(tmp, 'dev-wt')).some((g) => /Worktrees/.test(g)))
+    fs.writeFileSync(path.join(dev, 'a.txt'), 'ungesichert\n')
+    pruefe('geänderte versionierte Datei wird erkannt', entwicklerkopie(dev).some((g) => /geänderte/.test(g)))
+    git(dev, 'stash', '-q')
+    pruefe('Stash wird erkannt', entwicklerkopie(dev).some((g) => /Stash/.test(g)))
+    pruefe('die Prüfung selbst ändert keine Referenz', git(dev, 'for-each-ref').split('\n').filter((z) => !/refs\/(heads\/(feature|wt-zweig)|stash)/.test(z)).join('\n') === vorRefs)
 
     console.log('Neue Wurzel in der Quelle (Orphan mit gleichem Baum)')
     const baum = git(quelle, 'rev-parse', 'master^{tree}')
@@ -236,6 +263,16 @@ for (const datei of ['update.sh', 'update-mac.command']) {
 for (const datei of ['update.sh', 'update-mac.command', 'update.bat', 'setup-remote.sh']) {
     const text = fs.readFileSync(path.join(wurzel, datei), 'utf8')
     pruefe(`${datei} setzt auf FETCH_HEAD`, /^\s*git reset --hard FETCH_HEAD\s*$/m.test(text) && !/^\s*git reset --hard origin\/master/m.test(text))
+}
+for (const datei of ['update.sh', 'update-mac.command', 'update.bat']) {
+    const text = fs.readFileSync(path.join(wurzel, datei), 'utf8')
+    const sperre = text.search(/entwicklerkopie/)
+    pruefe(`${datei} prüft auf Entwicklerkopie vor dem Zurücksetzen`, sperre >= 0 && sperre < text.search(/git reset --hard FETCH_HEAD/))
+}
+{
+    const text = fs.readFileSync(path.join(wurzel, 'server/update-api.js'), 'utf8')
+    pruefe('Update-Knopf prüft auf Entwicklerkopie vor holeRelease', text.indexOf('entwicklerkopie(PROJECT_ROOT)') > 0 && text.indexOf('entwicklerkopie(PROJECT_ROOT)') < text.indexOf('holeRelease(PROJECT_ROOT'))
+    pruefe('Rollback mit reset --hard statt checkout -- .', /git reset --hard \$\{punkt\}/.test(text) && !/git checkout \$\{preUpdateCommit\} -- \./.test(text))
 }
 pruefe('update.bat macht flach', /call scripts\\paketquelle-flach\.bat/.test(fs.readFileSync(path.join(wurzel, 'update.bat'), 'utf8')))
 

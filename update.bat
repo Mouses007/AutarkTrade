@@ -61,6 +61,12 @@ if errorlevel 1 (
     echo     Quelle: github.com/Mouses007/AutarkTrade ^(oeffentlich^).
     goto :error
 )
+rem Entwicklerkopie erkennen und abbrechen (Gegenaudit O1)
+node --input-type=module -e "const m = await import('./server/update-flach.js'); const g = m.entwicklerkopie(process.cwd()); if (g.length) { console.error('Entwicklerkopie erkannt (' + g.join(', ') + ') - Update abgebrochen.'); process.exit(3) }"
+if errorlevel 1 (
+    pause
+    exit /b 3
+)
 echo     git reset --hard FETCH_HEAD...
 git reset --hard FETCH_HEAD
 if errorlevel 1 (

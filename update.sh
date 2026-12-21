@@ -33,6 +33,7 @@ echo ""
 
 # Paketquelle einrichten (stellt auch eine alte Installation vom öffentlichen Repo um)
 . ./scripts/paketquelle.sh
+paketquelle_entwicklerkopie || exit 3
 paketquelle_einrichten
 
 # Update holen
