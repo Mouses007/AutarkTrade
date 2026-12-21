@@ -549,6 +549,11 @@ export async function runBacktest(opts) {
         // Eine HTF-Kerze zählt erst, wenn sie GESCHLOSSEN ist, bevor die
         // aktuelle LTF-Kerze schliesst. `t <= kerze.t` hätte die Bar
         // mitgenommen, die gerade erst eröffnet — ihr Verlauf wäre Zukunft.
+        // Die HTF-Kerze, die GLEICHZEITIG mit dieser LTF-Kerze schliesst, ist
+        // dabei — richtig für Einstiege zum Schluss, aber nicht für ein
+        // ruhendes Limit, das IN dieser Kerze füllt. Darum bestimmt die
+        // Strategie die Lage je geprüfter Kerze selbst (`htfLageBei` in
+        // lsob.js, `trendBei` in momentum_swing.js; Gegengutachten 07a).
         while (htfZeiger < htfAlle.length && htfAlle[htfZeiger].t + htfMs <= kerze.t + ltfMs) htfZeiger++
         const { setups, events, diagnostics } = strategie.detect({
             candles: sicht,

@@ -25,6 +25,7 @@ import {
     isBull, isBear, bodyHigh, bodyLow, range, hasRejectionCandle, tagGesperrt,
 } from './indicators.js'
 import { htfFensterEma, htfAusschnitt } from './htf.js'
+import { kerzenMs } from './momentum_swing.js'
 
 // 2 (07.10.2026): Sweep-Suche ab dem Pivot statt ab dem Fensteranfang —
 // Version 1 erzeugte Setups aus längst verbrauchten Levels (siehe Phase A).
@@ -378,14 +379,40 @@ function confirmationsBlock(conf, p) {
     return [conf.fib, conf.rsi, conf.htf, conf.wochentag].some((v) => v === false)
 }
 
-/** Trendrichtung der höheren Zeiteinheit, oder null wenn nicht bestimmbar. */
-function higherTimeframeBias(htfCandles, period) {
-    if (!Array.isArray(htfCandles) || htfCandles.length < period + 1) return null
-    const series = ema(htfCandles, period)
-    const lastIdx = htfCandles.length - 1
-    const e = series[lastIdx]
+/**
+ * Trendrichtung der höheren Zeiteinheit ZUM ZEITPUNKT `zeit`, oder null wenn
+ * nicht bestimmbar: Schluss der letzten HTF-Kerze, die bis `zeit` GESCHLOSSEN
+ * war, gegen ihre EMA. `emaSerie` ist `ema(htfKerzen, periode)`, einmal je
+ * Aufruf gerechnet (Muster `trendBei` in momentum_swing.js; hier bleibt der
+ * Gleichstand »long« wie bisher).
+ *
+ * Bis 21.12.2026 galt EINE Lage je Aufruf — die der jüngsten geschlossenen
+ * HTF-Kerze — für jede geprüfte Kerze. Zwei Fehler daraus (Gegengutachten
+ * 07a / CL-07-1):
+ *  - Ein ruhendes Limit auf der 15m-Kerze 19:45 füllte oder nicht, je nachdem,
+ *    wie die 4h 16:00–20:00 schloss — die endet gleichzeitig mit der
+ *    Füllkerze, ihr Schluss war beim Füllen noch Zukunft.
+ *  - Eine Berührung um 19:00, die unter der alten Lage korrekt gesperrt war,
+ *    wurde nach dem Wechsel um 20:00 mit der NEUEN Lage erneut geprüft und
+ *    rückwirkend ausgelöst; der Backtest verwarf sie als `zu_spaet_erkannt`,
+ *    und die gültige Berührung danach wurde nie gehandelt.
+ * Jetzt hängt die Lage an der geprüften Kerze: ein ruhendes Limit kennt den
+ * Stand bei ERÖFFNUNG der Füllkerze (`k.t`), ein Einstieg zum Schluss den
+ * Stand bei ihrem Schluss (`k.t + tfMs`). Dieselbe Kerze bekommt so in jedem
+ * späteren Aufruf dieselbe Antwort.
+ */
+function htfLageBei(htfKerzen, emaSerie, htfMs, periode, zeit) {
+    if (!Array.isArray(htfKerzen) || !emaSerie || !(htfMs > 0)) return null
+    // Wie bisher: unter `periode + 1` Kerzen ist die Lage nicht bestimmbar.
+    if (htfKerzen.length < periode + 1) return null
+    let j = -1
+    for (let i = htfKerzen.length - 1; i >= 0; i--) {
+        if (htfKerzen[i].t + htfMs <= zeit) { j = i; break }
+    }
+    if (j < 0) return null
+    const e = emaSerie[j]
     if (e === null || e === undefined) return null
-    return htfCandles[lastIdx].c >= e ? 'long' : 'short'
+    return htfKerzen[j].c >= e ? 'long' : 'short'
 }
 
 // ── detect ───────────────────────────────────────────────────────────────
@@ -429,10 +456,15 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [], htfC
 
     const atrSeries = atr(candles, 14)
     const rsiSeries = p.useRsi ? rsi(candles, p.rsiPeriod) : []
-    // Dasselbe HTF-Fenster wie im Betrieb (`htfKerzen`), siehe htf.js
-    const htfBias = p.htfTrendFilter
-        ? higherTimeframeBias(htfAusschnitt(htfCandles, htfFensterEma(p.htfEmaPeriod)), p.htfEmaPeriod)
-        : null
+    // Dasselbe HTF-Fenster wie im Betrieb (`htfKerzen`), siehe htf.js. Die
+    // Lage wird je geprüfter Kerze bestimmt (`htfLageBei`), nicht einmal je
+    // Aufruf; die EMA-Reihe nur einmal.
+    const htfFenster = p.htfTrendFilter ? htfAusschnitt(htfCandles, htfFensterEma(p.htfEmaPeriod)) : null
+    const htfMs = Array.isArray(htfFenster) && htfFenster.length > 1 ? kerzenMs(htfFenster) : 0
+    const htfEma = htfMs ? ema(htfFenster, p.htfEmaPeriod) : null
+    const tfMs = kerzenMs(candles)
+    /** Lage, die zum Zeitpunkt `zeit` feststand (null = unbekannt oder Filter aus). */
+    const htfLage = (zeit) => (htfEma ? htfLageBei(htfFenster, htfEma, htfMs, p.htfEmaPeriod, zeit) : null)
 
     const highs = pivotHighs(candles, p.swingLookback, p.swingConfirmBars)
     const lows = pivotLows(candles, p.swingLookback, p.swingConfirmBars)
@@ -629,8 +661,10 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [], htfC
             //     Füllungen fehlten in der Statistik. Die Filter gelten mit dem
             //     Stand, der beim Platzieren bekannt war (`vorKerze`).
             if (limitRuht && touchesZone(k, zone)) {
+                // HTF-Lage bei ERÖFFNUNG der Füllkerze: eine HTF-Kerze, die
+                // gleichzeitig mit ihr schliesst, war beim Füllen Zukunft.
                 const conf = evaluateConfirmations({
-                    candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias, vorKerze: true,
+                    candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias: htfLage(k.t), vorKerze: true,
                 })
                 if (!confirmationsBlock(conf, p)) {
                     events.push({
@@ -677,7 +711,7 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [], htfC
                 const inRichtung = dir === 'short' ? k.c < k.o : k.c > k.o
                 if (inRichtung) {
                     const conf = evaluateConfirmations({
-                        candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias,
+                        candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias: htfLage(k.t + tfMs),
                     })
                     if (!confirmationsBlock(conf, p)) {
                         const neuerStopp = stoppFuerAuslöser()
@@ -766,7 +800,7 @@ function detect({ candles, params: p, openSetups = [], knownSetupKeys = [], htfC
             //     ein Preis, den die Kerze vor ihrem Schluss hatte, als noch
             //     niemand wusste, dass sie eine Ablehnung wird.
             const conf = evaluateConfirmations({
-                candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias,
+                candles, idx: i, direction: dir, setup: s, p, rsiSeries, htfBias: htfLage(k.t + tfMs),
             })
             if (confirmationsBlock(conf, p)) { gesperrt = conf; continue }
 
