@@ -78,8 +78,8 @@ function starte(rel) {
 /**
  * Prüfzahlen aus der Ausgabe einer Testdatei lesen.
  *
- * Drei Schreibweisen haben sich im Projekt eingebürgert, und der Läufer muss
- * alle drei kennen — sonst zählt eine grüne Datei still mit null Prüfungen
+ * Vier Schreibweisen haben sich im Projekt eingebürgert, und der Läufer muss
+ * alle vier kennen — sonst zählt eine grüne Datei still mit null Prüfungen
  * mit. Genau das war bei `__selftest-mail-vorlage.mjs` der Fall: Sie meldet
  * „mail-vorlage: 44 ok, 0 Fehler", passte auf kein Muster, und ihre 44
  * Prüfungen fehlten monatelang in jeder Gesamtsumme. Aufgefallen ist es
@@ -95,6 +95,11 @@ function zaehle(ausgabe) {
     if (o) return { ok: Number(o[1]), fehler: Number(o[2]) }
     const haken = (ausgabe.match(/✓/g) || []).length
     const kreuze = (ausgabe.match(/✗/g) || []).length
+    // „✓ <name>: 14 Prüfungen" als einzige Schlusszeile (Gegenaudit 20a): ein Haken,
+    // aber 14 Prüfungen — gezählt wurde bisher 1. Nur wenn es der EINZIGE Haken ist,
+    // sonst würde eine Zwischenzeile mit Zahl die Einzelhaken überschreiben.
+    const schluss = ausgabe.match(/^\s*✓[^\n]*:\s*(\d+)\s+Prüfungen\s*$/m)
+    if (schluss && haken === 1 && kreuze === 0) return { ok: Number(schluss[1]), fehler: 0 }
     if (haken + kreuze === 0) return null
     return { ok: haken, fehler: kreuze }
 }

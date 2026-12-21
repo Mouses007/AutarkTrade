@@ -78,7 +78,9 @@ try {
     const app = express()
     app.use(express.json())
     setupBotSteuerungRoutes(app)
-    server = app.listen(0)
+    // Nur Loopback (Gegenaudit CL-20-1): ohne Host lauschte der Test auf 0.0.0.0
+    server = app.listen(0, '127.0.0.1')
+    await new Promise((fertig) => server.once('listening', fertig))
     const basis = `http://127.0.0.1:${server.address().port}`
     const post = async (pfad, body) => {
         const r = await fetch(basis + pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })

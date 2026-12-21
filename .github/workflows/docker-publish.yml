@@ -23,7 +23,30 @@ permissions:
   packages: write
 
 jobs:
+  # Release-Gate (Gegenaudit 24a): Ohne grüne Selbsttests entsteht kein Image —
+  # Watchtower und der Update-Knopf ziehen sonst ungeprüft, was der Tag gerade baut.
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Selbsttests mit Wegwerf-Repos (update-flach) brauchen eine Git-Identität
+      GIT_AUTHOR_NAME: ci
+      GIT_AUTHOR_EMAIL: ci@localhost
+      GIT_COMMITTER_NAME: ci
+      GIT_COMMITTER_EMAIL: ci@localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Selbsttests
+        run: npm run test:self
+      - name: Build
+        run: npm run build
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
 
     steps:
