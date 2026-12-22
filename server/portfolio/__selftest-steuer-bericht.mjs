@@ -58,8 +58,8 @@ for (const [was, muster] of [['Gewerbsmässigkeit', /Gewerbsm|Kreisschreiben|KS 
     ['Anleitung an den Nutzer', /prüfen|Fussnote|abgeleitet|zurückgerechnet/], ['Rechtshinweis', /Steuerberatung|anerkannt/]]) {
     pruefe(`nicht im Bericht: ${was}`, !muster.test(html), html.match(muster)?.[0])
 }
-pruefe('Veränderung: Verkauf mit Ab- und Zugang', html.includes('<td>Verkauf</td>') && html.includes('5 SOL') && html.includes('1’000 CHF'))
-pruefe('Veränderung: Einzahlung ohne Wert, Token markiert', html.includes('<td>Einzahlung</td>') && /1’000’000 PEPE <small>\(Token\)<\/small>/.test(html))
+pruefe('Veränderung: Verkauf mit Ab- und Zugang', html.includes('<td>Verkauf</td>') && html.includes('5 SOL') && /1[’']000 CHF/.test(html))
+pruefe('Veränderung: Einzahlung ohne Wert, Token markiert', html.includes('<td>Einzahlung</td>') && /1[’']000[’']000 PEPE <small>\(Token\)<\/small>/.test(html))
 pruefe('Totalverlust ohne Menge nicht aufgeführt', !/<td>CHSB<\/td>/.test(html))
 pruefe('Coin ohne Kurs genannt, nicht im Total', html.includes('Ohne Kurs (Steuerwert nicht enthalten)'))
 pruefe('Totalverlust des Jahres aufgeführt, späterer nicht', html.includes('MBTN') && !/<td>ALT<\/td>/.test(html))

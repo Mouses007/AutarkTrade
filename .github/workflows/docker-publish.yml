@@ -48,6 +48,8 @@ jobs:
   publish:
     needs: test
     runs-on: ubuntu-latest
+    # Normal 5 Minuten; 4.4.8 und 4.4.9 hingen 6 h bis zum Abbruch durch GitHub, ohne dass es auffiel
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v4
