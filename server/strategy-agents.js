@@ -224,6 +224,7 @@ export async function agentenVeto({ instance, setup }) {
             ergebnis.model = cfg.model
             ergebnis.sentiment = { ...normalisiere(antwort.json, 'Sentiment'), daten: sentimentDaten, usage: antwort.usage }
         } catch (e) {
+            ergebnis.costUsd += Number(e.kostenUsd) || 0
             logWarn('strategy-agents', `Sentiment-Agent fehlgeschlagen: ${e.message}`)
             // Ausfall der Agenten darf den deterministischen Teil nicht kippen
             ergebnis.sentiment = { action: 'reject', sizeFactor: 0, reason: `Fehler: ${e.message}`, fehler: true }
@@ -260,6 +261,7 @@ export async function agentenVeto({ instance, setup }) {
             if (!ergebnis.provider) { ergebnis.provider = cfg.provider; ergebnis.model = cfg.model }
             ergebnis.portfolio = { ...normalisiere(antwort.json, 'Portfolio'), usage: antwort.usage }
         } catch (e) {
+            ergebnis.costUsd += Number(e.kostenUsd) || 0
             logWarn('strategy-agents', `Portfolio-Agent fehlgeschlagen: ${e.message}`)
             ergebnis.portfolio = { action: 'reject', sizeFactor: 0, reason: `Fehler: ${e.message}`, fehler: true }
         }

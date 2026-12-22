@@ -5,6 +5,7 @@ import SeiteLaedt from '../components/SeiteLaedt.vue'
 import { seiteLaedt } from '../stores/ui.js'
 import { aiReportGenerating, aiReportError, aiReportLastSavedId, aiReportLabel, aiReportCountBefore } from '../stores/settings.js'
 import { gewaehlteBoerse } from '../stores/filters.js'
+import { preisAus } from '../../shared/kiPreis.js'
 import axios from 'axios'
 import { useExportReportPdf } from '../utils/pdfExport'
 import { kiMarkdown } from '../utils/kiMarkdown.js'
@@ -101,16 +102,11 @@ async function ladePreise() {
 }
 
 /**
- * Preis eines Modells, gleiche Regel wie auf dem Server: Treffer über
- * `includes`, längere Schlüssel zuerst. Unbekannt heisst 0 und nicht
- * „irgendwas" — vorher stand hier ein Rückfall auf 5/15 $, der jedem lokal
+ * Preis eines Modells, dieselbe Funktion wie auf dem Server. Unbekannt heisst null
+ * und nicht „irgendwas" — vorher stand hier ein Rückfall auf 5/15 $, der jedem lokal
  * gerechneten Ollama-Modell Kosten andichtete, die es nie gab.
  */
-function modellPreis(model) {
-    const m = String(model || '')
-    const treffer = Object.keys(preise.value).find((k) => m.includes(k))
-    return treffer ? preise.value[treffer] : null
-}
+const modellPreis = (model) => preisAus(preise.value, model)
 
 // Gesamtkosten berechnen (aus globalTokenStats — alle Quellen inkl. Agent)
 const estimatedCostByProvider = computed(() => {

@@ -1343,7 +1343,7 @@ const KI_REITER_NAMEN = {
 async function toolRecommendModelAllocation(knex, params) {
     const { optimizeFor = 'balance' } = params
     const { AI_TASKS } = await import('./ai-task-config.js')
-    const { PREISE } = await import('./ai-preise.js')
+    const { preisFuer } = await import('./ai-preise.js')
     // Der OpenRouter-Katalog war hier Pflicht, obwohl die Empfehlung nur aus
     // Registry und Preistabelle rechnet — ohne OpenRouter-Schlüssel gab es
     // deshalb gar keine Empfehlung.
@@ -1359,12 +1359,12 @@ async function toolRecommendModelAllocation(knex, params) {
             // selben Format wie die Aufgaben-Tabelle, also direkt eintragbar.
             // Vorher wurde jedem Namen `anthropic/` vorangestellt, auch Gemini.
             const modelName = fullName.slice(fullName.indexOf('/') + 1)
-            const preis = Object.entries(PREISE).find(([k]) => modelName.includes(k))
+            const preis = preisFuer(modelName)
             if (preis) {
                 candidates.push({
                     model: modelName,
                     fullName,
-                    costPerMillion: preis[1]?.[0] || 0,  // prompt price
+                    costPerMillion: preis[0] || 0,  // prompt price
                     quality: task.importance === 'high' ? 1 : (task.importance === 'medium' ? 0.7 : 0.4),
                 })
             }

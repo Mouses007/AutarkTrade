@@ -137,6 +137,15 @@ for (const anbieter of ANBIETER) {
     }
 }
 
+// Gegenaudit K3: Punkt-Schreibweise von OpenRouter kostet dasselbe wie die Kennung des Hauses
+for (const [punkt, direkt] of [['anthropic/claude-haiku-5.5', 'claude-haiku-5-5'], ['anthropic/claude-opus-5.5', 'claude-opus-5-5'],
+    ['anthropic/claude-sonnet-5.5', 'claude-sonnet-5-5'], ['anthropic/claude-fable-5.2', 'claude-fable-5-2'], ['openai/gpt-6.1-sol', 'gpt-6.1-sol'], ['openai/gpt-5.6-sol', 'gpt-5.6-sol']]) {
+    pruefe(`${punkt} = ${direkt}`, schaetzeKosten(punkt, 1e6, 1e6) === schaetzeKosten(direkt, 1e6, 1e6) && schaetzeKosten(punkt, 1e6, 1e6) > 0)
+}
+pruefe('Haiku 5.5 über OpenRouter: 0.6 statt 6 USD', Math.abs(schaetzeKosten('anthropic/claude-haiku-5.5', 1e6, 1e6) - 0.6) < 1e-9)
+pruefe('datierte Kennung trifft weiter', schaetzeKosten('claude-haiku-5-5-20261001', 1e6, 0) === 0.1)
+pruefe('unbekannt bleibt 0, :free kostet nichts', schaetzeKosten('llama-lokal', 1e6, 1e6) === 0 && schaetzeKosten('anthropic/claude-opus-5.5:free', 1e6, 1e6) === 0)
+
 // 10) Die Funktionsnamen selbst: doppelte Werte würden zwei Vorgänge in der
 //    Auswertung zu einem verschmelzen.
 const werte = Object.values(FUNKTIONEN)

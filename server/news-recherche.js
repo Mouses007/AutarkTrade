@@ -17,7 +17,7 @@
  * dieses Modul liest selbst keine Einstellungen und keine Datenbank.
  */
 
-import { schaetzeKosten, callLLMJson } from './llm.js'
+import { schaetzeKosten, callLLMJson, fetchMitTimeout } from './llm.js'
 import { merkeVerbrauch } from './ai-usage.js'
 import { logWarn } from './logger.js'
 import { ohneUnsichtbares, ohneUnsichtbaresFuerJson, saeubereJson } from '../shared/unsichtbar.js'
@@ -37,17 +37,6 @@ const SONAR_ANFRAGE_USD = 0.005
  * drei Vorgaben für dieselbe Frage. Jetzt die eine, überall importiert.
  */
 export const X_STANDARDMODELL = 'grok-4.20-0309-non-reasoning'
-
-/** fetch mit hartem Timeout — die Kopie in llm.js ist modulintern. */
-async function fetchMitTimeout(url, options, timeoutMs) {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
-    try {
-        return await fetch(url, { ...options, signal: ctrl.signal })
-    } finally {
-        clearTimeout(timer)
-    }
-}
 
 /** Erstes JSON-Array aus einer Antwort ziehen (Modelle plaudern gern drumherum). */
 function parseJsonListe(text) {

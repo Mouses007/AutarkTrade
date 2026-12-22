@@ -18,6 +18,8 @@
  * dem Anbieter.
  */
 
+import { preisAus } from '../shared/kiPreis.js'
+
 /** Preise in USD je Million Token (Eingabe, Ausgabe). */
 export const PREISE = {
     // Claude 5.5 (Stand 18.10.2026, platform.claude.com) — längere Namen
@@ -168,6 +170,9 @@ export function schaetzeBildKosten(model) {
     return treffer ? BILD_PREISE[treffer] : 0
 }
 
+/** Preis [Eingabe, Ausgabe] eines Modells, null = unbekannt (Regeln in `shared/kiPreis.js`). */
+export const preisFuer = (model) => preisAus(PREISE, model)
+
 /**
  * Grobe Kosten eines Aufrufs. Unbekannte Modelle (z. B. Ollama) kosten 0.
  *
@@ -176,8 +181,8 @@ export function schaetzeBildKosten(model) {
  * erfundenen Zahl füllen.
  */
 export function schaetzeKosten(model, promptTokens, completionTokens) {
-    const treffer = Object.keys(PREISE).find((k) => String(model || '').includes(k))
-    if (!treffer) return 0
-    const [ein, aus] = PREISE[treffer]
+    const preis = preisFuer(model)
+    if (!preis) return 0
+    const [ein, aus] = preis
     return (promptTokens / 1e6) * ein + (completionTokens / 1e6) * aus
 }

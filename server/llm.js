@@ -218,14 +218,31 @@ export async function ladeLlmConfig({ provider, model } = {}) {
     }
 }
 
-/** fetch mit hartem Timeout — ein hängender Anbieter darf den Takt nicht blockieren. */
-async function fetchMitTimeout(url, options, timeoutMs) {
+/** Obergrenze für Kopf UND Körper bei Aufrufen ausserhalb des Handelstakts. */
+const GESAMT_MS = 300000
+
+/**
+ * fetch mit hartem Timeout — ein hängender Anbieter darf den Takt nicht blockieren.
+ *
+ * Gegenaudit CL-23-1: Bis 22.12.2026 endete die Grenze mit dem Antwortkopf; ein stockender
+ * Körper hing rund 300 s, ein tropfender ohne Ende. Der Körper wird darum HIER gelesen.
+ * `timeoutMs` gilt bis zum Kopf, `gesamtMs` für alles. Ohne Angabe: im Handelstakt
+ * (Vorgabe 30 s) dieselbe Grenze, bei Aufrufern mit längerem Limit 300 s — Vermittler wie
+ * OpenRouter schicken den Kopf sofort, und ein langer Bericht soll nicht neu abbrechen.
+ */
+export async function fetchMitTimeout(url, options, timeoutMs, gesamtMs = timeoutMs > DEFAULT_TIMEOUT_MS ? Math.max(GESAMT_MS, timeoutMs) : timeoutMs) {
     const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+    const abbruch = (ms) => setTimeout(() => ctrl.abort(new Error(`Zeitüberschreitung nach ${Math.round(ms / 1000)} s`)), ms)
+    const kopf = abbruch(timeoutMs)
+    const gesamt = abbruch(gesamtMs)
     try {
-        return await fetch(url, { ...options, signal: ctrl.signal })
+        const r = await fetch(url, { ...options, signal: ctrl.signal })
+        clearTimeout(kopf)
+        const text = await r.text()
+        return { ok: r.ok, status: r.status, statusText: r.statusText, headers: r.headers, text: async () => text, json: async () => JSON.parse(text) }
     } finally {
-        clearTimeout(timer)
+        clearTimeout(kopf)
+        clearTimeout(gesamt)
     }
 }
 
@@ -495,6 +512,16 @@ export async function callLLMJson(cfg, {
         throw new Error(`Unbekannter Provider: ${c.provider}`)
     }
 
+    // Eine Zeile je bezahltem Versuch (Gegenaudit K4): scheitert der zweite, bleibt der erste gebucht
+    const buche = (a) => {
+        if (!zweck) return
+        const usage = { promptTokens: a.promptTokens, completionTokens: a.completionTokens, totalTokens: a.promptTokens + a.completionTokens }
+        merkeVerbrauch({
+            funktion: zweck, ausloeser, provider: cfg.provider, modell: cfg.model, usage,
+            kostenUsd: schaetzeKosten(cfg.model, a.promptTokens, a.completionTokens), bezug,
+        })
+    }
+
     let antwort
     let nachfass = null
     try {
@@ -509,12 +536,15 @@ export async function callLLMJson(cfg, {
         if (!String(antwort.text || '').trim()
             && ['max_tokens', 'length', 'MAX_TOKENS'].includes(antwort.stopReason)) {
             nachfass = antwort
+            buche(nachfass)
             logWarn('llm', `${cfg.provider}/${cfg.model}: leere Antwort am Deckel `
                 + `(${cfg.maxTokens}) — einmal mit dreifachem Deckel`)
             antwort = await rufe({ ...cfg, maxTokens: Math.min(16000, (cfg.maxTokens || 800) * 3) })
         }
     } catch (e) {
         if (istGuthabenFehler(e.message)) await merkeKiGuthaben(cfg.provider, e.message)
+        // Der bezahlte Erstversuch zählt auch beim Aufrufer (Tagesbudget der Agenten)
+        if (nachfass) e.kostenUsd = schaetzeKosten(cfg.model, nachfass.promptTokens, nachfass.completionTokens)
         throw e
     }
     // Erfolg vermerken — bewusst ohne await, der Status ist kein Blocker
@@ -555,17 +585,7 @@ export async function callLLMJson(cfg, {
      * Bewusst ohne `await`: der Aufrufer wartet auf seine Antwort, nicht auf die
      * Buchhaltung. `merkeVerbrauch` schluckt seine Fehler ohnehin selbst.
      */
-    if (zweck) {
-        merkeVerbrauch({
-            funktion: zweck,
-            ausloeser,
-            provider: cfg.provider,
-            modell: cfg.model,
-            usage,
-            kostenUsd: costUsd,
-            bezug,
-        })
-    }
+    buche(antwort)
 
     return {
         json,
