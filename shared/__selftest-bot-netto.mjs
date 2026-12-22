@@ -116,6 +116,14 @@ console.log('Coin-M: USDT-Wert der alten Formel (Audit 19.12.2026, H4)')
     p('USDT-Bot und Spot-Grid brauchen sie nicht', !brauchtPnlUsdtPruefung({ category: 'bot', botType: 'grid', einheitUsdt: true }) && !brauchtPnlUsdtPruefung({ category: 'bot', botType: 'spot_grid', coinM: true, einheitUsdt: true }))
     const tag = tagAusPionex({ trades: [{ ...alt, nettoAusPionex: true, coinMGeprueft: true }], executions: [] }, new Map(), new Map([['B1', { coinM: true, pnlUsdt: 3.86, quoteCloseP: 84.6 }]]))
     p('Tageszeile: geändert, Tagessumme folgt', tag.geaendert && nahe(tag.pAndL.netProceeds, 3.86))
+    // Zwangsliquidierter BTC-Bot (22.03.2026): Import ohne USDT-Wert und Kurs → zählte mit 0 als Gewinner
+    const leer = tradeInUsdt({ ...roh, marginCoin: 'BTC', netProceeds: -0.00004, grossProceeds: -0.0000091569, tradingFee: 0.0000309443, commission: 0.0000309443, fundingFee: 0.0000001013, pnlUsdt: 0, quoteCloseP: undefined })
+    p('Ausgang: ohne USDT-Wert, zählt 0 als Gewinner', leer.ohneUsdt === true && leer.netProceeds === 0 && leer.netWinsCount === 1)
+    const voll = tradePnlUsdtAbgleich(leer, { coinM: true, pnlUsdt: -2.749866, quoteCloseP: 67773.55 })
+    p('ohneUsdt wird nachgetragen: −2.75, Verlierer, Marke weg', nahe(voll.netProceeds, -2.749866) && voll.netLossCount === 1 && voll.netWinsCount === 0 && !voll.ohneUsdt)
+    p('…Gebühr zum Schlusskurs, Identität stimmt', nahe(voll.commission, 0.0000309443 * 67773.55) && nahe(voll.grossProceeds - voll.commission + voll.fundingFee, voll.netProceeds))
+    p('…zweiter Lauf ändert nichts', !brauchtPnlUsdtPruefung(voll))
+    p('…kennt Pionex keinen Wert, bleibt die Lücke', tradePnlUsdtAbgleich(leer, { pnlUsdt: 0 }).ohneUsdt === true && tradePnlUsdtAbgleich(leer, null).netProceeds === 0)
 }
 
 console.log(`\n${ok} bestanden, ${fehl} fehlgeschlagen`)

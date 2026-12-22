@@ -174,10 +174,14 @@ export function tradeCoinMNachtrag(t, info) {
 /** Stand der USDT-Formel für Coin-M-Bots (`normalizeBotOrder`): 2 = mit Extra-Marge und Entnahmen. */
 export const PNL_USDT_STAND = 2
 
-/** Trägt dieser Coin-M-Bot noch einen USDT-Wert, der nicht gegen die heutige Formel geprüft ist? */
+/**
+ * Trägt dieser Coin-M-Bot noch einen USDT-Wert, der nicht gegen die heutige Formel geprüft ist?
+ * Auch `ohneUsdt` (zählt mit 0, weil der Import keinen Wert hatte): die Formel kennt seit 20.12.2026
+ * Zwangsliquidationen, ein solcher BTC-Bot stand mit 0 statt −2.75 USDT im Journal (22.12.2026).
+ */
 export function brauchtPnlUsdtPruefung(t) {
     return !!t && t.category === 'bot' && !istSpotBot(t.botType) && !!t.coinM && !!t.einheitUsdt
-        && !t.ohneUsdt && !(Number(t.pnlUsdtStand) >= PNL_USDT_STAND)
+        && !(Number(t.pnlUsdtStand) >= PNL_USDT_STAND)
 }
 
 /**
@@ -194,9 +198,9 @@ export function tradePnlUsdtAbgleich(t, info) {
     // 0 bei einem Coin-Ergebnis ≠ 0 heisst «nicht gemessen» (wie in tradeInUsdt)
     if (!info || !Number.isFinite(neu) || (neu === 0 && coinErgebnis !== 0)) return { ...t, pnlUsdtStand: 'unbekannt' }
     const alt = Number(t.netProceeds) || 0
-    if (Math.abs(neu - alt) < 0.005) return { ...t, pnlUsdtStand: PNL_USDT_STAND }
+    if (!t.ohneUsdt && Math.abs(neu - alt) < 0.005) return { ...t, pnlUsdtStand: PNL_USDT_STAND }
     const inCoin = {
-        ...t, einheitUsdt: false,
+        ...t, einheitUsdt: false, ohneUsdt: undefined,
         netProceeds: t.netCoin, netSharePL: t.netCoin, grossProceeds: t.grossCoin, grossSharePL: t.grossCoin,
         tradingFee: t.feeCoin, commission: t.feeCoin, fundingFee: t.fundingCoin,
         pnlUsdt: neu, quoteCloseP: Number(info.quoteCloseP) > 0 ? info.quoteCloseP : t.quoteCloseP,
