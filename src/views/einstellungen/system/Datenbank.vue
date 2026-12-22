@@ -4,6 +4,7 @@
  * Abschnitt, Sicherung (Export und Import) — die stand bis 10/2026 versteckt
  * am Ende des Datenbank-Abschnitts.
  */
+import { neustartUndWarten } from '../../../utils/neustart.js'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
@@ -92,34 +93,11 @@ async function saveDbConfig() {
 
 async function restartServer() {
     dbRestartLoading.value = true
-    try {
-        // Bestätigungs-Token holen (nur von localhost erlaubt) und mitsenden
-        const { data: tok } = await axios.get('/api/restart/token')
-        await axios.post('/api/restart', { confirmToken: tok?.token })
-    } catch (e) {
-        // Connection will drop during restart — that's expected.
-        // 403 = nicht von localhost: Neustart muss lokal auf dem Server erfolgen.
-        if (e.response?.status === 403) {
-            dbRestartLoading.value = false
-            dbSaveResult.value = { ok: false, message: t('settings.neustartNurLokal') }
-            return
-        }
-    }
-    // Wait for server to come back
-    let retries = 0
-    while (retries < 20) {
-        await new Promise(r => setTimeout(r, 1500))
-        try {
-            await axios.get('/api/db/settings')
-            // Server is back — reload page to get new session cookie
-            window.location.reload()
-            return
-        } catch (e) {
-            retries++
-        }
-    }
+    const r = await neustartUndWarten()
+    // Neu laden, damit die Seite ein frisches Sitzungs-Cookie bekommt
+    if (r.ok) { window.location.reload(); return }
     dbRestartLoading.value = false
-    dbSaveResult.value = { ok: false, message: t('common.serverNotResponding') }
+    dbSaveResult.value = { ok: false, message: r.grund === 'nurLokal' ? t('settings.neustartNurLokal') : r.grund === 'keineAntwort' ? t('common.serverNotResponding') : t('common.errorPrefix') + (r.meldung || '') }
 }
 
 async function exportDb() {

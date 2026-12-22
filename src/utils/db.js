@@ -289,6 +289,15 @@ export async function dbDeleteWhere(tabelle, options = {}) {
 }
 
 /**
+ * Trades an ihren Tag hängen; der Server liest, prüft auf Doppelte und schreibt in EINEM Zug.
+ * @param {{broker: string, dateUnix: number, date: string, trades: object[], executions: object[]}} daten
+ * @returns {Promise<{neu: number, doppelt: number}>}
+ */
+export async function dbTradesAnhaengen(daten) {
+    return (await axios.post('/api/journal/anhaengen', daten)).data
+}
+
+/**
  * Find the actual trade ID for a given positionId by searching the trades JSON array.
  * Trade IDs follow the format: t${dateUnix}_${index}_${positionId}
  * The index is assigned during import and may not be 0 for multi-trade days.

@@ -13,7 +13,7 @@ import { HeatmapRing, FLAG_LUECKE, FLAG_OHNE_BUCH } from './heatmapRing.js'
 import { TradeRing } from './tradeRing.js'
 import { pickBucketSize, inferTickSize } from '../../shared/priceBins.js'
 import { tickSizeFor } from './liveSymbols.js'
-import { loadReplay } from './replaySource.js'
+import { loadReplay, loadReplayTrades } from './replaySource.js'
 import { ladeMarktdaten, ausFuer } from './marktdaten.js'
 
 /*
@@ -84,9 +84,12 @@ export class LiveFeed {
         this.ring = null           // erst nach dem ersten Snapshot (bucketSize!)
         // 100k statt 20k: bei BTC unter Last (@trade, einzelne Fills) waren
         // 20k Events in wenigen Minuten voll — Blasen und Volumenprofil
-        // deckten dann stillschweigend weniger Historie ab als die Heatmap
-        // zeigt. 100k ≈ 2 MB, das trägt auch 120-Minuten-Fenster.
-        this.trades = new TradeRing(100000)
+        // deckten dann stillschweigend weniger Historie ab als die Heatmap zeigt.
+        // Auch 100k reichten bei 110 Trades/s nur 15 min (Gegenaudit 22a): der Ring
+        // wächst mit der Historie, bis 300k (≈ 6 MB). Reicht er trotzdem nicht, sagt
+        // `tradesAb`, ab wann Profil, Punkte und CVD zählen.
+        this.trades = new TradeRing(Math.min(300000, Math.max(100000, Math.round(this.historyMin * 60 * 60))))
+        this.tradesSeit = Date.now()
         // Liquidationen sind selten (einzelne pro Symbol und Stunde) — ein
         // kleiner Ring reicht, und er lebt getrennt vom Orderbuch.
         this.liquidations = new TradeRing(2000)
@@ -111,6 +114,11 @@ export class LiveFeed {
         this.stopped = false
         this.prefilling = false    // Ticker pausiert, solange der Vorlauf lädt
         this._onVisibility = this._onVisibility.bind(this)
+    }
+
+    /** Ab wann die Trades vollständig sind (ms): Verbindungsbeginn oder Vorlauf, bei vollem Ring der älteste Eintrag. */
+    tradesAb() {
+        return this.trades.count >= this.trades.cap ? this.trades.aeltester() : this.tradesSeit
     }
 
     get isFutures() { return this.market === 'futures' }
@@ -501,6 +509,12 @@ export class LiveFeed {
         }
 
         if (!gefuellt) return
+
+        // Trades desselben Fensters dazu (Gegenaudit CL-22-1): sonst sah der vorgeladene
+        // Bildteil aus wie ein Markt ohne Handel. Beiwerk — ein Fehler hält nichts auf.
+        loadReplayTrades({ symbol: this.symbol, market: this.market, from: ersterSlot, to: letzterSlot })
+            .then((alt) => { if (!this.stopped && this.ring === ring && alt) { this.trades.stelleVoran(alt); this.tradesSeit = Math.min(this.tradesSeit, this.trades.aeltester() || Infinity); this.onFrame?.(letzterSlot) } })
+            .catch(() => { })
 
         ring.head = spalten % ring.cap
         ring.count = spalten

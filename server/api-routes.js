@@ -1,3 +1,4 @@
+import { haengeTradesAn } from '../shared/tagAnhaengen.js'
 import crypto from 'crypto'
 import { starteNeu } from './neustart.js'
 import { getKnex } from './database.js'
@@ -243,6 +244,8 @@ function parseJsonColumns(tableName, row) {
     return parsed
 }
 
+const PROZESS_KENNUNG = crypto.randomBytes(8).toString('hex')
+
 function stringifyJsonColumns(tableName, data) {
     const cols = JSON_COLUMNS[tableName] || []
     const result = { ...data }
@@ -410,6 +413,8 @@ export function registriereApiRouten(app) {
             // Leere Spalte = Installation von vor dem Assistenten → zeigen.
             const gesehen = row?.zuletztGeseheneVersion || '0.0.0'
             res.json({
+                // Kennung dieses Prozesses: so erkennt die Oberfläche den Neustart (Gegenaudit 21a)
+                prozess: PROZESS_KENNUNG,
                 setupComplete,
                 updateAssistantPending: setupComplete
                     && compareSemver(gesehen, ASSISTENT_INHALT_STAND) < 0,
@@ -663,6 +668,38 @@ export function registriereApiRouten(app) {
         res.json({ ok: true, message: 'Server wird neu gestartet...' })
         // Geordnet über SIGTERM, ohne Aufsicht mit Neustart-Helfer (Gegenaudit CL-24-2)
         starteNeu('Neustart über die Oberfläche', { verzoegerungMs: 500 })
+    })
+
+    /*
+     * Trades an einen Tag hängen, in einer Transaktion (Gegenaudit O6, `shared/tagAnhaengen.js`).
+     * PostgreSQL: Sperre je Börse und Tag, damit auch zwei Prozesse nacheinander drankommen;
+     * SQLite hat eine einzige Verbindung, dort reiht die Transaktion von selbst.
+     */
+    app.post('/api/journal/anhaengen', async (req, res) => {
+        const { broker, dateUnix, date, trades, executions } = req.body || {}
+        const tag = Number(dateUnix)
+        if (!broker || typeof broker !== 'string' || broker.length > 40 || !Number.isSafeInteger(tag) || tag <= 0
+            || !Array.isArray(trades) || !trades.length || !Array.isArray(executions) || !trades.every((t) => t && typeof t === 'object' && t.id && t.symbol)) {
+            return res.status(400).json({ error: 'Bad request' })
+        }
+        try {
+            const erg = await knex.transaction(async (trx) => {
+                if (knex.client.config.client === 'pg') await trx.raw('select pg_advisory_xact_lock(hashtext(?))', [`journal|${broker}|${tag}`])
+                const roh = await trx('trades').where({ broker, dateUnix: tag }).orderBy('id').first()
+                const lies = (v) => { const x = typeof v === 'string' ? JSON.parse(v || '[]') : v; return Array.isArray(x) ? x : [] }
+                const r = haengeTradesAn(roh ? { trades: lies(roh.trades), executions: lies(roh.executions) } : null, trades, executions)
+                if (r.zeile) {
+                    const daten = Object.fromEntries(Object.entries(r.zeile).map(([k, v]) => [k, JSON.stringify(v)]))
+                    if (roh) await trx('trades').where('id', roh.id).update({ ...daten, updatedAt: trx.fn.now() })
+                    else await trx('trades').insert({ dateUnix: tag, date: String(date || '').slice(0, 10), broker, openPositions: 0, ...daten })
+                }
+                return { neu: r.neu, doppelt: r.doppelt }
+            })
+            res.json({ ok: true, ...erg })
+        } catch (error) {
+            console.error('Journal anhängen:', error)
+            res.status(500).json({ error: 'Internal server error' })
+        }
     })
 
     // ==================== GENERIC CRUD ====================

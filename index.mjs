@@ -24,7 +24,7 @@ import { setupKalenderRoutes, stopKalender } from './server/marktradar-kalender.
 import { setupLivetradingRoutes } from './server/livetrading-api.js'
 import { setupFremdbuchRoute } from './server/fremdbuch.js'
 import { setupChartRoutes } from './server/chart-api.js'
-import { setupChartAlarmRoutes, startChartAlarmTakt, stopChartAlarmTakt } from './server/chart-alarme.js'
+import { setupChartAlarmRoutes, startChartAlarmTakt, stopChartAlarmTakt, warteAufAlarmTakt } from './server/chart-alarme.js'
 import { setupChartKiRoutes } from './server/chart-ki.js'
 import { setupFlashNewsRoutes } from './server/flash-news.js'
 import { setupChartTeilenRoutes } from './server/chart-teilen.js'
@@ -529,7 +529,7 @@ async function starteServer() {
         try { stoppeSicherungsTakt() } catch (e) { /* trotzdem beenden */ }
         try { stopTlsTakt() } catch (e) { /* trotzdem beenden */ }
         try { stopOiArchivTakt() } catch (e) { /* trotzdem beenden */ }
-        try { stopChartAlarmTakt() } catch (e) { /* trotzdem beenden */ }
+        try { stopChartAlarmTakt(); await warteAufAlarmTakt() } catch (e) { /* trotzdem beenden */ }
         try { stopMarktradar() } catch (e) { /* trotzdem beenden */ }
         try { stopKalender(); stopNews(); stopBenachrichtigungen(); stopCryptoquant(); stopBewertung() } catch (e) { /* trotzdem beenden */ }
         process.exit(code)

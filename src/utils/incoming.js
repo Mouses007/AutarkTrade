@@ -2,7 +2,7 @@ import { journalTag, tagesDatum } from './journalTag.js'
 import axios from 'axios'
 import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import dayjs from './journal/zeit.js'
-import { dbFind, dbFirst, dbCreate, dbUpdate, dbDelete, dbFindTradeIdByPositionId } from './db.js'
+import { dbTradesAnhaengen, dbFind, dbFirst, dbCreate, dbUpdate, dbDelete, dbFindTradeIdByPositionId } from './db.js'
 import { incomingPositions, incomingPollingActive, incomingLastFetched, incomingBrokerFehler, pendingOpeningCount, pendingClosingCount, pendingOpeningByBroker, pendingClosingByBroker } from '../stores/trades.js'
 import { aufgeklapptePosition } from '../stores/journal/offenePositionen.js'
 import { appEinstellungen } from '../stores/settings.js'
@@ -615,96 +615,13 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
 
     const execution = { ...tradeObj, trade: tradeId }
 
-    // Check if a trade record for this day already exists (same broker only!)
-    const existingDay = await dbFirst('trades', { equalTo: { dateUnix: dateUnix, broker: broker } })
-
-    if (existingDay) {
-        // Merge into existing day: append trade and execution
-        const existingTrades = Array.isArray(existingDay.trades) ? existingDay.trades : []
-        const existingExecs = Array.isArray(existingDay.executions) ? existingDay.executions : []
-
-        // Idempotency-Guard: positionId darf nicht doppelt im Tag landen.
-        // Race-Bedingung zwischen syncPositionsWithDb→handleClosedPositions
-        // und fetchRecentlyClosed kann sonst denselben just-geschlossenen
-        // Trade zweimal anhängen (Duplikat → falscher Tageskontostand).
-        const posIdSuffix = '_' + histPos.positionId
-        const alreadyPresent = existingTrades.some(t => t && t.id && String(t.id).endsWith(posIdSuffix))
-            || existingExecs.some(e => e && e.id && String(e.id).endsWith(posIdSuffix))
-        if (alreadyPresent) {
-            console.log(` -> Trade für positionId ${histPos.positionId} bereits vorhanden — Duplikat verhindert`)
-            return
-        }
-
-        existingTrades.push(tradeObj)
-        existingExecs.push(execution)
-
-        // Rebuild blotter
-        const blotterMap = {}
-        existingTrades.forEach(t => {
-            if (!blotterMap[t.symbol]) {
-                blotterMap[t.symbol] = { symbol: t.symbol, grossProceeds: 0, netProceeds: 0, fees: 0, grossWinsCount: 0, grossLossCount: 0, trades: 0 }
-            }
-            const b = blotterMap[t.symbol]
-            b.grossProceeds += t.grossProceeds
-            b.netProceeds += t.netProceeds
-            b.fees += t.commission
-            b.grossWinsCount += t.grossWinsCount
-            b.grossLossCount += t.grossLossCount
-            b.trades += 1
-        })
-
-        // Rebuild P&L
-        let totalGross = 0, totalNet = 0, totalFees = 0, gwc = 0, glc = 0, nwc = 0, nlc = 0, tc = 0
-        existingTrades.forEach(t => {
-            totalGross += t.grossProceeds
-            totalNet += t.netProceeds
-            totalFees += t.commission
-            gwc += t.grossWinsCount
-            glc += t.grossLossCount
-            nwc += t.netWinsCount || 0
-            nlc += t.netLossCount || 0
-            tc += 1
-        })
-
-        await dbUpdate('trades', existingDay.objectId, {
-            trades: existingTrades,
-            executions: existingExecs,
-            blotter: Object.values(blotterMap),
-            pAndL: { grossProceeds: totalGross, netProceeds: totalNet, fees: totalFees, grossWinsCount: gwc, grossLossCount: glc, netWinsCount: nwc, netLossCount: nlc, trades: tc }
-        })
-    } else {
-        // Create new day
-        const blotter = [{
-            symbol: tradeObj.symbol,
-            grossProceeds: tradeObj.grossProceeds,
-            netProceeds: tradeObj.netProceeds,
-            fees: tradeObj.commission,
-            grossWinsCount: tradeObj.grossWinsCount,
-            grossLossCount: tradeObj.grossLossCount,
-            trades: 1
-        }]
-
-        const pAndL = {
-            grossProceeds: grossPL,
-            netProceeds: netPL,
-            fees: fee,
-            grossWinsCount: isGrossWin ? 1 : 0,
-            grossLossCount: isGrossWin ? 0 : 1,
-            netWinsCount: tradeObj.netWinsCount || 0,
-            netLossCount: tradeObj.netLossCount || 0,
-            trades: 1
-        }
-
-        await dbCreate('trades', {
-            date: tagesDatum(dateUnix),
-            dateUnix: Number(dateUnix),
-            broker: broker,
-            executions: [execution],
-            trades: [tradeObj],
-            blotter: blotter,
-            pAndL: pAndL,
-            openPositions: false
-        })
+    // Anhängen in einer Transaktion auf dem Server (Gegenaudit O6). Er verhindert auch das
+    // Doppelte derselben positionId, das zwischen syncPositionsWithDb und fetchRecentlyClosed
+    // oder von einem zweiten Gerät entstehen könnte.
+    const angehaengt = await dbTradesAnhaengen({ broker, dateUnix: Number(dateUnix), date: tagesDatum(dateUnix), trades: [tradeObj], executions: [execution] })
+    if (!angehaengt.neu) {
+        console.log(` -> Trade für positionId ${histPos.positionId} bereits vorhanden — Duplikat verhindert`)
+        return
     }
 
     // Skip metadata transfer if pending evaluation will handle it

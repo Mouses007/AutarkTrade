@@ -22,6 +22,7 @@ const ATTRAPPEN = {
     // legt seine Tageszeilen genau so an, wie er es gegen den Server täte, und
     // der Test liest sie danach wie die Dashboard-Seite wieder aus.
     'attrappe:db': `
+        import { haengeTradesAn } from '../../shared/tagAnhaengen.js'
         const daten = () => (globalThis.__journalDaten ||= {})
         const tabelle = (name) => (daten()[name] ||= [])
         const zahl = (v) => (v == null || v === '' ? v : Number(v))
@@ -86,6 +87,14 @@ const ATTRAPPEN = {
             return kopie(t[0])
         }
         export async function dbFindTradeIdByPositionId() { return null }
+        // dieselbe reine Funktion wie die Server-Route
+        export async function dbTradesAnhaengen({ broker, dateUnix, date, trades, executions }) {
+            const alt = tabelle('trades').find(z => z.broker === broker && Number(z.dateUnix) === Number(dateUnix))
+            const r = haengeTradesAn(alt || null, trades, executions)
+            if (r.zeile && alt) Object.assign(alt, kopie(r.zeile))
+            else if (r.zeile) await dbCreate('trades', { date, dateUnix: Number(dateUnix), broker, ...r.zeile, openPositions: false })
+            return { neu: r.neu, doppelt: r.doppelt }
+        }
         export const LANGSAME_PFADE = []
         export function langsameFrist() { return 0 }
     `,

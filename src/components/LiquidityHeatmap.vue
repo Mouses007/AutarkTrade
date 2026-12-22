@@ -21,7 +21,7 @@ import { followMid } from '../../shared/priceBins.js'
 import { tradeZeitzone } from '../stores/ui.js'
 import {
     liveSymbol, liveMarket, liveViewPct, liveSpanneMin, livePreisFaltung, liveFrameMs, liveHistoryMin, liveRamp,
-    liveShowProfile, livePauseInBackground, liveColorMode, liveColorRef, liveSaettigung, liveProPixel, liveBucketSize, liveAbdeckungMin,
+    liveShowProfile, livePauseInBackground, liveColorMode, liveColorRef, liveSaettigung, liveProPixel, liveBucketSize, liveAbdeckungMin, liveTradesMin,
     liveShowBuch, liveBuchW, liveFremdBuch,
     liveAutoFollow, liveFrozen, liveAutoRefValue, liveThreshold, liveShowLiquidations, liveDotStep, liveProfileW, liveShowVolumeBars,
     liveShowDelta, liveShowAbsorption,
@@ -980,6 +980,7 @@ onMounted(async () => {
         liveProPixel.value = renderer.spaltenProPixel(currentFrameMs())
         liveBucketSize.value = ring.bucketSize || 0
         liveAbdeckungMin.value = renderer.abdeckungMs(currentFrameMs()) / 60000
+        liveTradesMin.value = !isReplay() && feed ? (Date.now() - feed.tradesAb()) / 60000 : 0
         // Orderbuch-Tiefe wird nicht aufgezeichnet — in der Wiedergabe bleibt
         // die Anzeige deshalb leer statt einen alten Stand vorzutäuschen.
         bookImbalance.value = isReplay() ? null : (feed?.book?.topImbalance() ?? null)

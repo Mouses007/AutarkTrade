@@ -389,7 +389,54 @@ function zugestellt(z) {
     return Object.values(z.push || {}).some((v) => v === 'ok')
 }
 
+/*
+ * Der Verlaufseintrag entsteht im SELBEN Schreiben wie die Auslösung, mit `offen: true`
+ * (Gegenaudit K1). Vorher kam er erst nach der Zustellung: starb der Prozess dazwischen —
+ * ein Update reicht —, war ein einmaliger Alarm aus, ohne Meldung und ohne Spur.
+ */
+export const verlaufMit = (verlauf, eintrag) => JSON.stringify([...(verlauf || []), eintrag].slice(-MAX_VERLAUF))
+
+/** Ergebnis der Zustellung an den offenen Eintrag schreiben (die Zeile kann inzwischen weitergeschrieben sein). */
+async function trageZustellungNach(knex, id, eintrag) {
+    const r = await knex('chart_alarme').where('id', id).select('verlauf').first()
+    if (!r) return
+    let verlauf = []
+    try { verlauf = JSON.parse(r.verlauf || '[]') } catch { verlauf = [] }
+    const i = verlauf.findIndex((e) => e?.t === eintrag.t)
+    if (i >= 0) verlauf[i] = eintrag; else verlauf.push(eintrag)
+    await knex('chart_alarme').where('id', id).update({ verlauf: JSON.stringify(verlauf.slice(-MAX_VERLAUF)) })
+}
+
+/** So alt darf eine unterbrochene Meldung sein, um nach dem Neustart noch hinauszugehen. */
+export const NACHHOLEN_MS = 15 * 60_000
+
+/**
+ * Einmal je Prozess, sobald er führt: Meldungen, deren Zustellung ein harter Abbruch
+ * unterbrach, noch einmal senden, mit Vermerk. Ob ein Kanal sie davor schon bekam, weiss
+ * niemand — lieber einmal doppelt als ein verlorener Alarm. Ältere werden nur geschlossen;
+ * im Verlauf und beim Abruf des Handys stehen sie ohnehin.
+ */
+export async function holeOffeneNach(knex, { jetzt = Date.now(), senden = stelleMeldungZu, anGeraete = sendeAnGeraete } = {}) {
+    let n = 0
+    for (const roh of await knex('chart_alarme').where('verlauf', 'like', '%"offen":true%').select('*')) {
+        const a = alarmZeile(roh)
+        for (const e of a.verlauf.filter((x) => x?.offen === true)) {
+            const { offen, ...eintrag } = e
+            // Zuerst schliessen: stirbt auch dieser Prozess, geht sie kein drittes Mal hinaus
+            await trageZustellungNach(knex, a.id, { ...eintrag, unterbrochen: true })
+            if (jetzt - e.t > NACHHOLEN_MS) continue
+            const text = `${e.text || e.titel}\n(verspätet: der Server wurde beim Melden neu gestartet)`
+            const zustellung = await senden(a, e.titel, text, { alarmId: a.id, art: a.art, symbol: a.symbol, preis: e.p, niveau: e.niveau ?? null }, e.t)
+            zustellung.handy = await anGeraete(a, eintrag)
+            await trageZustellungNach(knex, a.id, { ...eintrag, unterbrochen: true, zustellung, zugestellt: zugestellt(zustellung) })
+            n++
+        }
+    }
+    return n
+}
+
 // ── Takt ─────────────────────────────────────────────────────────────────
+let nachgeholt = false
 let taktUhr = null
 let laeuft = false
 /*
@@ -408,6 +455,17 @@ async function einTakt() {
     laeuft = true
     try {
         const knex = getKnex()
+        if (!nachgeholt) {
+            // Erst als führender Prozess: ein anderer könnte gerade selbst an der Meldung sein
+            const offen = await knex('chart_alarme').where('verlauf', 'like', '%"offen":true%').select('id').first()
+            if (offen) {
+                if (!(await beansprucheFuehrung(FUEHRUNG_KEY, FUEHRUNG_TTL_MS))) return
+                nachgeholt = true
+                const n = await holeOffeneNach(knex)
+                if (n) logWarn('chart-alarme', `${n} beim Neustart unterbrochene Meldung(en) nachgeholt`)
+            }
+            nachgeholt = true
+        }
         const roh = await knex('chart_alarme').where('aktiv', 1).whereNotIn('art', MEHRFACH)
         if (!roh.length) return
         if (!(await beansprucheFuehrung(FUEHRUNG_KEY, FUEHRUNG_TTL_MS))) return
@@ -477,7 +535,12 @@ async function einTakt() {
                 // Führung vor dem Melden verlängern — ein Takt kann (Gewichtswarten, langsame
                 // Kanäle) länger dauern als die TTL, und dann meldete der andere Prozess dasselbe.
                 if (!(await verlaengereFuehrung(FUEHRUNG_KEY))) break
+                const { titel, text } = meldungsText(a, z, erg, p)
+                // Titel und Text stehen mit im Verlauf: das Android-Widget liest Auslösungen
+                // über /api/esp32/alarme und soll denselben Wortlaut melden wie ntfy/Telegram.
+                const eintrag = { t, p, niveau: erg.niveau ?? null, titel, text }
                 const patch = {
+                    verlauf: verlaufMit(a.verlauf, { ...eintrag, offen: true }),
                     letzterPreis: p, letzteZeit: t, ausgeloestAm: t, anzahlAusgeloest: a.anzahlAusgeloest + 1,
                     // `selbstAus` sagt „Ausgelöste entfernen", dass er WEGEN der Auslösung aus ist
                     ...(a.einmalig ? { aktiv: 0, selbstAus: 'ausgeloest' } : {}),
@@ -486,17 +549,11 @@ async function einTakt() {
                 const getroffen = await knex('chart_alarme').where({ id: a.id, letzteZeit: a.letzteZeit }).update(patch)
                 messung.set(a.id, { p, t, gespeichert: t })
                 if (getroffen !== 1) continue
-                const { titel, text } = meldungsText(a, z, erg, p)
-                const zustellung = await melden(a, z, erg, p, t)
-                // Titel und Text stehen mit im Verlauf: das Android-Widget liest Auslösungen
-                // über /api/esp32/alarme und soll denselben Wortlaut melden wie ntfy/Telegram.
-                const eintrag = { t, p, niveau: erg.niveau ?? null, titel, text, zustellung }
-                // Sofort ans Handy (UnifiedPush) — vor dem Verlauf, damit das Ergebnis mit hineinkommt.
-                zustellung.handy = await sendeAnGeraete(a, eintrag)
-                eintrag.zugestellt = zugestellt(zustellung)
-                await knex('chart_alarme').where('id', a.id).update({
-                    verlauf: JSON.stringify([...a.verlauf, eintrag].slice(-MAX_VERLAUF)),
-                })
+                eintrag.zustellung = await melden(a, z, erg, p, t)
+                // Sofort ans Handy (UnifiedPush) — vor dem Nachtrag, damit das Ergebnis mit hineinkommt.
+                eintrag.zustellung.handy = await sendeAnGeraete(a, eintrag)
+                eintrag.zugestellt = zugestellt(eintrag.zustellung)
+                await trageZustellungNach(knex, a.id, eintrag)
             } else {
                 const gespeichert = m?.gespeichert || a.letzteZeit || 0
                 messung.set(a.id, { p, t, gespeichert })
@@ -681,7 +738,10 @@ export async function momentumTakt() {
             // Führung vor dem Melden verlängern (wie im Preis-Takt) — sonst meldete ein zweiter Prozess dasselbe.
             if (!(await verlaengereFuehrung(FUEHRUNG_KEY))) break
             const t = Date.now()
+            const { titel, text } = def.text(a, treffer)
+            const eintrag = { t, p: treffer[0].preis, titel, text, treffer: treffer.slice(0, 20).map(def.verlauf) }
             const patch = {
+                verlauf: verlaufMit(a.verlauf, { ...eintrag, offen: true }),
                 stand: JSON.stringify(neuerStand(a.stand, treffer, alle)),
                 letzteZeit: t, ausgeloestAm: t, anzahlAusgeloest: a.anzahlAusgeloest + treffer.length,
                 // Box gebrochen: der Alarm hat nichts mehr zu bewachen
@@ -690,15 +750,13 @@ export async function momentumTakt() {
             // Nur melden, wenn niemand die Zeile seit dem Lesen geändert hat (letzteZeit ist der Stempel).
             const getroffen = await knex('chart_alarme').where({ id: a.id, letzteZeit: a.letzteZeit }).update(patch)
             if (getroffen !== 1) continue
-            const { titel, text } = def.text(a, treffer)
-            const zustellung = await stelleMeldungZu(a, titel, text, {
+            eintrag.zustellung = await stelleMeldungZu(a, titel, text, {
                 alarmId: a.id, art: a.art, symbol: treffer.length === 1 ? treffer[0].symbol : '',
                 treffer: treffer.map(def.daten),
             }, t)
-            const eintrag = { t, p: treffer[0].preis, titel, text, zustellung, treffer: treffer.slice(0, 20).map(def.verlauf) }
-            zustellung.handy = await sendeAnGeraete(a, eintrag)
-            eintrag.zugestellt = zugestellt(zustellung)
-            await knex('chart_alarme').where('id', a.id).update({ verlauf: JSON.stringify([...a.verlauf, eintrag].slice(-MAX_VERLAUF)) })
+            eintrag.zustellung.handy = await sendeAnGeraete(a, eintrag)
+            eintrag.zugestellt = zugestellt(eintrag.zustellung)
+            await trageZustellungNach(knex, a.id, eintrag)
         }
         // Geprüft ist ein Paar erst, wenn seine Kerzen da waren — sonst im nächsten Takt nochmal.
         for (const [k, { art, paar }] of faellige) if (vollstaendig(art, paar)) geprueftBis.set(k, letzteGeschlossene(paar.tf, jetzt))
@@ -723,6 +781,12 @@ export function stopChartAlarmTakt() {
     clearInterval(momentumUhr)
     taktUhr = null
     momentumUhr = null
+}
+
+/** Beim Herunterfahren: eine laufende Meldung zu Ende bringen, höchstens `ms` (Docker lässt 10 s). */
+export async function warteAufAlarmTakt(ms = 8000) {
+    const bis = Date.now() + ms
+    while ((laeuft || momentumLaeuft) && Date.now() < bis) await new Promise((r) => setTimeout(r, 100))
 }
 
 // ── Routen ───────────────────────────────────────────────────────────────

@@ -39,6 +39,23 @@ export class TradeRing {
         this.push(event.T, +event.p, +event.q, !event.m)
     }
 
+    /** Zeit des ältesten Eintrags, 0 = leer. */
+    aeltester() { return this.count ? this.ts[this.idxFromEnd(this.count - 1)] : 0 }
+
+    /**
+     * Ältere Trades (anderer Ring, zeitlich aufsteigend) vor die vorhandenen stellen. Die
+     * Zeit bleibt aufsteigend — darauf bauen die Zeichner ihren Abbruch. Passt nicht alles,
+     * fallen die ältesten weg; was schon live da ist, bleibt immer.
+     */
+    stelleVoran(alt) {
+        const lies = (r) => Array.from({ length: r.count }, (_, i) => { const k = r.idxFromEnd(r.count - 1 - i); return [r.ts[k], r.price[k], r.qty[k], r.buy[k]] })
+        const eigene = lies(this)
+        const grenze = eigene.length ? eigene[0][0] : Infinity
+        const davor = lies(alt).filter((e) => e[0] < grenze)
+        this.clear()
+        for (const e of [...davor, ...eigene]) this.push(e[0], e[1], e[2], !!e[3])
+    }
+
     /** Index der i-ten Eintragung von hinten (0 = neueste). */
     idxFromEnd(i) {
         return (this.head - 1 - i + this.cap * 2) % this.cap

@@ -954,6 +954,11 @@ console.log('\nAngeschnittene Historie')
         schnitt.setups.length === 0, String(schnitt.setups.length))
 }
 
+// Gegenaudit 08a: `{value: 3}` rechnete still mit der Vorgabe
+check('Zahl, Text, {value} und {param} ergeben denselben Wert',
+    [3, '3', { value: 3 }, { value: '3' }, { param: 'z' }].every((w) => zahl(w, { z: 3 }, 2) === 3))
+check('unbrauchbares {value} fällt auf die Vorgabe', zahl({ value: 'x' }, {}, 2) === 2 && zahl({ value: null }, {}, 2) === 2)
+
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)
 if (fehlgeschlagen) { console.log(`\nFehlgeschlagen:\n  ${fehler.join('\n  ')}\n`); process.exit(1) }
 console.log('')

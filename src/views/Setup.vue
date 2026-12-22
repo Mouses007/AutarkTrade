@@ -1,4 +1,5 @@
 <script setup>
+import { neustartUndWarten } from '../utils/neustart.js'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
@@ -123,25 +124,11 @@ async function skipSetup() {
 
 async function restartServer() {
     restarting.value = true
-    try {
-        await axios.post('/api/restart')
-    } catch (e) {
-        // Connection drops during restart — expected
-    }
-    // Wait for server to come back, then redirect
-    const checkServer = async () => {
-        for (let i = 0; i < 30; i++) {
-            await new Promise(r => setTimeout(r, 2000))
-            try {
-                await axios.get('/api/setup/status')
-                window.location.href = '/update-assistent?kontext=setup'
-                return
-            } catch (e) { /* still restarting */ }
-        }
-        // Fallback: just reload
-        window.location.reload()
-    }
-    checkServer()
+    error.value = ''
+    const r = await neustartUndWarten()
+    if (r.ok) { window.location.href = '/update-assistent?kontext=setup'; return }
+    restarting.value = false
+    error.value = r.grund === 'nurLokal' ? t('settings.neustartNurLokal') : r.grund === 'keineAntwort' ? t('common.serverNotResponding') : t('common.errorPrefix') + (r.meldung || '')
 }
 </script>
 
@@ -336,6 +323,7 @@ async function restartServer() {
                     </span>
                     <span v-else class="at-iflex at-mitte at-luecke-1"><Symbol name="aktualisieren" />{{ t('settings.restartServerBtn') }}</span>
                 </Knopf>
+                <Hinweis v-if="error" art="fehler" class="at-mo-3">{{ error }}</Hinweis>
             </div>
         </div>
     </div>

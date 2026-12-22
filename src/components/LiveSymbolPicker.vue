@@ -21,7 +21,7 @@ import {
     livePauseInBackground, liveMode,
     levMapTier, levMapHours, levMapSpanPct, levMapView, levMapThreshold, levMapMmr, levMapMmrQuelle, levMapProfileW, levMapWeights,
     VIEW_PCT_OPTIONS, FRAME_MS_OPTIONS, PREIS_FALTUNG_OPTIONS, FAVORITE_SYMBOLS,
-    spannenOptionen, historieFuer, liveHistoryMin, liveAbdeckungMin,
+    spannenOptionen, historieFuer, liveHistoryMin, liveAbdeckungMin, liveTradesMin,
 } from '../stores/live.js'
 import { LEVERAGE_TIERS, parseTierAuswahl } from '../../shared/leverageMap.js'
 import { mmrHerkunft } from '../utils/marginRate.js'
@@ -295,6 +295,9 @@ const spanneHint = computed(() => {
     if (soll > 0 && ab > 0 && ab < soll * 0.9) {
         return t('live.spanShort', { have: ab < 1 ? ab.toFixed(1) : Math.round(ab), want: soll })
     }
+    // Heatmap da, Trades erst später: das Volumenprofil links wäre sonst still zu klein
+    const tr = liveTradesMin.value
+    if (tr > 0 && ab > 0 && tr < ab * 0.9) return t('live.tradesShort', { have: tr < 1 ? tr.toFixed(1) : Math.round(tr), want: Math.round(ab) })
     /*
      * Die Ringlänge gehört in diese Zeile, nicht in einen eigenen Regler: sie
      * ist eine FOLGE der Spanne, keine zweite Entscheidung. Sichtbar bleibt

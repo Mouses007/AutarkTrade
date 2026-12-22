@@ -95,10 +95,12 @@ BAUSTEINE.indikatoren.push('orHoch', 'orTief', 'orMitte')
 
 // ── Werte auflösen ───────────────────────────────────────────────────────
 
-/** Zahl oder Parameter-Referenz → Zahl. */
+/** Zahl, `{value}` oder Parameter-Referenz → Zahl. */
 export function zahl(wert, params, fallback = 0) {
     if (wert === null || wert === undefined) return fallback
     if (typeof wert === 'number') return Number.isFinite(wert) ? wert : fallback
+    // `{value: 3}` ging durch die Prüfung und rechnete dann mit der Vorgabe (Gegenaudit 08a)
+    if (typeof wert === 'object' && wert.value !== undefined) return zahl(wert.value, params, fallback)
     if (typeof wert === 'object' && wert.param !== undefined) {
         const v = Number(params?.[wert.param])
         return Number.isFinite(v) ? v : fallback

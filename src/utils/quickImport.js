@@ -3,7 +3,7 @@ import { tradeInUsdt } from '../../shared/coinM.js'
 import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import axios from 'axios'
 import dayjs from './journal/zeit.js'
-import { dbCreate, dbFind, dbDelete, dbUpdate as dbUpdateRecord, dbFindTradeIdByPositionId } from './db.js'
+import { dbTradesAnhaengen, dbCreate, dbFind, dbDelete, dbUpdate as dbUpdateRecord, dbFindTradeIdByPositionId } from './db.js'
 import { dbUpdateSettings } from './db.js'
 import { appEinstellungen } from '../stores/settings.js'
 import { gewaehlteBoerse } from '../stores/filters.js'
@@ -157,97 +157,15 @@ export async function useQuickApiImport(explicitBroker) {
 
     const newDays = Object.keys(tradesByDay)
 
-    // 5. Für jeden Tag: existierenden Record mergen oder neuen anlegen
-    // Index der existierenden Records für schnellen Lookup
-    const existingByDate = {}
-    for (const record of existingTrades) {
-        existingByDate[record.dateUnix] = record
-    }
-
+    // 5. Je Tag anhängen — der Server liest und schreibt in einer Transaktion (Gegenaudit O6)
     let savedCount = 0
     for (const dateUnix of newDays) {
-        const dayTrades = tradesByDay[dateUnix]
-        const dayExecutions = executionsByDay[dateUnix]
-        const existingRecord = existingByDate[dateUnix]
-
-        // Merge mit existierendem Tag-Record falls vorhanden
-        let allDayTrades = dayTrades
-        let allDayExecutions = dayExecutions
-        if (existingRecord) {
-            const prevTrades = Array.isArray(existingRecord.trades) ? existingRecord.trades : []
-            const prevExec = Array.isArray(existingRecord.executions) ? existingRecord.executions : []
-            allDayTrades = [...prevTrades, ...dayTrades]
-            allDayExecutions = [...prevExec, ...dayExecutions]
-        }
-
-        // Build blotter (grouped by symbol) — über ALLE Trades des Tages
-        const blotterMap = {}
-        allDayTrades.forEach(t => {
-            if (!blotterMap[t.symbol]) {
-                blotterMap[t.symbol] = {
-                    symbol: t.symbol,
-                    grossProceeds: 0, netProceeds: 0, fees: 0,
-                    grossWinsCount: 0, grossLossCount: 0, trades: 0
-                }
-            }
-            const b = blotterMap[t.symbol]
-            b.grossProceeds += t.grossProceeds
-            b.netProceeds += t.netProceeds
-            b.fees += t.commission
-            b.grossWinsCount += t.grossWinsCount
-            b.grossLossCount += t.grossLossCount
-            b.trades += 1
+        const r = await dbTradesAnhaengen({
+            broker, dateUnix: Number(dateUnix), date: tagesDatum(dateUnix),
+            trades: tradesByDay[dateUnix], executions: executionsByDay[dateUnix],
         })
-        const blotter = Object.values(blotterMap)
-
-        // Build P&L summary — über ALLE Trades des Tages
-        let totalGross = 0, totalNet = 0, totalFees = 0
-        let grossWinsCount = 0, grossLossCount = 0, netWinsCount = 0, netLossCount = 0, totalTrades = 0
-        allDayTrades.forEach(t => {
-            totalGross += t.grossProceeds
-            totalNet += t.netProceeds
-            totalFees += t.commission
-            grossWinsCount += t.grossWinsCount
-            grossLossCount += t.grossLossCount
-            netWinsCount += t.netWinsCount
-            netLossCount += t.netLossCount
-            totalTrades += 1
-        })
-        const pAndL = {
-            grossProceeds: totalGross,
-            netProceeds: totalNet,
-            fees: totalFees,
-            grossWinsCount,
-            grossLossCount,
-            netWinsCount,
-            netLossCount,
-            trades: totalTrades
-        }
-
-        if (existingRecord) {
-            // Tag existiert → Merge: neue Trades anhängen, Blotter/P&L neu berechnen
-            await dbUpdateRecord('trades', existingRecord.objectId, {
-                executions: allDayExecutions,
-                trades: allDayTrades,
-                blotter: blotter,
-                pAndL: pAndL,
-            })
-            console.log(` -> Merged ${dayTrades.length} new trade(s) into existing day ${tagesDatum(dateUnix)}`)
-        } else {
-            // Neuer Tag → Create
-            await dbCreate('trades', {
-                date: tagesDatum(dateUnix),
-                dateUnix: Number(dateUnix),
-                broker: broker,
-                executions: allDayExecutions,
-                trades: allDayTrades,
-                blotter: blotter,
-                pAndL: pAndL,
-                openPositions: false
-            })
-            console.log(' -> Saved trades for ' + tagesDatum(dateUnix))
-        }
-        savedCount += dayTrades.length
+        console.log(` -> ${tagesDatum(dateUnix)}: ${r.neu} Trade(s) gespeichert${r.doppelt ? `, ${r.doppelt} schon vorhanden` : ''}`)
+        savedCount += r.neu
     }
     // Alles gespeichert (ein Fehler oben wirft und lässt den Stand stehen)
     await bestaetige()
@@ -596,43 +514,6 @@ export async function saveManualTrade(tradeObj) {
         if (aktienSymbole) tradeObj.anlageklasse = istAktienSymbol(aktienSymbole, broker, tradeObj.symbol) ? 'aktien' : 'krypto'
     }
 
-    const existing = await dbFind('trades', { equalTo: { broker, dateUnix }, limit: 1 })
-    const existingRecord = Array.isArray(existing) ? existing[0] : null
-
-    const execObj = { ...tradeObj, trade: tradeObj.id }
-    const prevTrades = existingRecord && Array.isArray(existingRecord.trades) ? existingRecord.trades : []
-    const prevExec = existingRecord && Array.isArray(existingRecord.executions) ? existingRecord.executions : []
-    const allTrades = [...prevTrades, tradeObj]
-    const allExec = [...prevExec, execObj]
-
-    // Blotter (je Symbol) + P&L über alle Trades des Tages neu berechnen
-    const blotterMap = {}
-    let gross = 0, net = 0, fees = 0, gWins = 0, gLoss = 0, nWins = 0, nLoss = 0, count = 0
-    for (const t of allTrades) {
-        if (!blotterMap[t.symbol]) {
-            blotterMap[t.symbol] = { symbol: t.symbol, grossProceeds: 0, netProceeds: 0, fees: 0, grossWinsCount: 0, grossLossCount: 0, trades: 0 }
-        }
-        const b = blotterMap[t.symbol]
-        b.grossProceeds += t.grossProceeds || 0
-        b.netProceeds += t.netProceeds || 0
-        b.fees += t.commission || 0
-        b.grossWinsCount += t.grossWinsCount || 0
-        b.grossLossCount += t.grossLossCount || 0
-        b.trades += 1
-        gross += t.grossProceeds || 0; net += t.netProceeds || 0; fees += t.commission || 0
-        gWins += t.grossWinsCount || 0; gLoss += t.grossLossCount || 0
-        nWins += t.netWinsCount || 0; nLoss += t.netLossCount || 0; count += 1
-    }
-    const blotter = Object.values(blotterMap)
-    const pAndL = { grossProceeds: gross, netProceeds: net, fees, grossWinsCount: gWins, grossLossCount: gLoss, netWinsCount: nWins, netLossCount: nLoss, trades: count }
-
-    if (existingRecord) {
-        await dbUpdateRecord('trades', existingRecord.objectId, { executions: allExec, trades: allTrades, blotter, pAndL })
-    } else {
-        await dbCreate('trades', {
-            date: tagesDatum(dateUnix),
-            dateUnix, broker, executions: allExec, trades: allTrades, blotter, pAndL, openPositions: false
-        })
-    }
+    await dbTradesAnhaengen({ broker, dateUnix, date: tagesDatum(dateUnix), trades: [tradeObj], executions: [{ ...tradeObj, trade: tradeObj.id }] })
     return true
 }

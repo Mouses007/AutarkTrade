@@ -159,6 +159,8 @@ watch(liveHistoryMin, () => klemmeSpanne())
 
 /** Tatsächlich im Bild abgedeckte Zeit in Minuten — gemeldet vom Renderer. */
 export const liveAbdeckungMin = ref(0)
+/** Für so viele Minuten sind die Trades vollständig (Profil, Punkte, CVD); 0 = unbekannt (Gegenaudit 22a). */
+export const liveTradesMin = ref(0)
 
 /** Aktueller Auto-Normierungswert, damit die Einstellungen ihn übernehmen können. */
 export const liveAutoRefValue = ref(0)
