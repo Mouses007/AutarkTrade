@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalisiereBot } from './pionex-bots.js'
-import { baueAktion, instrumentPreis, stellenVon, liqAusPruefung, pruefungBestanden, einstellungVon, AKTIONEN, pruefGrund, rundeEinsatzAuf, sucheMindestEinsatz, minAusPruefung, SPOT_AKTIONEN, reduzierAusPruefung } from './steuerung.js'
+import { baueAktion, instrumentPreis, stellenVon, liqAusPruefung, pruefungBestanden, einstellungVon, AKTIONEN, pruefGrund, rundeEinsatzAuf, sucheMindestEinsatz, minAusPruefung, SPOT_AKTIONEN, reduzierAusPruefung, brauchtPraezision, triggerAus } from './steuerung.js'
 import { planBot } from './planer.js'
 import { FASSUNG, fassungHash, zustimmungGueltig, hakenGueltig, hakenText, einwilligungsText, warnung, hakenHash } from './einwilligung.js'
 
@@ -85,7 +85,7 @@ p('nichts angegeben → leer', baueAktion(coinm, 'stops', {}).fehler === 'leer')
     const tp0 = baueAktion({ ...linear, richtung: 'SHORT' }, 'stops', { takeProfit: '0.001' }, { stellen: 2 })
     p('SL rundet auf 0 → stopLossNull, keine Anfrage', sl0.fehler === 'stopLossNull' && !sl0.senden, JSON.stringify(sl0))
     p('TP rundet auf 0 → takeProfitNull, keine Anfrage', tp0.fehler === 'takeProfitNull' && !tp0.senden, JSON.stringify(tp0))
-    const slOk = baueAktion(linear, 'stops', { stopLoss: '0.006' }, { stellen: 2 })
+    const slOk = baueAktion({ ...linear, kurs: 0.02 }, 'stops', { stopLoss: '0.006' }, { stellen: 2 })
     p('Gegenprobe: 0.006 bei 2 Stellen → 0.01 gesendet, Warnung gerundet', slOk.senden?.body.list[0].value === '0.01' && slOk.warnungen.includes('gerundet'), JSON.stringify(slOk))
     p('Gegenprobe: leer (entfernen) bleibt erlaubt', baueAktion(linear, 'stops', { stopLoss: '' }, { stellen: 2 }).senden?.body.list[0].value === '')
 }
@@ -214,6 +214,14 @@ for (const echt of [0.8, 7, 37.3, 260, 4100]) {
 p('anderer Grund vor dem ersten „ok" bricht ab', (await sucheMindestEinsatz(async () => 'anders', { start: 10 })).fehler === 'anders')
 p('über der Grenze: fehler grenze', (await sucheMindestEinsatz(async () => 'zuKlein', { start: 10, max: 1000 })).fehler === 'grenze')
 p('bekannter zu kleiner Betrag wird nicht noch einmal geprüft', await (async () => { const gesehen = []; await sucheMindestEinsatz(async (x) => { gesehen.push(x); return x >= 30 ? 'ok' : 'zuKlein' }, { lo: 5, start: 10 }); return !gesehen.includes(5) })())
+
+console.log('Prüfung nach der Rundung (Gegenaudit A2, 04.1, CL-04-1)')
+const flach = { ...linear, richtung: 'LONG', kurs: 0.57, coinM: false, grid: { ...linear.grid, unten: 0.4, oben: 0.8 } }
+p('Long-Stop 0.56 bei 1 Stelle würde 0.6 über dem Kurs → stopLoss', baueAktion(flach, 'stops', { stopLoss: '0.56' }, { stellen: 1 }).fehler === 'stopLoss')
+p('Gegenprobe: bei 4 Stellen geht 0.56 durch', baueAktion(flach, 'stops', { stopLoss: '0.56' }, { stellen: 4 }).senden?.body.list[0].value === '0.56')
+p('Band 0.561–0.564 bei 2 Stellen fällt zusammen → band', baueAktion(flach, 'band', { unten: '0.561', oben: '0.564' }, { stellen: 2 }).fehler === 'band' && baueAktion(flach, 'starten', { unten: '0.561', oben: '0.564' }, { stellen: 2 }).fehler === 'band')
+p('Trigger rundet auf den Kurs → triggerNah', triggerAus(flach, { trigger: '0.568' }, 0.57, (x) => x.toFixed(2), 0.4, 0.8).fehler === 'triggerNah')
+p('Präzision nötig für Band, Start und Stop-Preise, nicht für Stop entfernen, Marge, Pause, Beenden', brauchtPraezision('band') && brauchtPraezision('starten') && brauchtPraezision('stops', { stopLoss: '1' }) && !brauchtPraezision('stops', { stopLoss: '' }) && !['margeWeg', 'margeDazu', 'pausieren', 'beenden'].some((a) => brauchtPraezision(a, {})))
 
 console.log(`\n${ok} bestanden, ${fehl} fehlgeschlagen`)
 process.exit(fehl ? 1 : 0)

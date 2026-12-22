@@ -39,15 +39,16 @@ import { istTestbetrieb } from '../testbetrieb.js'
 import { logWarn, logInfo } from '../logger.js'
 import { fehlerText } from '../boersen-status.js'
 import { holeBot, holeLaufendeBots, vergesseBot } from './routen.js'
-import { zahl as strengeZahl, baueAktion, einstellungVon, liqAusPruefung, pruefungBestanden, pruefGrund, sucheMindestEinsatz, rundeEinsatzAuf, minAusPruefung, reduzierAusPruefung, STEUERBAR } from './steuerung.js'
+import { zahl as strengeZahl, baueAktion, brauchtPraezision, einstellungVon, liqAusPruefung, pruefungBestanden, pruefGrund, sucheMindestEinsatz, rundeEinsatzAuf, minAusPruefung, reduzierAusPruefung, STEUERBAR } from './steuerung.js'
 import { pionexSpotSymbole } from './pionex-kerzen.js'
 import { PLAN_ID, planBot, pruefePlanEingabe, pruefePlanVariante } from './planer.js'
 import { fetchTickerPrice } from '../pionex-api.js'
 import { FASSUNG, einwilligungsText, einwilligungsTeile, hakenText, warnung, fassungHash, hakenHash, zustimmungGueltig, hakenGueltig } from './einwilligung.js'
 
 const TOKEN_MS = 5 * 60_000
-/** Aktionen, die bei einer Wiederholung doppelt wirken (zweiter Bot, doppelter Betrag, doppelter Verkauf). */
-const DOPPELBAR = new Set(['starten', 'investieren', 'margeDazu', 'reduzieren'])
+/** Aktionen, die bei einer Wiederholung doppelt wirken (zweiter Bot, doppelter Betrag, doppelter Verkauf, zweite Entnahme). Stops, Pausieren und Beenden bleiben
+ * absichtlich draussen: nach einem unklaren Vorgang sind sie die Schutzhandlung (Gegenaudit A1). */
+const DOPPELBAR = new Set(['starten', 'investieren', 'margeDazu', 'margeWeg', 'reduzieren'])
 /** So lange nach einer unklaren Sendung keine doppelbare Aktion an denselben Bot. */
 const UNKLAR_SPERRE_MS = 10 * 60_000
 /** Erlaubte Abweichung der frei werdenden Investition zwischen Prüfen und Senden (Anteil). */
@@ -211,7 +212,8 @@ async function stellenFuer(bot) {
     try {
         const name = bot.coinM ? `USDT_${bot.coin}_PERP` : `${bot.coin}_USDT_PERP`
         const e = (await holeSymbolTabelle()).find((x) => x.symbol === name)
-        const n = Number(e?.quotePrecision)
+        // `Number(null)` wäre 0 Stellen — ein fehlendes Feld ist unbekannt, nicht ganzzahlig
+        const n = e?.quotePrecision == null || e.quotePrecision === '' ? NaN : Number(e.quotePrecision)
         return Number.isInteger(n) && n >= 0 ? n : null
     } catch { return null }
 }
@@ -397,6 +399,7 @@ export function setupBotSteuerungRoutes(app) {
             let eingabe = req.body?.eingabe || {}
             let anteilInfo
             const stellen = await stellenFuer(bot)
+            if (stellen == null && brauchtPraezision(aktion, eingabe)) return res.status(503).json({ ok: false, code: 'praezisionFehlt' })
             // Reduzieren: Anteil in % → reduceNum. Erst eine Prüfung mit 1 Schritt, die Pionex' Höchstmenge
             // (maxReduceNum) nennt; die umgerechnete Eingabe geht an den Browser zurück und wird so gesendet.
             let stueck
@@ -505,7 +508,9 @@ export function setupBotSteuerungRoutes(app) {
             const bot = await botFuer(id, String(aktion || ''), eingabe || {})
             if (!bot) return res.status(404).json({ ok: false, code: 'nichtGefunden' })
             if (bot.fehler) return res.status(400).json({ ok: false, code: bot.fehler })
-            const a = baueAktion(bot, String(aktion || ''), eingabe || {}, { stellen: await stellenFuer(bot) })
+            const stellen = await stellenFuer(bot)
+            if (stellen == null && brauchtPraezision(String(aktion || ''), eingabe || {})) return res.status(503).json({ ok: false, code: 'praezisionFehlt' })
+            const a = baueAktion(bot, String(aktion || ''), eingabe || {}, { stellen })
             if (a.fehler) return res.status(400).json({ ok: false, code: a.fehler })
             // Der Token beweist, dass GENAU diese Anfrage geprüft wurde (Kurs ausgenommen).
             if (!tokenGueltig(t, bot.id, a.aktion, a.senden)) {
@@ -517,8 +522,10 @@ export function setupBotSteuerungRoutes(app) {
             // Wer dann neu prüft und sendet, verdoppelt Start, Investition, Marge oder Verkauf — der Einmal-Token
             // schützt nur denselben Token. Deshalb für diese Aktionen eine Wartezeit, bis der Stand bei Pionex klar ist.
             if (DOPPELBAR.has(a.aktion)) {
-                const letzte = await getKnex()('bot_aenderungen').where('botId', bot.id).whereIn('zustand', ['unklar', 'laeuft', 'ausgefuehrt', 'abgelehnt']).orderBy('id', 'desc').first('zustand', 'zeit', 'aktion')
-                if (letzte && ['unklar', 'laeuft'].includes(letzte.zustand) && Date.now() - Number(letzte.zeit) < UNKLAR_SPERRE_MS) {
+                // Gegenaudit A1: JEDE offene unklare Zeile zählt, nicht nur die jüngste — sonst hob ein
+                // danach bestätigter Stop die Sperre auf, obwohl die Entnahme weiter ungeklärt war.
+                const letzte = await getKnex()('bot_aenderungen').where('botId', bot.id).whereIn('zustand', ['unklar', 'laeuft']).where('zeit', '>', Date.now() - UNKLAR_SPERRE_MS).orderBy('zeit', 'desc').first('zeit')
+                if (letzte) {
                     await protokolliere({ botId: bot.id, aktion: a.aktion, ok: false, zustand: 'abgewiesen', code: 'unklarOffen' })
                     return res.status(409).json({ ok: false, code: 'unklarOffen', minuten: Math.ceil((UNKLAR_SPERRE_MS - (Date.now() - Number(letzte.zeit))) / 60_000) })
                 }

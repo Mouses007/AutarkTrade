@@ -103,6 +103,17 @@ function seitenPruefung(bot, sl, tp, kurs) {
 /** Preis eines Stops, oder null, wenn er keiner ist (Quote, Betrag) oder fehlt. */
 export const stopPreis = (stop) => (stop && /price/.test(String(stop.art || '')) && stop.wert != null ? stop.wert : null)
 
+/**
+ * Sendet diese Aktion einen Preis aus der Eingabe? Dann braucht es die Preispräzision
+ * aus Pionex' Symboltabelle (Gegenaudit CL-04-1): Ohne sie rundet `instrumentPreis` auf
+ * die Stellen des Bot-Bands — ein Long-Stop von 0.56 ging als «0.6» über den Kurs. Die
+ * Route sendet dann nicht. Einen Stop ENTFERNEN, Marge, Pausieren und Beenden bleiben frei.
+ */
+export function brauchtPraezision(aktion, eingabe = {}) {
+    if (aktion === 'band' || aktion === 'starten') return true
+    return aktion === 'stops' && (!leer(eingabe?.stopLoss) || !leer(eingabe?.takeProfit))
+}
+
 /** Heutige Einstellung in Anzeigeform (USD je Coin, Margin-Münze). */
 export function einstellungVon(bot) {
     return {
@@ -134,8 +145,11 @@ export function triggerAus(bot, eingabe, kurs, ip, unten, oben) {
     if (!(unten < t && t < oben)) return { fehler: 'triggerAusserhalb' }
     const text = ip(t)
     if (!(Number(text) > 0)) return { fehler: 'trigger' }
+    // Gegenaudit 04.1: geprüft wird auch der GERUNDETE Trigger, denn der wird gesendet
+    const usd = usdAusInstrument(bot, text)
+    if (Math.abs(usd / kurs - 1) < TRIGGER_MIN_ABSTAND || (usd < kurs) !== (t < kurs)) return { fehler: 'triggerNah' }
     const faellt = t < kurs
-    return { usd: usdAusInstrument(bot, text), text, richtung: (bot.coinM ? !faellt : faellt) ? '-1' : '1' }
+    return { usd, text, richtung: (bot.coinM ? !faellt : faellt) ? '-1' : '1' }
 }
 
 /**
@@ -177,6 +191,8 @@ export function baueAktion(bot, aktion, eingabe = {}, { kurs = bot?.kurs, stelle
         const body = { buOrderId: id, type: 'adjust_params', extraMargin: false, openPrice, top, bottom, row: anzahl, keepInvestment: true }
         // Anzeige: was wirklich gesendet wird, in USD zurückgerechnet
         const untenGesendet = usdAusInstrument(bot, bot.coinM ? top : bottom), obenGesendet = usdAusInstrument(bot, bot.coinM ? bottom : top)
+        // Gegenaudit 04.1: das gerundete Band darf nicht zusammenfallen
+        if (!(untenGesendet > 0 && obenGesendet > untenGesendet)) return { fehler: 'band' }
         warnungen.push('marktpreis')
         gerundetWarnung([[unten, untenGesendet], [oben, obenGesendet]], warnungen)
         if (istZahl(kurs) && (kurs < unten || kurs > oben)) warnungen.push('kursAusserhalb')
@@ -224,6 +240,9 @@ export function baueAktion(bot, aktion, eingabe = {}, { kurs = bot?.kurs, stelle
         // (v. a. ohne Symboltabelle) — das ginge als Stop bei 0 an Pionex. Ablehnen, nie senden.
         if (slAn && sl != null && !(Number(slText) > 0)) return { fehler: 'stopLossNull' }
         if (tpAn && tp != null && !(Number(tpText) > 0)) return { fehler: 'takeProfitNull' }
+        // Gegenaudit A2: die Seite muss auch für die gerundeten, also gesendeten Preise stimmen
+        const seiteGesendet = seitenPruefung(bot, sl != null ? usdAusInstrument(bot, slText) : null, tp != null ? usdAusInstrument(bot, tpText) : null, kurs)
+        if (seiteGesendet) return { fehler: seiteGesendet }
         if (slAn) liste.push({ type: 'stop_loss', stop_type: 'price', value: slText, stop_delay: 0 })
         if (tpAn) liste.push({ type: 'stop_profit', stop_type: 'price', value: tpText, stop_delay: 0 })
         gerundetWarnung([[sl, usdAusInstrument(bot, slText)], [tp, usdAusInstrument(bot, tpText)]], warnungen)
@@ -257,8 +276,12 @@ export function baueAktion(bot, aktion, eingabe = {}, { kurs = bot?.kurs, stelle
     if (!istZahl(kurs) || kurs <= 0) return { fehler: 'kurs' }
     if (oben < kurs / 5 || unten > kurs * 5) return { fehler: 'weitWeg' }
     const top = ip(bot.coinM ? unten : oben), bottom = ip(bot.coinM ? oben : unten)
+    // Gegenaudit 04.1: Band und Trigger so prüfen, wie sie gesendet werden
+    const untenGesendet = usdAusInstrument(bot, bot.coinM ? top : bottom), obenGesendet = usdAusInstrument(bot, bot.coinM ? bottom : top)
+    if (!(untenGesendet > 0 && obenGesendet > untenGesendet)) return { fehler: 'band' }
     const trig = triggerAus(bot, eingabe, kurs, ip, unten, oben)
     if (trig?.fehler) return { fehler: trig.fehler }
+    if (trig && !(untenGesendet < trig.usd && trig.usd < obenGesendet)) return { fehler: 'triggerAusserhalb' }
     // Bezugspreis für die Seite der Stops: der Preis, an dem der Bot startet
     const bezug = trig ? trig.usd : kurs
     const trend = String(roh.trend || 'long')
@@ -279,6 +302,8 @@ export function baueAktion(bot, aktion, eingabe = {}, { kurs = bot?.kurs, stelle
         const slText = sl != null ? ip(sl) : null, tpText = tp != null ? ip(tp) : null
         if (sl != null && !(Number(slText) > 0)) return { fehler: 'stopLossNull' }
         if (tp != null && !(Number(tpText) > 0)) return { fehler: 'takeProfitNull' }
+        const seiteGesendet = seitenPruefung(bot, slText ? usdAusInstrument(bot, slText) : null, tpText ? usdAusInstrument(bot, tpText) : null, bezug)
+        if (seiteGesendet) return { fehler: seiteGesendet }
         if (slText) { daten.lossStopType = 'price'; daten.lossStop = slText; stopNachher.stopLoss = usdAusInstrument(bot, slText) }
         if (tpText) { daten.profitStopType = 'price'; daten.profitStop = tpText; stopNachher.takeProfit = usdAusInstrument(bot, tpText) }
         gerundetWarnung([[sl, stopNachher.stopLoss], [tp, stopNachher.takeProfit]], startWarn)
@@ -297,7 +322,7 @@ export function baueAktion(bot, aktion, eingabe = {}, { kurs = bot?.kurs, stelle
         aktion,
         pruefen: { pfad: `${PFAD}/checkParams`, body: { base, quote, buOrderData: pruefDaten } },
         senden: { pfad: `${PFAD}/create`, body: { base, quote, buOrderData: daten } },
-        nachher: { unten: usdAusInstrument(bot, bot.coinM ? top : bottom), oben: usdAusInstrument(bot, bot.coinM ? bottom : top), anzahl, art, hebel, einsatz, ...stopNachher },
+        nachher: { unten: untenGesendet, oben: obenGesendet, anzahl, art, hebel, einsatz, ...stopNachher },
         warnungen: ['neuerBot', 'marktpreis', ...(istZahl(basis) && einsatz > 2 * basis ? ['grosserBetrag'] : []), ...startWarn],
     }
 }
@@ -324,8 +349,10 @@ function baueSpotAktion(bot, aktion, eingabe, { kurs, stellen }) {
     if (oben < kurs / 5 || unten > kurs * 5) return { fehler: 'weitWeg' }
     const ip = (usd) => instrumentPreis({ ...bot, coinM: false }, usd, stellen)
     const top = ip(oben), bottom = ip(unten)
+    if (!(Number(bottom) > 0 && Number(top) > Number(bottom))) return { fehler: 'band' }
     const trig = triggerAus({ ...bot, coinM: false }, eingabe, kurs, ip, unten, oben)
     if (trig?.fehler) return { fehler: trig.fehler }
+    if (trig && !(Number(bottom) < trig.usd && trig.usd < Number(top))) return { fehler: 'triggerAusserhalb' }
     const base = bot.coin, quote = 'USDT'
     const basis = bot.plan ? null : (bot.einsatz?.basis ?? bot.einsatz?.aktuell ?? null)
     const warnungen = ['neuerBot', 'spotKauf', ...(istZahl(basis) && einsatz > 2 * basis ? ['grosserBetrag'] : [])]

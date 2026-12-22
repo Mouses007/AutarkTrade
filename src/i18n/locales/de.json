@@ -9300,6 +9300,7 @@
         "anteilZuGross": "So viel lässt Pionex nicht reduzieren: höchstens {max} % der Position.",
         "unklarOffen": "Die letzte Sendung an diesen Bot hatte einen unklaren Ausgang. Prüfe zuerst bei Pionex, ob sie ausgeführt wurde. Eine weitere Sendung dieser Art ist in {minuten} Minuten wieder möglich.",
         "anteilZuKlein": "Der Anteil ist zu klein: Pionex reduziert nur in ganzen Schritten, der kleinste ist {schritt} % der Position.",
+        "praezisionFehlt": "Pionex liefert die Preisgenauigkeit dieses Kontrakts gerade nicht. Ohne sie würde dein Preis falsch gerundet, darum wurde nichts gesendet. Bitte später nochmals versuchen.",
         "stopLossNull": "Stop-Loss ist für diesen Kontrakt zu klein: Er würde auf 0 gerundet. Es wurde nichts gesendet.",
         "takeProfitNull": "Take-Profit ist für diesen Kontrakt zu klein: Er würde auf 0 gerundet. Es wurde nichts gesendet.",
         "trigger": "Trigger-Preis als Zahl grösser als 0 eingeben oder leer lassen.",

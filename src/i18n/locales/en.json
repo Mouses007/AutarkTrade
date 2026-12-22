@@ -9300,6 +9300,7 @@
         "anteilZuGross": "Pionex does not allow reducing that much: at most {max} % of the position.",
         "unklarOffen": "The last request to this bot had an unclear outcome. First check at Pionex whether it was executed. Another request of this kind is possible again in {minuten} minutes.",
         "anteilZuKlein": "The share is too small: Pionex reduces in whole steps only, the smallest is {schritt} % of the position.",
+        "praezisionFehlt": "Pionex does not currently provide the price precision of this contract. Without it your price would be rounded incorrectly, so nothing was sent. Please try again later.",
         "stopLossNull": "Stop loss is too small for this contract: it would be rounded to 0. Nothing was sent.",
         "takeProfitNull": "Take profit is too small for this contract: it would be rounded to 0. Nothing was sent.",
         "trigger": "Enter the trigger price as a number above 0 or leave it empty.",

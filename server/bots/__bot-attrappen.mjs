@@ -26,7 +26,7 @@ const ATTRAPPEN = {
         export async function fetchTickerPrice() { return globalThis.__botTest.kurs ?? null }
     `,
     'attrappe:meta': `
-        export async function holeSymbolTabelle() { return [{ symbol: 'USDT_SOL_PERP', quotePrecision: 7 }] }
+        export async function holeSymbolTabelle() { if (globalThis.__botTest.ohneTabelle) throw new Error('keine Symbole'); return [{ symbol: 'USDT_SOL_PERP', quotePrecision: 7 }] }
     `,
 }
 

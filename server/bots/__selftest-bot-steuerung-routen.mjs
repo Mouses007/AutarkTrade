@@ -129,6 +129,25 @@ try {
     const vorSperre = pionex.sendungen
     const gesperrt = await sende((await pruefe()).token)
     p('gleich nach «unklar»: 409 unklarOffen mit Wartezeit, nichts gesendet, als abgewiesen protokolliert', gesperrt.status === 409 && gesperrt.d.code === 'unklarOffen' && gesperrt.d.minuten >= 1 && pionex.sendungen === vorSperre && !!(await knex('bot_aenderungen').where({ zustand: 'abgewiesen', code: 'unklarOffen' }).first()), JSON.stringify(gesperrt.d))
+    // Gegenaudit A1: eine später bestätigte andere Aktion hebt die Sperre nicht auf; Stops bleiben frei
+    const mach = async (aktion, eingabe) => {
+        const g = (await post(`/api/bots/${bot.id}/aktion/pruefen`, { aktion, eingabe }))
+        const t = g.d.token
+        return { geprueft: g, gesendet: await post(`/api/bots/${bot.id}/aktion/senden`, { aktion, eingabe, token: t, haken: true, hakenText: haken }) }
+    }
+    const stopEin = { stopLoss: String((bot.richtung === 'SHORT' ? 1.3 : 0.7) * bot.kurs) }
+    const st = await mach('stops', stopEin)
+    p('Stop nach «unklar» geht durch (Schutzhandlung)', st.gesendet.d.zustand === 'ausgefuehrt', JSON.stringify(st.gesendet.d))
+    const vorA1 = pionex.sendungen
+    p('danach bleibt margeDazu gesperrt', (await sende((await pruefe()).token)).d.code === 'unklarOffen' && pionex.sendungen === vorA1)
+    const weg = await mach('margeWeg', { betrag: '0.001' })
+    p('margeWeg nach «unklar» → 409, nichts gesendet', weg.gesendet.status === 409 && weg.gesendet.d.code === 'unklarOffen' && pionex.sendungen === vorA1, JSON.stringify(weg.gesendet.d))
+    // Gegenaudit CL-04-1: ohne Symboltabelle kein Preis an Pionex
+    globalThis.__botTest.ohneTabelle = true
+    const ohne = await mach('stops', stopEin)
+    p('ohne Symboltabelle: Stop → 503 praezisionFehlt (Prüfen und Senden), nichts gesendet', ohne.geprueft.status === 503 && ohne.gesendet.d.code === 'praezisionFehlt' && pionex.sendungen === vorA1)
+    p('… Stop entfernen geht weiterhin', (await mach('stops', { stopLoss: '' })).gesendet.d.zustand === 'ausgefuehrt')
+    globalThis.__botTest.ohneTabelle = false
     await entsperre()
     pionex.modus = 'abgelehnt'
     const s4 = await sende((await pruefe()).token)
