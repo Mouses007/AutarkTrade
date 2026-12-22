@@ -668,9 +668,13 @@ const urteilKlasse = (u) => (u === 'plateau' ? 'gut'
                          mit einer Auswahl, um überhaupt etwas zu sagen. -->
                     <Pille :ton="robust.walkforward.auswahlStabil ? 'gut' : 'warn'">
                         {{ robust.walkforward.auswahlStabil ? t('strategies.wfStable')
+                            : robust.walkforward.auswahlUrteil === 'unvollstaendig' ? t('strategies.wfUnvollstaendig')
                             : robust.walkforward.auswahlUrteil === 'zu_wenige' ? t('strategies.wfZuWenige')
                                 : t('strategies.wfUnstable') }}
                     </Pille>
+                </div>
+                <div v-if="robust.walkforward.unvollstaendig" class="fein at-gedaempft abstandUnten1">
+                    {{ t('strategies.wfUnvollstaendigText', { n: robust.walkforward.unvollstaendig, von: robust.walkforward.abschnitte.length }) }}
                 </div>
                 <div v-if="robust.walkforward.ohneAuswahl" class="fein at-gedaempft abstandUnten1">
                     {{ t('strategies.wfOhneAuswahl', {

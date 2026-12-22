@@ -20,9 +20,9 @@
 
 import { aktienKontext } from './aktien/kontext.js'
 import { bereinigeSplits, bereinigeFunding } from './aktien/splits.js'
-import { runBacktest, berechneStatistik, MIN_TRADES_BELASTBAR, MAX_BACKTEST_CANDLES } from './strategy-backtest.js'
+import { runBacktest, berechneStatistik, pruefeAbdeckung, MIN_TRADES_BELASTBAR, MAX_BACKTEST_CANDLES } from './strategy-backtest.js'
 import { getStrategy, validateParams, htfBedarf } from './strategies/index.js'
-import { getHistoricalCandles, getFundingHistory, getSymbolMeta, timeframeMs } from './market-data.js'
+import { getHistoricalCandles, getFundingHistory, getSymbolMeta, timeframeMs, currentCandleOpen } from './market-data.js'
 import { kostenAus, fundingFor } from './fill-simulator.js'
 import { zufall } from '../shared/statistik.js'
 import { ausstiegsRaster, fundingRechner } from './ausstiege.js'
@@ -71,7 +71,8 @@ export async function ladeVorrat(basis, { stufen = [] } = {}) {
         symbol: basis.symbol,
         vorlauf,
         candles: await getHistoricalCandles(basis.symbol, basis.timeframe,
-            Number(basis.fromTs) - vorlauf, basis.toTs, { market, maxCandles: MAX_BACKTEST_CANDLES }),
+            // Der Vorlauf kommt obendrauf: mit dem blossen Deckel fehlte er am ENDE (Gegenaudit 10b).
+            Number(basis.fromTs) - vorlauf, basis.toTs, { market, maxCandles: MAX_BACKTEST_CANDLES + Math.ceil(vorlauf / (timeframeMs(basis.timeframe) || 1)) + 2 }),
         marketMeta: null, fundingVerlauf: null, htf: null,
         // Aktien-Future? EINMAL gefragt (Stamm, Splits, Zahlentermine) und an
         // jeden Teillauf weitergereicht — sonst fragte jede Stufe und jedes
@@ -115,11 +116,13 @@ export async function ladeVorrat(basis, { stufen = [] } = {}) {
  * sonst holt der Lauf sie selbst, mit dem Vorlauf, den Einzel-Backtest und
  * Papier auch hätten. Geschnitten wird auf den Bedarf DIESER Stufe.
  */
-function ausVorrat(vorrat, basis, params, von, bis) {
+function ausVorrat(vorrat, basis, params, von, bis, { nachlauf = false } = {}) {
     const ab = von - vorrat.vorlauf
-    const candles = vorrat.candles.filter((k) => k.t >= ab && k.t < bis)
+    // `nachlauf`: Kerzen hinter `bis` nur, um dort offene Positionen zu Ende zu führen
+    const candles = vorrat.candles.filter((k) => k.t >= ab && (nachlauf || k.t < bis))
     const opts = {
         ...basis, params, fromTs: ab, toTs: bis, candles,
+        ...(nachlauf ? { nurAusstiegeAb: bis } : {}),
         marketMeta: vorrat.marketMeta, fundingVerlauf: vorrat.fundingVerlauf,
         // `undefined` (Vorrat von vor dieser Angabe) lässt den Backtest selbst fragen.
         aktie: vorrat.aktie,
@@ -134,6 +137,9 @@ function ausVorrat(vorrat, basis, params, von, bis) {
     }
     return runBacktest(opts)
 }
+
+/** Verlangt, aber wirkungslos: Papier überspringt solche Takte, der Lauf handelte ungefiltert. */
+const htfFehlt = (r) => Boolean(r.stats?.htfFilter?.verlangt && !r.stats.htfFilter.aktiv)
 
 /** Die Parametersätze aller Stufen — für den HTF-Vorlauf des Vorrats. */
 function stufenParams(basis, paramKey, stufen) {
@@ -302,7 +308,9 @@ export async function parameterStabilitaet(basis, paramKey, werte, opts = {}) {
             // ausgelöst" ODER „für diesen Zeitraum gab es das Symbol noch nicht".
             // Ohne diese Unterscheidung liest sich beides gleich.
             abdeckung: r.stats.abdeckung || null,
-            datenOk: r.stats.abdeckung ? r.stats.abdeckung.vollstaendig !== false : true,
+            // Ein verlangter Trendfilter ohne HTF-Kerzen misst eine andere Strategie (Gegenaudit 07b)
+            datenOk: (r.stats.abdeckung ? r.stats.abdeckung.vollstaendig !== false : true) && !htfFehlt(r),
+            htfFehlt: htfFehlt(r),
             trades: r.stats.trades || 0,
             expectancyR: r.stats.expectancyR || 0,
             expectancyROhneTop: r.stats.expectancyROhneTop || 0,
@@ -467,18 +475,27 @@ export async function walkForward(basis, paramKey, werte, { fenster = 4, backtes
         return { fehler: 'Mindestens zwei Werte nötig, sonst gibt es nichts auszuwählen' }
     }
 
-    const von = Number(basis.fromTs)
-    const bis = Number(basis.toTs)
-    const breite = Math.floor((bis - von) / n)
+    // Grenzen auf Kerzenbeginn (Gegenaudit 10a): lag eine mitten in einer Kerze, gehörte deren
+    // Verlauf nach der Grenze schon zur Auswahl — ein Blick in den Prüfabschnitt.
+    const step = timeframeMs(basis.timeframe) || 1
+    const aufKerze = (ts) => (step > 1 ? currentCandleOpen(basis.timeframe, ts) : ts)
+    const von = aufKerze(Number(basis.fromTs))
+    const bis = aufKerze(Number(basis.toTs))
+    const breite = Math.floor((bis - von) / n / step) * step
     if (!(breite > 0)) return { fehler: 'Zeitraum zu kurz für diese Zahl von Fenstern' }
 
     // Ein echter Lauf lädt die Daten EINMAL und gibt jedem Fenster Vorlauf
     // (es handelt ab seinem Beginn). Ein eingespeister Backtest (Selbsttest)
     // bekommt die Fenstergrenzen unverändert.
     const vorrat = backtest ? null : await ladeVorrat(basis, { stufen: stufenParams(basis, paramKey, stufen) })
-    const fensterLauf = (params, a, b) => (backtest
+    const fensterLauf = (params, a, b, opts) => (backtest
         ? backtest({ ...basis, params, fromTs: a, toTs: b })
-        : ausVorrat(vorrat, basis, params, a, b))
+        : ausVorrat(vorrat, basis, params, a, b, opts))
+    // Fehlen in einem Abschnitt Kerzen oder die HTF-Reihe, ist sein Ergebnis keine Messung
+    // (Gegenaudit 10b, 07b). Gemessen am Abschnitt selbst, nicht am Vorlauf davor.
+    const datenOk = (r, a, b) => !htfFehlt(r) && (vorrat
+        ? pruefeAbdeckung(vorrat.candles.filter((k) => k.t >= a && k.t < b), a, b, basis.timeframe).vollstaendig
+        : r.stats?.abdeckung?.vollstaendig !== false)
 
     const abschnitte = []
     for (let i = 0; i < n - 1; i++) {
@@ -491,10 +508,12 @@ export async function walkForward(basis, paramKey, werte, { fenster = 4, backtes
         // dieselben Chancen wie einer mit vierzig, und meist gewann er.
         let bester = null
         let meisteTrades = 0
+        let optDatenOk = true
         for (const wert of stufen) {
             const r = await fensterLauf({ ...basis.params, [paramKey]: wert }, optVon, optBis)
             const punkt = { wert, expectancyR: r.stats.expectancyR || 0, trades: r.stats.trades || 0 }
             meisteTrades = Math.max(meisteTrades, punkt.trades)
+            if (!datenOk(r, optVon, optBis)) { optDatenOk = false; continue }
             if (punkt.trades < minTrades) continue
             if (!bester || punkt.expectancyR > bester.expectancyR) bester = punkt
         }
@@ -504,16 +523,23 @@ export async function walkForward(basis, paramKey, werte, { fenster = 4, backtes
                 // `null` statt 0: geprüft wurde hier nichts. Eine 0 erschien
                 // bis 31.10.2026 als „0.00 R" in Gewinnfarbe (FUN-L5-002).
                 gewaehlt: null, keineAuswahl: true, optTrades: meisteTrades,
+                unvollstaendig: !optDatenOk, ueberGrenze: 0,
                 pruefExpectancyR: null, pruefTrades: 0, pruefReturnPct: null, pruefTradesListe: [],
             })
             continue
         }
 
         // Prüfung auf dem FOLGENDEN Abschnitt — dieser Wert war dort nie gesehen
-        const pruef = await fensterLauf({ ...basis.params, [paramKey]: bester.wert }, optBis, pruefBis)
+        // Was an der Grenze noch offen ist, wird zu Ende geführt und zählt hier (Gegenaudit CL-10-1);
+        // bis dahin fehlte ein solcher Trade in allen Abschnitten. Bei der AUSWAHL oben nicht:
+        // dort wäre der Nachlauf ein Blick in den Prüfabschnitt.
+        const pruef = await fensterLauf({ ...basis.params, [paramKey]: bester.wert }, optBis, pruefBis, { nachlauf: true })
         abschnitte.push({
             optVon, optBis, pruefVon: optBis, pruefBis,
             gewaehlt: bester.wert,
+            unvollstaendig: !optDatenOk || !datenOk(pruef, optBis, pruefBis),
+            ueberGrenze: (pruef.trades || []).filter((t) => t.exitReason !== 'open_at_end' && Number(t.exitTime) > pruefBis).length,
+            nochOffen: (pruef.trades || []).filter((t) => t.exitReason === 'open_at_end').length,
             optExpectancyR: bester.expectancyR,
             optTrades: bester.trades,
             pruefExpectancyR: pruef.stats.expectancyR || 0,
@@ -553,19 +579,21 @@ export async function walkForward(basis, paramKey, werte, { fenster = 4, backtes
     const gewaehlte = abschnitte.filter((a) => !a.keineAuswahl).map((a) => a.gewaehlt)
     const verschieden = new Set(gewaehlte).size
     const genugAuswahl = gewaehlte.length >= 2 && gewaehlte.length * 2 > abschnitte.length
-    const auswahlStabil = genugAuswahl && verschieden <= Math.max(1, Math.ceil(gewaehlte.length / 2))
+    const unvollstaendig = abschnitte.filter((a) => a.unvollstaendig).length
+    const auswahlStabil = !unvollstaendig && genugAuswahl && verschieden <= Math.max(1, Math.ceil(gewaehlte.length / 2))
 
     return {
         paramKey,
         fenster: n,
         minTrades,
         ohneAuswahl: abschnitte.filter((a) => a.keineAuswahl).length,
+        unvollstaendig,
         abschnitte: abschnitte.map(({ pruefTradesListe, ...rest }) => rest),
         gesamt,
         gewaehlteWerte: gewaehlte,
         auswahlStabil,
-        // 'stabil' | 'springt' | 'zu_wenige' (zu wenige Abschnitte mit Auswahl)
-        auswahlUrteil: !genugAuswahl ? 'zu_wenige' : (auswahlStabil ? 'stabil' : 'springt'),
+        // 'stabil' | 'springt' | 'zu_wenige' (zu wenige Abschnitte mit Auswahl) | 'unvollstaendig' (Daten fehlen)
+        auswahlUrteil: unvollstaendig ? 'unvollstaendig' : !genugAuswahl ? 'zu_wenige' : (auswahlStabil ? 'stabil' : 'springt'),
     }
 }
 

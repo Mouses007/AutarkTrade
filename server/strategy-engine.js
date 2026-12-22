@@ -22,9 +22,9 @@ import { vetoFaktor } from './strategy-agents-regeln.js'
 import { getKnex } from './database.js'
 import { logError, logWarn } from './logger.js'
 import { getStrategy, validateParams, validateRisk, AGENT_DEFAULTS, normalisiereTimeframes, htfBedarf, ladeRegelStrategien, sichtFensterKerzen } from './strategies/index.js'
-import { getClosedCandles, getSymbolMeta, getLastPrice, timeframeMs, isValidTimeframe } from './market-data.js'
+import { getClosedCandles, getHistoricalCandles, getSymbolMeta, getLastPrice, timeframeMs, isValidTimeframe } from './market-data.js'
 import { evaluateRisk, startOfDayUtc, RISK_REASONS, rundeMenge, grenzenFuer } from './risk-engine.js'
-import { openPaperPosition, stepPaperPositions, getPaperEquity, closePaperPositionManually } from './execution/paper.js'
+import { openPaperPosition, stepPaperPositions, ersteLuecke, getPaperEquity, closePaperPositionManually } from './execution/paper.js'
 import { entryIsValid, kostenAus, einstiegsPreis, einstiegsSorte, einstiegsZeit, einstiegsArtVon } from './fill-simulator.js'
 import { agentenVeto } from './strategy-agents.js'
 // `instance.broker` nennt die Börse, deren Rundungsregeln der Schattenbetrieb
@@ -657,6 +657,7 @@ async function verarbeiteSymbol(instance, symbol, timeframe, schalter) {
     // ── 1. Offene Positionen fortschreiben ───────────────────────────────
     const geschlossen = await stepPaperPositions({
         instance, symbol, timeframe, candles, costs,
+        lueckeErlaubt: lueckenPruefer(symbol, instance.market, timeframe),
         breakEvenAtR: p.breakEvenAtR ?? instance.strategie?.regeln?.breakEvenAtR ?? 0,
         // Zeitausstieg zählt in Kerzen DIESER Zeiteinheit — bei mehreren
         // Zeiteinheiten je Instanz wäre eine feste Umrechnung sonst für alle
@@ -1228,6 +1229,51 @@ async function regelnZumArchiv(knex, row) {
  * Ziel, kein Break-Even mehr. Ein Not-Aus, der laufende Ausstiege stoppt,
  * wäre das Gegenteil von Sicherheit.
  */
+/*
+ * Lücken in den Kerzen, über die eine offene Position fortgeschrieben werden darf.
+ *
+ * Eine Lücke im Abruf kann ein Aussetzer sein (kommt nach) oder echt (Wartung der Börse,
+ * nie gehandelt). Echt gilt sie, wenn die Historie sie nach BESTAETIGT_NACH_MS noch
+ * genauso zeigt. Bis dahin hält die Position davor an. Im Speicher: nach einem Neustart
+ * dauert es nur noch einmal so lange.
+ */
+const BESTAETIGT_NACH_MS = 10 * 60_000
+const luecken = new Map()   // `symbol|markt|tf|von|bis` → erstmals gesehen (ms)
+const lueckenKey = (symbol, market, tf, von, bis) => `${symbol}|${market}|${tf}|${von}|${bis}`
+function lueckenPruefer(symbol, market, tf) {
+    return (von, bis) => {
+        const seit = luecken.get(lueckenKey(symbol, market, tf, von, bis))
+        return seit != null && Date.now() - seit >= BESTAETIGT_NACH_MS
+    }
+}
+
+/**
+ * Kerzen ab dem letzten Stand einer Position. Reicht der Livepfad nicht zurück oder hat er
+ * eine Lücke, kommt die Reihe aus der Historie, die blättert — bis 22.12.2026 war bei 990
+ * Kerzen Schluss, und die Position einer deaktivierten Instanz blieb danach für immer stehen.
+ */
+async function kerzenFuerNachlauf(symbol, tf, ab, bedarf, market) {
+    const tfMs = timeframeMs(tf)
+    const erlaubt = lueckenPruefer(symbol, market, tf)
+    const live = await getClosedCandles(symbol, tf, Math.min(990, bedarf), { market })
+    if (live?.length && !ersteLuecke(live, ab, tfMs, erlaubt)) return live
+    const lang = await getHistoricalCandles(symbol, tf, ab, Date.now(), { market, maxCandles: 200000 })
+    // Alle Lücken dieser Reihe vormerken, sonst bestätigte sich eine nach der anderen
+    let zuletzt = ab
+    for (const k of lang) {
+        if (k.t > zuletzt + tfMs) {
+            const key = lueckenKey(symbol, market, tf, zuletzt, k.t)
+            if (!luecken.has(key)) {
+                luecken.set(key, Date.now())
+                logWarn('strategy-engine', `Kerzenlücke ${symbol} ${tf}: ${new Date(zuletzt).toISOString()} bis ${new Date(k.t).toISOString()} — Nachlauf hält davor an, bis sie bestätigt ist`)
+            }
+        }
+        zuletzt = Math.max(zuletzt, k.t)
+    }
+    if (luecken.size > 2000) luecken.clear()
+    return lang
+}
+
 /** Höchster Hebel der offenen Positionen einer Instanz auf einem Symbol; ohne Angabe der Hebel der Instanz. */
 async function hoechsterHebelOffen(knex, instanceId, symbol, sonst) {
     const z = await knex('strategy_positions').where({ instanceId, symbol, status: 'open' }).max({ h: 'leverage' }).first()
@@ -1263,19 +1309,16 @@ async function pflegeOffenePositionen() {
             // zur Position, und ihr Zeitausstieg würde falsch gemessen.
             const pflegeTf = isValidTimeframe(posTf) ? posTf : instance.timeframe
             const tfMs = timeframeMs(pflegeTf)
-            const bedarf = Math.min(990, Math.max(60, Math.ceil((Date.now() - minAb) / tfMs) + 3))
+            const bedarf = Math.max(60, Math.ceil((Date.now() - minAb) / tfMs) + 3)
             const { kerzen: candles, bericht: splitBericht, aktie, verdacht: splitVerdacht } = await mitSplits(symbol,
-                await getClosedCandles(symbol, pflegeTf, bedarf, { market: instance.market }), kontextOpt(instance))
+                await kerzenFuerNachlauf(symbol, pflegeTf, minAb, bedarf, instance.market), kontextOpt(instance))
             if (!candles?.length) continue
             // Unerklärter Sprung, über den die Position noch nicht fortgeschrieben ist: aussetzen (siehe `mitSplits`).
             if (splitVerdacht && splitVerdacht.t > minAb) {
                 meldeSplitVerdacht(`pflege|${key}`, symbol, splitVerdacht)
                 continue
             }
-            if (candles[0].t > minAb + tfMs * 1.5) {
-                logWarn('strategy-engine', `Kerzenlücke ${symbol}: Abdeckung beginnt erst ${new Date(candles[0].t).toISOString()} — Nachlauf ausgesetzt, um keine Stops zu überspringen`)
-                continue
-            }
+            // Lücke in der Reihe: `stepPaperPositions` hält davor an (Gegenaudit 06.1)
             // Ein Archiv behält die Regeln vom Archivieren: eine spätere
             // Regeländerung soll seine offenen Positionen nicht mehr umstellen
             // (FUN-L2-001). Aktive Instanzen erben Änderungen — so gewollt.
@@ -1288,6 +1331,7 @@ async function pflegeOffenePositionen() {
             }
             await stepPaperPositions({
                 instance, symbol, timeframe: pflegeTf, candles,
+                lueckeErlaubt: lueckenPruefer(symbol, instance.market, pflegeTf),
                 costs: kostenAus(instance.risk, { aktie: Boolean(aktie) }),
                 breakEvenAtR: instance.params.breakEvenAtR ?? regeln?.breakEvenAtR ?? 0,
                 maxHoldMs: ((instance.params.maxHoldCandles ?? regeln?.maxHoldCandles ?? 0) || 0) * timeframeMs(pflegeTf),

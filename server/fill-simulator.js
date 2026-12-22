@@ -350,6 +350,35 @@ export function fundingFor(notional, entryTime, exitTime, fundingBpsProPeriode, 
 }
 
 /**
+ * Welcher Teil der Haltedauer lief mit welcher Menge? Nach einem Teilausstieg zahlt nur
+ * noch der Rest Funding (Gegenaudit A6: der Verlaufspfad rechnete die ganze Zeit mit dem
+ * Rest, die Annahme die ganze Zeit mit der vollen Menge). Altbestand ohne Zeitpunkt des
+ * Teilausstiegs: volle Menge bis zum Schluss, die vorsichtige Seite.
+ *
+ * @returns {{von: number, bis: number, qty: number}[]} `von` ausgeschlossen, `bis` eingeschlossen
+ */
+export function mengenAbschnitte(pos, bis) {
+    const rest = Math.abs(Number(pos.qty) || 0)
+    const teil = pos.partialDone ? Math.abs(Number(pos.partialQty) || 0) : 0
+    const voll = rest + teil
+    const wann = Number(pos.partialTime) || 0
+    if (!(teil > 0)) return [{ von: pos.entryTime, bis, qty: rest }]
+    if (!wann || wann >= bis) return [{ von: pos.entryTime, bis, qty: voll }]
+    // schon in der ersten Kerze nach dem Einstieg
+    if (wann <= pos.entryTime) return [{ von: pos.entryTime, bis, qty: rest }]
+    return [{ von: pos.entryTime, bis: wann, qty: voll }, { von: wann, bis, qty: rest }]
+}
+
+/** `fundingFor` über die Mengen-Abschnitte einer Position. */
+export function fundingAnnahme(pos, bis, fundingBpsProPeriode, intervallH) {
+    const abschnitte = mengenAbschnitte(pos, bis)
+    const voll = Math.abs(Number(pos.qty) || 0) + (pos.partialDone ? Math.abs(Number(pos.partialQty) || 0) : 0)
+    if (!(voll > 0)) return fundingFor(pos.notionalUsdt, pos.entryTime, bis, fundingBpsProPeriode, intervallH)
+    return abschnitte.reduce((s, a) => s
+        + fundingFor(pos.notionalUsdt * (a.qty / voll), a.von, a.bis, fundingBpsProPeriode, intervallH), 0)
+}
+
+/**
  * Legt eine simulierte Position an.
  * `costs` = { feeMakerBps, feeTakerBps, slippageBps, entryOrder, fundingBpsPer8h }
  */
@@ -470,6 +499,11 @@ export function stepCandle(pos, candle, opts = {}) {
     const long = pos.direction === 'long'
     const breakEvenAtR = Number(opts.breakEvenAtR) || 0
 
+    // Altbestand von vor S2: ein «Teil»-Ausstieg über 100 % liess eine leere Position stehen.
+    if (pos.partialDone && !(pos.qty > 0) && pos.partialQty > 0) {
+        return { exit: { price: pos.partialPrice, reason: 'tp', time: Number(pos.partialTime) || candle.t } }
+    }
+
     // MAE/MFE mitschreiben, bevor irgendetwas schliesst
     if (long) {
         if (candle.l < pos.maePrice) pos.maePrice = candle.l
@@ -505,9 +539,11 @@ export function stepCandle(pos, candle, opts = {}) {
         return { exit: { price, reason: pos.trailDone ? 'trail' : pos.breakEvenDone ? 'be' : 'sl', time: candle.t } }
     }
 
-    // Teilausstieg VOR dem vollen Ziel prüfen: er liegt näher am Einstieg, wird
-    // also zwangsläufig zuerst erreicht. Erwischt eine Kerze beide Marken, wird
-    // erst der Teil gebucht und der Rest anschliessend am Ziel geschlossen.
+    // Teilausstieg VOR dem vollen Ziel prüfen — aber nur, wenn er auch davor LIEGT.
+    // Erwischt eine Kerze beide Marken, wird erst der Teil gebucht und der Rest
+    // anschliessend am Ziel geschlossen. Liegt das Teilziel auf oder hinter dem Ziel
+    // (bei `lastSwing` regelmässig), gilt das Ziel für die ganze Menge: der Kurs kommt
+    // nie an ihm vorbei (Gegenaudit S1 — vorher wurden 150 statt 100 gebucht).
     const teilR = Number(opts.partialTpR) || 0
     const teilPct = Number(opts.partialTpPct) || 0
     if (teilR > 0 && teilPct > 0 && !pos.partialDone) {
@@ -515,8 +551,11 @@ export function stepCandle(pos, candle, opts = {}) {
         if (r > 0) {
             const ziel = long ? pos.entryPrice + r * teilR : pos.entryPrice - r * teilR
             const erreicht = long ? candle.h >= ziel : candle.l <= ziel
-            if (erreicht) {
+            const vorZiel = !(pos.takeProfit > 0) || (long ? ziel < pos.takeProfit : ziel > pos.takeProfit)
+            if (erreicht && vorZiel) {
                 const gap = long ? candle.o > ziel : candle.o < ziel
+                // 100 % sind kein Teil: die Position ist hier zu Ende (Gegenaudit S2).
+                if (teilPct >= 100) return { exit: { price: gap ? candle.o : ziel, reason: 'tp', time: candle.t } }
                 bucheTeilausstieg(pos, gap ? candle.o : ziel, teilPct, opts.costs || {}, candle.t)
             }
         }
@@ -632,7 +671,7 @@ export function closePosition(pos, { price, reason, time }, costs, extra = {}) {
     // dasselbe, was der ganze Zweck dieser Datei ist.
     const funding = extra.funding !== undefined
         ? Number(extra.funding) || 0
-        : fundingFor(pos.notionalUsdt, pos.entryTime, time, costs.fundingBpsPer8h, costs.fundingIntervalH)
+        : fundingAnnahme(pos, time, costs.fundingBpsPer8h, costs.fundingIntervalH)
     const netPnl = grossPnl - fees + funding
 
     const r = riskPerUnit(pos)

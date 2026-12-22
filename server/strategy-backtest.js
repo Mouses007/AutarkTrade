@@ -14,7 +14,7 @@
 
 import { getStrategy, validateParams, validateRisk, validateAgainstSchema, htfBedarf, sichtFensterKerzen } from './strategies/index.js'
 import { getHistoricalCandles, timeframeMs, currentCandleOpen, getFundingHistory, getSymbolMeta } from './market-data.js'
-import { fundingAusVerlauf } from './execution/zwischenstand.js'
+import { fundingDerPosition } from './execution/zwischenstand.js'
 import { evaluateRisk, startOfDayUtc } from './risk-engine.js'
 import { wartungsmargeMitQuelle } from './margin-rates.js'
 import { aktienKontext } from './aktien/kontext.js'
@@ -22,7 +22,7 @@ import { marktSperre } from './strategie-markt.js'
 import { bereinigeSplits, bereinigeFunding, verdaechtigeSpruenge } from './aktien/splits.js'
 import { sitzungVon, handelstagBeginn, sitzungsBilanz, regimeWechsel, einstiegRegulaer, sitzungsRegelAnwendbar } from '../shared/aktien-sitzung.js'
 import { imZahlenFenster, beruehrtZahlen, zahlenBilanz, terminListe } from '../shared/aktien-zahlen.js'
-import { createPosition, stepCandle, closePosition, entryIsValid, kostenAus, einstiegsPreis, einstiegsZeit, einstiegsArtVon, riskPerUnit, fundingFor } from './fill-simulator.js'
+import { createPosition, stepCandle, closePosition, entryIsValid, kostenAus, einstiegsPreis, einstiegsZeit, einstiegsArtVon, riskPerUnit, fundingAnnahme } from './fill-simulator.js'
 
 /**
  * Obergrenze, damit ein versehentlicher 5-Jahres-Lauf den Server nicht blockiert.
@@ -453,16 +453,13 @@ export async function runBacktest(opts) {
             einstiegsGebuehrBps: bezug > 0 ? (Number(pos.feeOpen) || 0) / bezug * 10000 : 0,
         }
         if (mitFundingVerlauf) {
-            extra.funding = fundingAusVerlauf(fundingVerlauf, {
-                qty: pos.qty, direction: pos.direction, entryTime: pos.entryTime,
-                bis: exit.time, ersatzPreis: pos.entryPrice,
-            })
+            extra.funding = fundingDerPosition(fundingVerlauf, pos, exit.time)
             // Abrechnungen VOR dem ersten Verlaufseintrag kennt der Verlauf
             // nicht — für sie gilt die Annahme, wie ohne Verlauf. Die
             // Abrechnung genau am Verlaufsbeginn steckt schon oben drin.
             if (fundingTeilweise && pos.entryTime < fundingAbdeckungAb) {
-                extra.funding += fundingFor(pos.notionalUsdt, pos.entryTime,
-                    Math.min(exit.time, fundingAbdeckungAb - 1), risk.fundingBpsPer8h, risk.fundingIntervalH)
+                extra.funding += fundingAnnahme(pos, Math.min(exit.time, fundingAbdeckungAb - 1),
+                    risk.fundingBpsPer8h, risk.fundingIntervalH)
             }
         }
         const trade = closePosition(pos, exit, costs, extra)
@@ -502,6 +499,7 @@ export async function runBacktest(opts) {
 
     let letzteAtempause = Date.now()
     const laufBeginn = Date.now()
+    const nurAusstiegeAb = Number(opts.nurAusstiegeAb) || 0
     const zeitBudget = Number(opts.zeitBudgetMs) > 0 ? Number(opts.zeitBudgetMs) : Infinity
 
     for (let i = warmup; i < candles.length; i++) {
@@ -539,6 +537,13 @@ export async function runBacktest(opts) {
         }
 
         floatingEquitySchritt(floatingZustand, equity, offenePositionen, kerze)
+
+        // Nachlauf eines Prüfabschnitts (`nurAusstiegeAb`, Walk-forward): was an der Grenze
+        // offen war, läuft zu Ende; neue Setups und Einstiege gibt es dort nicht mehr.
+        if (nurAusstiegeAb && kerze.t >= nurAusstiegeAb) {
+            if (!offenePositionen.length) break
+            continue
+        }
 
         // 2. Erkennung auf allem, was bis einschliesslich dieser Kerze geschlossen ist
         const von = volleHistorie ? 0 : Math.max(0, i + 1 - fenster)
@@ -762,8 +767,9 @@ export async function runBacktest(opts) {
         abschliessen(pos, { price: letzte.c, reason: 'open_at_end', time: letzte.t })
     }
 
-    const abdeckung = pruefeAbdeckung(candles, opts.fromTs, opts.toTs, timeframe)
-    const baseline = berechneBuyHoldBaseline(candles.slice(warmup), startEquity)
+    const imZeitraum = nurAusstiegeAb ? candles.filter((k) => k.t < nurAusstiegeAb) : candles
+    const abdeckung = pruefeAbdeckung(imZeitraum, opts.fromTs, opts.toTs, timeframe)
+    const baseline = berechneBuyHoldBaseline(imZeitraum.slice(warmup), startEquity)
     const statsRoh = berechneStatistik(trades, startEquity, equity, equityCurve)
 
     return {

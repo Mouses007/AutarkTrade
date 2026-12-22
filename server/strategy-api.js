@@ -25,7 +25,7 @@ import { VORLAGEN } from './strategies/rule-templates.js'
 import { isValidTimeframe, timeframeMs, getLastPrice, getHistoricalCandles, getFundingHistory } from './market-data.js'
 import { zuPosition } from './execution/paper.js'
 import { bereinigeFunding } from './aktien/splits.js'
-import { fundingAusVerlauf, zwischenstandPosition, summiereJeInstanz } from './execution/zwischenstand.js'
+import { fundingDerPosition, zwischenstandPosition, summiereJeInstanz } from './execution/zwischenstand.js'
 import {
     runBacktest, berechneStatistik, MAX_BACKTEST_CANDLES, schaetzeKerzen,
     berechneBuyHoldBaseline, schaetzeFloatingDrawdownAusTrades, ENTWURF_ZEITBUDGET_MS,
@@ -816,6 +816,10 @@ export function setupStrategyRoutes(app) {
             const werte = Array.isArray(b.werte) ? b.werte.slice(0, MAX_STUFEN) : []
             if (werte.length < 3) return res.status(400).json({ error: 'Mindestens drei Werte angeben' })
             const geschaetzt = schaetzeKerzen(basis.fromTs, basis.toTs, basis.timeframe)
+            // Mehr lädt kein Lauf: die Abschnitte am Ende blieben leer (Gegenaudit 10b)
+            if (geschaetzt > MAX_BACKTEST_CANDLES) {
+                return res.status(400).json({ error: `Zeitraum zu gross: ~${geschaetzt} Kerzen, erlaubt sind ${MAX_BACKTEST_CANDLES}` })
+            }
             if (geschaetzt * werte.length > MAX_BACKTEST_CANDLES * 10) {
                 return res.status(400).json({ error: 'Zeitraum × Stufen zu gross — Zeitraum kürzen oder weniger Stufen' })
             }
@@ -876,6 +880,10 @@ export function setupStrategyRoutes(app) {
             // Zeitraum × Stufen Kerzen. Ohne Grenze blockiert ein Laborlauf den
             // Hauptprozess — und damit auch Live-Takt und Not-Aus.
             const geschaetzt = schaetzeKerzen(basis.fromTs, basis.toTs, basis.timeframe)
+            // Mehr lädt kein Lauf: die Abschnitte am Ende blieben leer (Gegenaudit 10b)
+            if (geschaetzt > MAX_BACKTEST_CANDLES) {
+                return res.status(400).json({ error: `Zeitraum zu gross: ~${geschaetzt} Kerzen, erlaubt sind ${MAX_BACKTEST_CANDLES}` })
+            }
             if (geschaetzt * werte.length > MAX_BACKTEST_CANDLES * 10) {
                 return res.status(400).json({ error: 'Zeitraum × Stufen zu gross — Zeitraum kürzen oder weniger Stufen' })
             }
@@ -1401,10 +1409,7 @@ export function setupStrategyRoutes(app) {
                         funding = verlauf === null
                             ? null
                             // Über einen Split steht der Mark-Preis im alten Massstab, die Menge im neuen.
-                            : fundingAusVerlauf(pos.splits?.length ? bereinigeFunding(verlauf, pos.splits) : verlauf, {
-                                qty: pos.qty, direction: pos.direction,
-                                entryTime: pos.entryTime, bis: jetzt, ersatzPreis: pos.entryPrice,
-                            })
+                            : fundingDerPosition(pos.splits?.length ? bereinigeFunding(verlauf, pos.splits) : verlauf, pos, jetzt)
                     }
                     stand = zwischenstandPosition(pos, { preis, jetzt, costs: kostenAus(risk, { aktie: instRow?.anlageklasse === 'aktien' }), funding })
                 } catch (e) {

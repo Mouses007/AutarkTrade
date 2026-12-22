@@ -119,5 +119,50 @@ for (let i = 0; i < werte.length; i++) {
         `Robustheit ${pt?.trades} Tr / ${pt?.expectancyR?.toFixed(3)} R, Einzel ${einzel.stats.trades} Tr / ${(einzel.stats.expectancyR || 0).toFixed(3)} R`)
 }
 
+// ── Walk-forward: Grenzen, Abdeckung, Trades über die Grenze (Gegenaudit 10a, 10b, CL-10-1, 07b) ──
+console.log('\nWalk-forward auf dem Vorrat\n')
+{
+    const { registerStrategy } = await import('./strategies/index.js')
+    const { walkForward } = await import('./robustness.js')
+    const Q = 15 * 60e3
+    const W = Date.UTC(2025, 2, 3)
+    const ende = W + 9 * TAG                              // 3 Fenster zu 3 Tagen
+    const grenze = W + 6 * TAG                            // Ende von Prüfabschnitt 1
+    // Long zum Schluss jeder 48. Kerze (Ziel wird nach einer Kerze erreicht); dazu einer 5 Kerzen vor der Grenze
+    const signal = (t) => (t - W) % (48 * Q) === 0 || t === grenze - 5 * Q
+    registerStrategy({
+        id: 'test_wf', name: 'Test WF', version: 1, supportedTimeframes: ['15m'], warmupCandles: 50,
+        params: [{ key: 'x', type: 'integer', default: 1, min: 1, max: 9, step: 1, group: 'entry' }], paramGroups: [{ key: 'entry' }],
+        detect({ candles, openSetups }) {
+            const k = candles[candles.length - 1]
+            const b = { direction: 'long', entry: k.c, stopLoss: k.c * 0.995, takeProfit: k.c * 1.01 }
+            const events = openSetups.map((x) => ({ id: x.id, status: 'triggered', triggeredAt: k.t, candleTime: k.t, ...b, entryTrigger: 'market', entryAtClose: true, confirmations: { entryAtClose: true } }))
+            return { setups: signal(k.t + Q) ? [{ status: 'waiting_retest', obCandleTime: k.t, ...b }] : [], events, diagnostics: { rejections: [] } }
+        },
+    })
+    // Ziel (+1 %) zwei Kerzen nach dem Einstieg, beim Grenz-Trade erst zwei Kerzen NACH der Grenze
+    const hochBei = new Set()
+    for (let t = W; t < ende; t += Q) if (signal(t)) hochBei.add(t === grenze - 5 * Q ? grenze + 2 * Q : t + 2 * Q)
+    const alle = []
+    for (let t = W - 60 * Q; t < ende; t += Q) alle.push({ t, o: 100, h: hochBei.has(t) ? 101.5 : 100.2, l: 99.8, c: 100, v: 1 })
+    let geliefert = alle
+    globalThis.__engineMarkt.historie = async (_s, tf, a, b) => (tf === '15m' ? geliefert.filter((k) => k.t >= a && k.t < b) : [])
+    const wf = (extra = {}) => walkForward({ strategyId: 'test_wf', symbol: 'TESTUSDT', timeframe: '15m', market: 'futures', aktie: null,
+        fromTs: W, toTs: ende, params: {}, risk: { maintenanceMarginPct: 0.5, cooldownMinutes: 0 }, startEquity: 1000, ...extra }, 'x', [1, 2], { fenster: 3, minTrades: 2 })
+
+    const voll = await wf()
+    const a1 = voll.abschnitte[0]
+    pruefe('vollständige Daten: Auswahl stabil, nichts unvollständig', voll.auswahlUrteil === 'stabil' && voll.unvollstaendig === 0, JSON.stringify(voll.abschnitte))
+    pruefe('Trade über die Grenze zählt in Prüfabschnitt 1', a1.ueberGrenze === 1 && a1.pruefTrades === voll.abschnitte[1].pruefTrades + 1, JSON.stringify(voll.abschnitte))
+    const schief = await wf({ fromTs: W + 7 * 60e3 + 123, toTs: ende - 3 * 60e3 })
+    pruefe('schiefe Grenzen liegen auf Kerzenbeginn', schief.abschnitte.every((a) => a.optVon % Q === 0 && a.pruefVon % Q === 0 && a.pruefBis % Q === 0))
+    geliefert = alle.filter((k) => k.t < W + 7 * TAG)
+    const kurz = await wf()
+    pruefe('Kerzen enden mitten im letzten Prüfabschnitt: unvollständig, nicht stabil', kurz.unvollstaendig === 1 && kurz.auswahlUrteil === 'unvollstaendig' && !kurz.auswahlStabil)
+    geliefert = alle
+    const htfWeg = await parameterStabilitaet({ ...basis, params: { htfTrendFilter: true, htfTimeframe: '4h' }, strategyId: 'lsob', timeframe: '15m', fromTs: W, toTs: ende, aktie: null }, 'tpRR', [1, 2, 3])
+    pruefe('Trendfilter verlangt, HTF-Kerzen fehlen: Punkt gilt nicht als Messung', htfWeg.punkte.every((x) => x.htfFehlt && x.datenOk === false), JSON.stringify(htfWeg.punkte?.[0]))
+}
+
 console.log(`\n${bestanden} bestanden, ${fehler} fehlgeschlagen\n`)
 process.exit(fehler ? 1 : 0)

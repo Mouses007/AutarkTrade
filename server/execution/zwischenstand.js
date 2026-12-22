@@ -19,7 +19,7 @@
  * Rein: keine DB, kein Netz. Verlauf und Preis kommen von aussen.
  */
 
-import { closePosition } from '../fill-simulator.js'
+import { closePosition, mengenAbschnitte } from '../fill-simulator.js'
 
 /**
  * Summe der Funding-Zahlungen zwischen Einstieg und `bis`.
@@ -43,6 +43,13 @@ export function fundingAusVerlauf(verlauf, { qty, direction, entryTime, bis, ers
         summe += vorzeichen * menge * preis * satz
     }
     return summe
+}
+
+/** `fundingAusVerlauf` einer Position, nach einem Teilausstieg abschnittsweise (Gegenaudit A6). */
+export function fundingDerPosition(verlauf, pos, bis) {
+    return mengenAbschnitte(pos, bis).reduce((s, a) => s + fundingAusVerlauf(verlauf, {
+        qty: a.qty, direction: pos.direction, entryTime: a.von, bis: a.bis, ersatzPreis: pos.entryPrice,
+    }), 0)
 }
 
 /**

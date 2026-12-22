@@ -1677,6 +1677,7 @@ async function runMigrations(knex, client) {
     await addColumnIfNotExists('strategy_positions', 'partialPrice', (t) => t.double('partialPrice').defaultTo(0))
     await addColumnIfNotExists('strategy_positions', 'partialGross', (t) => t.double('partialGross').defaultTo(0))
     await addColumnIfNotExists('strategy_positions', 'partialFee', (t) => t.double('partialFee').defaultTo(0))
+    await addColumnIfNotExists('strategy_positions', 'partialTime', (t) => t.bigInteger('partialTime').defaultTo(0))
     await addColumnIfNotExists('strategy_positions', 'initialQty', (t) => t.double('initialQty').defaultTo(0))
     // Positions-Kennung der Börse (≠ Order-Kennung) — nötig für gezieltes Close
     await addColumnIfNotExists('strategy_positions', 'externalPositionId', (t) => t.text('externalPositionId').defaultTo(''))

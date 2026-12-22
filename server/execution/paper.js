@@ -14,7 +14,7 @@
 import { getKnex } from '../database.js'
 import { createPosition, stepCandle, closePosition } from '../fill-simulator.js'
 import { getFundingHistory, timeframeMs, isValidTimeframe } from '../market-data.js'
-import { fundingAusVerlauf } from './zwischenstand.js'
+import { fundingDerPosition } from './zwischenstand.js'
 import { bereinigeFunding, leseSplitVermerk } from '../aktien/splits.js'
 
 /**
@@ -35,9 +35,7 @@ async function echtesFunding(instance, pos, bis) {
     try {
         const verlauf = await getFundingHistory(pos.symbol, pos.entryTime, bis)
         if (!Array.isArray(verlauf)) return undefined
-        return fundingAusVerlauf(pos.splits?.length ? bereinigeFunding(verlauf, pos.splits) : verlauf, {
-            qty: pos.qty, direction: pos.direction, entryTime: pos.entryTime, bis, ersatzPreis: pos.entryPrice,
-        })
+        return fundingDerPosition(pos.splits?.length ? bereinigeFunding(verlauf, pos.splits) : verlauf, pos, bis)
     } catch {
         return undefined
     }
@@ -168,11 +166,29 @@ export function zuPosition(row) {
         partialPrice: Number(row.partialPrice) || 0,
         partialGross: Number(row.partialGross) || 0,
         partialFee: Number(row.partialFee) || 0,
+        partialTime: Number(row.partialTime) || 0,
         initialQty: Number(row.initialQty) || Number(row.qty),
         // Splits, über die die Position schon umgerechnet wurde (Aktien-Futures; sonst leer)
         splits: leseSplitVermerk(row.splitsAngewendet),
         status: row.status,
     }
+}
+
+/** Erste Lücke nach `ab` in einer aufsteigenden Reihe: `{von, bis}` (Kerze davor, Kerze danach) oder null. */
+export function ersteLuecke(kerzen, ab, kerzeMs, erlaubt = null) {
+    if (!(kerzeMs > 0) || !(ab > 0)) return null
+    let zuletzt = ab
+    for (const k of kerzen) {
+        if (k.t <= zuletzt) continue
+        if (k.t > zuletzt + kerzeMs && !erlaubt?.(zuletzt, k.t)) return { von: zuletzt, bis: k.t }
+        zuletzt = k.t
+    }
+    return null
+}
+
+function bisZurLuecke(kerzen, ab, kerzeMs, erlaubt) {
+    const l = ersteLuecke(kerzen, ab, kerzeMs, erlaubt)
+    return l ? kerzen.filter((k) => k.t <= l.von) : kerzen
 }
 
 /**
@@ -182,9 +198,14 @@ export function zuPosition(row) {
  * doppelt gezählt, und ein Neustart des Servers holt verpasste Kerzen sauber
  * nach, statt sie zu überspringen.
  *
+ * Fehlt dazwischen eine Kerze, endet die Fortschreibung VOR der Lücke (Gegenaudit 06.1):
+ * ein Stop in der fehlenden Strecke würde sonst nie ausgewertet. `lueckeErlaubt(von, bis)`
+ * sagt, welche Lücken bestätigt sind (die Börse hat dort wirklich keine Kerzen); über sie
+ * geht es hinweg, und die Lücken-Regel des Simulators bewertet die erste Kerze danach.
+ *
  * @returns {Promise<Array>} die dabei geschlossenen Trades
  */
-export async function stepPaperPositions({ instance, symbol, timeframe = '', candles, costs, breakEvenAtR, maxHoldMs = 0, sitzungsSchluss = false, partialTpR = 0, partialTpPct = 0, maintenanceMarginPct }) {
+export async function stepPaperPositions({ instance, symbol, timeframe = '', candles, costs, breakEvenAtR, maxHoldMs = 0, sitzungsSchluss = false, partialTpR = 0, partialTpPct = 0, maintenanceMarginPct, lueckeErlaubt = null }) {
     const knex = getKnex()
     // NUR Papier und Schatten. Eine Live-Position hier fortzuschreiben würde
     // sie in der DB schliessen, während sie an der Börse weiterläuft — der
@@ -204,14 +225,15 @@ export async function stepPaperPositions({ instance, symbol, timeframe = '', can
     for (const row of offen) {
         const pos = zuPosition(row)
         const ab = Number(row.lastCandleTime) || Number(row.entryTime) || 0
-        const neue = candles.filter((k) => k.t > ab)
+        const kerzeMs = isValidTimeframe(row.timeframe) ? timeframeMs(row.timeframe) : 0
+        const neue = bisZurLuecke(candles.filter((k) => k.t > ab), ab, kerzeMs, lueckeErlaubt)
         if (!neue.length) continue
 
         let exit = null
         for (const k of neue) {
             const r = stepCandle(pos, k, {
                 breakEvenAtR, maxHoldMs, sitzungsSchluss, partialTpR, partialTpPct, maintenanceMarginPct, costs,
-                kerzeMs: isValidTimeframe(row.timeframe) ? timeframeMs(row.timeframe) : 0,
+                kerzeMs,
             })
             if (r.exit) { exit = r.exit; break }
         }
@@ -229,6 +251,7 @@ export async function stepPaperPositions({ instance, symbol, timeframe = '', can
                 partialPrice: Number(pos.partialPrice) || 0,
                 partialGross: Number(pos.partialGross) || 0,
                 partialFee: Number(pos.partialFee) || 0,
+                partialTime: Number(pos.partialTime) || 0,
                 lastCandleTime: neue[neue.length - 1].t,
                 updatedAt: knex.fn.now(),
             })
