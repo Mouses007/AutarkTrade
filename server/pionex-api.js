@@ -7,6 +7,7 @@ import { BASE_URL, pionexRequest } from './pionex-transport.js'
 import { journalSymbol } from './pionex-symbole.js'
 import { normalisiereBot, liqRisiko } from './bots/pionex-bots.js'
 import { bisNachLauf, bestaetigtRoute } from './scan-stand.js'
+import { alleBots, holeFuturesHistorie } from './pionex-historie.js'
 
 /**
  * Account-Balances (Spot). GET /api/v1/account/balances
@@ -324,6 +325,11 @@ async function normalizeRunningBot(o) {
     }
 }
 
+/** Alle laufenden Bots, über alle Seiten (Gegenaudit CL-03-3). Wirft bei unvollständiger Antwort. */
+export async function holeLaufendeBotAuftraege(apiKey, secretKey) {
+    return alleBots((opt) => getBotOrders(apiKey, secretKey, opt), 'running')
+}
+
 /**
  * Liefert die laufenden Pionex-Bots als normalisierte Positions-Objekte.
  * Kapselt getDecryptedPionexConfig + getBotOrders + normalizeRunningBot (async, Live-Preis).
@@ -333,10 +339,7 @@ async function normalizeRunningBot(o) {
 export async function getRunningBotPositions() {
     const config = await getDecryptedPionexConfig()
     if (!config?.apiKey || !config?.secretKey) return []
-    const botRes = await getBotOrders(config.apiKey, config.secretKey, { status: 'running' })
-    // Ohne Liste ist die Antwort unvollständig, nicht «keine Bots» (Gegenaudit G1)
-    if (!Array.isArray(botRes?.data?.results)) throw new Error('Pionex: Antwort ohne Bot-Liste')
-    const bots = botRes.data.results
+    const bots = await holeLaufendeBotAuftraege(config.apiKey, config.secretKey)
     return (await Promise.all(bots.map(normalizeRunningBot))).filter(Boolean)
 }
 
@@ -348,7 +351,8 @@ async function fetchAllFinishedBots(apiKey, secretKey, sinceMs = 0) {
         const opts = { status: 'finished', limit: 50 }
         if (token) opts.pageToken = token
         const r = await getBotOrders(apiKey, secretKey, opts)
-        const res = r.data?.results || []
+        const res = r.data?.results
+        if (!Array.isArray(res)) throw new Error('Pionex: Antwort ohne Bot-Liste')
         all = all.concat(res)
         token = r.data?.nextPageToken
         if (sinceMs && res.length) {
@@ -425,12 +429,12 @@ export function normalizeOpenPosition(p) {
  * +), amountLong (Close-Cashflow, −) und size. PnL/Preise werden daraus abgeleitet,
  * Gebühren aus den passenden Fills summiert (live verifiziert gegen Wallet-Delta):
  *   brutto = amountShort + amountLong   (vorzeichenrichtig für long & short)
- *   fee    = Σ |fills.fee| (feeType TRADING) im Positions-Zeitfenster
+ *   fee    = Σ |fills.fee| (feeType TRADING) der Fills DIESER Position (`ordneFills`)
  *   netto  = brutto − fee
  * Setzt die Feldnamen, die createTradeFromClosedPosition (Pionex-Zweig) konsumiert
  * (totalRealizedProfit/totalFee/totalFundingFee, entryPrice/closePrice, createTime/updateTime).
  */
-function normalizeFuturesHistoryPosition(p, fills = []) {
+export function normalizeFuturesHistoryPosition(p, { gebuehr = 0, gebuehrUnbekannt = false } = {}) {
     if (!p) return null
     const positionId = String(p.positionId ?? p.id ?? '')
     if (!positionId) return null
@@ -452,14 +456,9 @@ function normalizeFuturesHistoryPosition(p, fills = []) {
 
     const openMs = parseInt(p.createdTime ?? p.createTime ?? 0) || 0
     const closeMs = parseInt(p.updatedTime ?? p.updateTime ?? 0) || 0
-    let tradingFee = 0
-    for (const f of (fills || [])) {
-        if (cleanPionexSymbol(f.symbol) !== cleanPionexSymbol(p.symbol)) continue
-        const ts = parseInt(f.timestamp ?? 0) || 0
-        if (openMs && closeMs && (ts < openMs - 3000 || ts > closeMs + 3000)) continue
-        if ((f.feeType || 'TRADING') === 'TRADING') tradingFee += Math.abs(parseFloat(f.fee ?? 0))
-    }
-    const fundingFee = 0   // in historyPositions/fills nicht enthalten; ggf. später ergänzen
+    const tradingFee = gebuehr
+    // Weder historyPositions noch fills nennen das Funding: unbekannt, nicht 0 (Gegenaudit O5)
+    const fundingFee = 0
     const net = gross - tradingFee + fundingFee
 
     return {
@@ -477,12 +476,24 @@ function normalizeFuturesHistoryPosition(p, fills = []) {
         totalRealizedProfit: net,
         totalFee: tradingFee,
         totalFundingFee: fundingFee,
+        gebuehrUnbekannt,
+        fundingUnbekannt: true,
         // Zeitstempel in den vom Frontend gelesenen Namen:
         createTime: openMs,
         updateTime: closeMs,
         ctime: openMs,
         mtime: closeMs,
     }
+}
+
+/** Geschlossene reguläre Futures eines Zeitraums, aufbereitet; `nur` = eine positionId. */
+async function holeFuturesPositionen(config, { startTime, endTime, nur = null }) {
+    const r = await holeFuturesHistorie(
+        async (o) => (await getHistoryPositions(config.apiKey, config.secretKey, o))?.data?.positions || [],
+        async (o) => (await getFills(config.apiKey, config.secretKey, o))?.data?.fills || [],
+        { startTime, endTime, nur },
+    )
+    return { positionen: r.eintraege.map((e) => normalizeFuturesHistoryPosition(e.position, e)).filter(Boolean), vollstaendig: r.vollstaendig }
 }
 
 /**
@@ -530,8 +541,7 @@ async function computePionexBalance(apiKey, secretKey) {
     let botEquity = 0
     const runningBots = []
     try {
-        const botRes = await getBotOrders(apiKey, secretKey, { status: 'running' })
-        for (const o of (botRes.data?.results || [])) {
+        for (const o of await holeLaufendeBotAuftraege(apiKey, secretKey)) {
             const d = o.buOrderData || {}
             const mb = parseFloat(d.marginBalance || 0)
             const inv = parseFloat(d.initQuoteInvestment || 0)
@@ -803,27 +813,11 @@ export function setupPionexRoutes(app) {
             let futCount = 0
             let vollstaendig = true
             try {
-                const hres = await getHistoryPositions(config.apiKey, config.secretKey, { startTime, endTime, limit: 100 })
-                const hlist = hres.data?.positions || []
-                const futPositions = []
-                for (const hp of hlist) {
-                    // Fills im Positions-Zeitfenster holen (Pionex lehnt zukünftige
-                    // endTime ab → auf "jetzt" deckeln). symbol ist Pflicht.
-                    let fills = []
-                    try {
-                        const fres = await getFills(config.apiKey, config.secretKey, {
-                            symbol: hp.symbol,
-                            startTime: (parseInt(hp.createdTime) || startTime) - 5000,
-                            endTime: Math.min((parseInt(hp.updatedTime) || endTime) + 5000, Date.now()),
-                            limit: 100
-                        })
-                        fills = fres.data?.fills || []
-                    } catch (e) { console.warn(` -> Pionex fills error (${hp.symbol}):`, e.message) }
-                    const np = normalizeFuturesHistoryPosition(hp, fills)
-                    if (np) futPositions.push(np)
-                }
-                positions.push(...futPositions)
-                futCount = futPositions.length
+                const fut = await holeFuturesPositionen(config, { startTime, endTime })
+                positions.push(...fut.positionen)
+                futCount = fut.positionen.length
+                // Nicht alle Seiten oder eine frische Position ohne Fills: Stand bleibt stehen (Gegenaudit O4, O5)
+                vollstaendig = fut.vollstaendig
             } catch (e) {
                 // Die Bots sind da, die Futures-Historie nicht: der Stand bleibt
                 // stehen, sonst käme eine in diesem Fenster geschlossene
@@ -900,21 +894,9 @@ export function setupPionexRoutes(app) {
             // (positionId = langer Composite-String). Fills für Gebühren nachladen.
             if (!pos) {
                 const lookback = Date.now() - 30 * 24 * 60 * 60 * 1000
-                const hres = await getHistoryPositions(config.apiKey, config.secretKey, { startTime: lookback, limit: 100 })
-                const match = (hres.data?.positions || []).find(p => String(p.positionId) === reqId)
-                if (match) {
-                    let fills = []
-                    try {
-                        const fres = await getFills(config.apiKey, config.secretKey, {
-                            symbol: match.symbol,
-                            startTime: (parseInt(match.createdTime) || lookback) - 5000,
-                            endTime: Math.min((parseInt(match.updatedTime) || Date.now()) + 5000, Date.now()),
-                            limit: 100
-                        })
-                        fills = fres.data?.fills || []
-                    } catch (e) { console.warn(' -> Pionex fills error:', e.message) }
-                    pos = normalizeFuturesHistoryPosition(match, fills)
-                }
+                // Ohne vollständige Fills kommt sie noch nicht: der Browser versucht es im nächsten Lauf wieder
+                const fut = await holeFuturesPositionen(config, { startTime: lookback, endTime: Date.now(), nur: reqId })
+                pos = fut.positionen.find((x) => x.positionId === reqId) || null
             }
 
             res.json({ ok: true, position: pos })

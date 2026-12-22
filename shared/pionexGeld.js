@@ -14,7 +14,8 @@
  *                  Menge = USDT-Investment, kein Funding.
  *   Futures-Grid:  netto = was aus der Marge zurückkam (`nettoBot`), sonst die
  *                  Näherung aus dem Gewinn vor Gebühren (shared/botNetto.js).
- *   Regulär:       der Server liefert das Wallet-Delta schon netto.
+ *   Regulär:       der Server liefert das Wallet-Delta schon netto; fehlten ihm die Fills,
+ *                  ist die Gebühr unbekannt, das Funding nennt Pionex nie.
  * brutto = netto + Gebühr − Funding.
  */
 import { nettoAusGewinn } from './botNetto.js'
@@ -49,5 +50,5 @@ export function pionexGeldfelder(pos) {
     } else {
         netPL = zahl(pos.totalRealizedProfit ?? pos.realizedPnl ?? pos.amountSettled ?? pos.gridProfit ?? pos.pnl) ?? 0
     }
-    return { spot, bot, netPL, grossPL: netPL + tradingFee - fundingFee, tradingFee, fundingFee, fee: tradingFee, gebuehrUnbekannt: false, menge: null }
+    return { spot, bot, netPL, grossPL: netPL + tradingFee - fundingFee, tradingFee, fundingFee, fee: tradingFee, gebuehrUnbekannt: pos.gebuehrUnbekannt === true, menge: null }
 }

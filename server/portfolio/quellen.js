@@ -19,7 +19,7 @@ import { getKnex } from '../database.js'
 import { decrypt } from '../crypto.js'
 import { getDecryptedBitgetConfig, bitgetRequest } from '../bitget-api.js'
 import { getDecryptedConfig as bitunixConfig, bitunixRequest, BITUNIX_SPOT_URL } from '../bitunix-api.js'
-import { getDecryptedPionexConfig, getBotOrders } from '../pionex-api.js'
+import { getDecryptedPionexConfig, holeLaufendeBotAuftraege } from '../pionex-api.js'
 import { pionexRequest } from '../pionex-transport.js'
 import { ausBitgetSteuer, ausBitunixOrders, ausPionexFills, ausBitpandaOperationen, ausBitpandaPortfolio, ausEvm, ausBtc, saldiere } from './normal.js'
 import { ladeBitpandaStamm, kennungenAusListe, gemerkteKlassen, trageKlassenNach, bestimmeKlasse, namenAusListe } from './aktien-art.js'
@@ -192,8 +192,7 @@ export async function holePionex() {
     // Posten in USDT-Gegenwert (der Bot hält eine Mischung, Pionex meldet
     // nur den Gesamtwert).
     try {
-        const r = await getBotOrders(cfg.apiKey, cfg.secretKey, { status: 'running' })
-        for (const o of r.data?.results || []) {
+        for (const o of await holeLaufendeBotAuftraege(cfg.apiKey, cfg.secretKey)) {
             const d = o.buOrderData || {}
             const spot = /spot/i.test(o.buOrderType || '') || /spot|token_grid/i.test(d.cateType || '')
             if (!spot) continue

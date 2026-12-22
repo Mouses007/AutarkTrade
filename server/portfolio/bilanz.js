@@ -16,7 +16,7 @@ import { getKnex } from '../database.js'
 import { fxAm, kurseFuer } from './kurse.js'
 import { getDecryptedConfig as bitunixConfig, bitunixRequest } from '../bitunix-api.js'
 import { getDecryptedBitgetConfig, bitgetRequest } from '../bitget-api.js'
-import { getDecryptedPionexConfig, getBotOrders } from '../pionex-api.js'
+import { getDecryptedPionexConfig, holeLaufendeBotAuftraege } from '../pionex-api.js'
 import { pionexRequest } from '../pionex-transport.js'
 
 const FIAT = ['CHF', 'EUR', 'USD']
@@ -120,8 +120,7 @@ export async function futuresKonten() {
             const summe = (arr) => (arr || []).reduce((s, x) => String(x.coin).toUpperCase() === 'USDT' ? s + Number(x.free || 0) + Number(x.frozen || 0) : s, 0)
             usd += summe(fb?.data?.balances)
             for (const iso of fb?.data?.isolates || []) usd += summe(iso.balances)
-            const bots = await getBotOrders(c.apiKey, c.secretKey, { status: 'running' })
-            for (const o of bots.data?.results || []) {
+            for (const o of await holeLaufendeBotAuftraege(c.apiKey, c.secretKey)) {
                 const d = o.buOrderData || {}
                 if (/spot/i.test(o.buOrderType || '') || /spot|token_grid/i.test(d.cateType || '')) continue   // Spot-Bots zählt das Portfolio
                 const wert = Number(d.marginBalance) || 0

@@ -387,5 +387,25 @@ console.log('\nBestandesrechnung (27.10.2026)')
     check('E1: Jahr nur mit USDT-finanzierten Käufen → Haltedauer erfüllt', k.find((x) => x.id === 'haltedauer').erfuellt === true)
 }
 
+console.log('\nTransfer mit Mengendifferenz (Gegenaudit 16.1)')
+{
+    const T = (d) => Date.parse(`2026-${d}T12:00:00Z`)
+    const paar = (raus, rein, extra = {}) => [
+        { id: 1, quelle: 'a', zeit: T('01-10'), art: 'kauf', asset: 'SOL', menge: 100, gegenAsset: 'CHF', gegenMenge: -1000, chfWert: 1000 },
+        { id: 2, quelle: 'a', zeit: T('02-10'), art: 'auszahlung', asset: 'SOL', menge: raus, transferMit: 3, chfWert: 1000, ...extra },
+        { id: 3, quelle: 'b', zeit: T('02-10') + 1000, art: 'einzahlung', asset: 'SOL', menge: rein, transferMit: 2, chfWert: 980 },
+    ]
+    const stand = (b) => { const f = fifo(b); const e = einstandJeAsset(f.lose).get('SOL'); return { menge: e?.menge ?? 0, kosten: e?.kosten ?? 0, abgaenge: f.abgaenge } }
+    const solSaldo = (b) => b.filter((x) => x.asset === 'SOL').reduce((x, y) => x + y.menge, 0)
+    const ohne = stand(paar(-100, 98))
+    check('100 → 98 ohne Gebührenzeile: 98 Stück, Einstand 980, Abgang 2 als Gebühr', nah(ohne.menge, 98) && nah(ohne.kosten, 980) && ohne.abgaenge.length === 1 && ohne.abgaenge[0].art === 'gebuehr' && nah(ohne.abgaenge[0].menge, 2), JSON.stringify(ohne))
+    check('FIFO-Menge = Bestand aus den Bewegungen', nah(ohne.menge, solSaldo(paar(-100, 98))))
+    const mit = stand(paar(-100, 98, { gebuehrAsset: 'SOL', gebuehrMenge: 2 }))
+    check('mit Gebührenzeile 2: nicht doppelt abgezogen', nah(mit.menge, 98) && mit.abgaenge.length === 1)
+    check('gleiche Menge: kein Abgang', stand(paar(-100, 100)).abgaenge.length === 0)
+    const alles = fifo([...paar(-100, 98), { id: 4, quelle: 'b', zeit: T('03-01'), art: 'verkauf', asset: 'SOL', menge: -98, gegenAsset: 'CHF', gegenMenge: 2000, chfWert: 2000 }])
+    check('nach dem Totalverkauf bleibt kein Restlos', !einstandJeAsset(alles.lose).get('SOL'))
+}
+
 console.log(`\n${bestanden} bestanden, ${fehlgeschlagen} fehlgeschlagen`)
 process.exit(fehlgeschlagen ? 1 : 0)

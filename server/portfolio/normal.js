@@ -489,7 +489,7 @@ const vertragsRang = (z) => (!z.kontrakt || istKanon(z.asset, z.kontrakt, z.kett
 
 /**
  * Paart Abgänge (`auszahlung`) mit Zugängen (`einzahlung`) an einem ANDEREN
- * Ort: gleiche txHash → sicher; sonst gleiches Asset, Eingang 0–6 h nach dem
+ * Ort: gleiche txHash, eindeutig und mengengleich → sicher; sonst gleiches Asset, Eingang 0–6 h nach dem
  * Abgang (10 min Uhrenspiel), Eingang ≤ Abgang und ≥ 97 % davon (Netzgebühr).
  * Jede Zeile wird höchstens einmal gepaart; bei mehreren Kandidaten gewinnt
  * der mit belegtem Vertrag (keiner/kanonisch), dann der zeitlich nächste.
@@ -506,15 +506,27 @@ export function ordneTransfers(zeilen) {
     const rein = zeilen.filter((z) => z.art === 'einzahlung' && Number(z.menge) > 0)
     const vergeben = new Set()
     const paare = []
-    // 1. gleiche txHash
-    const reinNachHash = new Map()
-    for (const r of rein) if (r.txHash) reinNachHash.set(`${r.txHash}|${r.asset}`, r)
+    // 1. gleiche txHash. Der Hash sagt, dass die Zeilen zusammengehören — nicht, dass alles
+    // ankam (Gegenaudit 18.3): eine BTC-Transaktion zahlt oft an zwei Empfänger. Gepaart wird
+    // nur, was eindeutig ist und zur Menge passt; `sicher` heisst höchstens 3 % Netzgebühr.
+    // Bis 20 % (kleiner Betrag, feste Gebühr) gilt das Paar als vermutet, darunter bleibt der
+    // Abgang offen und steht in der Prüfliste.
+    const nachHash = (liste) => {
+        const m = new Map()
+        for (const r of liste) if (r.txHash) { const k = `${r.txHash}|${r.asset}`; m.set(k, [...(m.get(k) || []), r]) }
+        return m
+    }
+    const reinNachHash = nachHash(rein), rausNachHash = nachHash(raus)
     for (const o of raus) {
-        const r = o.txHash && reinNachHash.get(`${o.txHash}|${o.asset}`)
-        if (r && r.ort !== o.ort && !vergeben.has(r.id) && vertragPasst(o, r)) {
-            paare.push({ raus: o.id, rein: r.id, sicher: true })
-            vergeben.add(r.id); vergeben.add(o.id)
-        }
+        if (!o.txHash) continue
+        const k = `${o.txHash}|${o.asset}`
+        const kandidaten = (reinNachHash.get(k) || []).filter((r) => r.ort !== o.ort && !vergeben.has(r.id) && vertragPasst(o, r))
+        if (kandidaten.length !== 1 || rausNachHash.get(k).length !== 1) continue
+        const r = kandidaten[0]
+        const anteil = Number(r.menge) / Math.abs(Number(o.menge))
+        if (anteil > 1.000001 || anteil < 0.8) continue
+        paare.push({ raus: o.id, rein: r.id, sicher: anteil >= 0.97 })
+        vergeben.add(r.id); vergeben.add(o.id)
     }
     // 2. Betrag + Zeitfenster
     const STUNDE = 3600e3

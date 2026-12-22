@@ -582,6 +582,10 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         openPosition: false,
     }
 
+    // Pionex lieferte keine Gebühr bzw. kein Funding: unbekannt, nicht 0 (Gegenaudit B1, O5)
+    if (pionexGeld?.gebuehrUnbekannt) tradeObj.gebuehrUnbekannt = true
+    if (isPionex && histPos.fundingUnbekannt) tradeObj.fundingUnbekannt = true
+
     // Bot- vs. Futures-Kategorie (für den Futures/Bot-Filter). Pionex-Bots
     // liefern botType; alles andere ist "futures".
     if (isPionex && histPos.botType) {
@@ -589,7 +593,6 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         tradeObj.category = 'bot'
         if (!histPos.spotGrid) tradeObj.nettoNachGebuehren = true   // Marke für server/migrationen/bot-netto.js
         if (!histPos.spotGrid && Number.isFinite(parseFloat(histPos.nettoBot))) tradeObj.nettoAusPionex = true
-        if (pionexGeld?.gebuehrUnbekannt) tradeObj.gebuehrUnbekannt = true   // Pionex lieferte keine Gebühr — nicht 0
         if (histPos.setLeverage) tradeObj.leverage = parseFloat(histPos.setLeverage)
         if (histPos.initQuoteInvestment) tradeObj.investment = parseFloat(histPos.initQuoteInvestment)
         // Coin-M: Beträge kommen in der Coin (SOL) und müssen in USDT umgeschrieben werden — wie im

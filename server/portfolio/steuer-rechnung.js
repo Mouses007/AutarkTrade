@@ -188,6 +188,8 @@ export function fifo(bewegungen, { fiat = ['CHF', 'EUR', 'USD'], von = -Infinity
         }
     }
 
+    const zeileNachId = new Map(bewegungen.map((b) => [Number(b.id), b]))
+
     // Gleiche Zeit: Zugänge vor Abgängen — Kauf und sofortiger Verkauf in derselben
     // Sekunde (Bitpanda-Tausch in zwei Zeilen) sonst „ungedeckt".
     const zuerst = (b) => (Number(b.menge) > 0 && !b.gegenAsset ? 0 : 1)
@@ -201,6 +203,18 @@ export function fifo(bewegungen, { fiat = ['CHF', 'EUR', 'USD'], von = -Infinity
         const gebuehrId = b.gebuehrAsset ? ident.id(b.gebuehrAsset) : null
         if (istTransfer(b)) {
             if (b.gebuehrAsset && Number(b.gebuehrMenge) > 0) abgang(gebuehrId, Number(b.gebuehrMenge), 0, zeit, b, 'gebuehr')
+            // Was zwischen Abgang und Eingang fehlt, ist Netzgebühr (Gegenaudit 16.1). Ohne sie
+            // blieben Stücke im FIFO, die es nicht mehr gibt, samt ihrem Einstand. Einmal je Paar,
+            // am Abgang, und nur der Rest über einer schon ausgewiesenen Gebühr.
+            const partner = m < 0 && b.transferMit ? zeileNachId.get(Number(b.transferMit)) : null
+            if (partner && Number(partner.menge) > 0) {
+                const [von] = ident.seiten(b), [nach] = ident.seiten(partner)
+                if (von && nach && von.id === nach.id) {
+                    const ausgewiesen = [b, partner].reduce((s, x) => s + (x.gebuehrAsset && ident.id(x.gebuehrAsset) === von.id ? Number(x.gebuehrMenge) || 0 : 0), 0)
+                    const rest = -m - Number(partner.menge) - ausgewiesen
+                    if (rest > Math.max(1e-12, -m * 1e-10)) abgang(von.id, rest, 0, zeit, b, 'gebuehr')
+                }
+            }
             continue
         }
         const [seiteA, seiteG] = ident.seiten(b)

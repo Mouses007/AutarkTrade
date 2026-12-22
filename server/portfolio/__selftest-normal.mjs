@@ -243,7 +243,13 @@ console.log('\nTransfers')
     const p = ordneTransfers(z)
     check('BTC: Abgang ↔ Eingang 30 min später gepaart', p.some((x) => x.raus === 1 && x.rein === 2 && !x.sicher))
     check('Zweiter Eingang 30 h später bleibt offen', !p.some((x) => x.rein === 3))
-    check('Gleiche txHash = sicher, auch ausserhalb des Zeitfensters', p.some((x) => x.raus === 4 && x.rein === 5 && x.sicher))
+    check('Gleiche txHash, 10 % weniger: gepaart, auch ausserhalb des Zeitfensters, aber nur vermutet', p.some((x) => x.raus === 4 && x.rein === 5 && !x.sicher))
+    // Gegenaudit 18.3: der Hash allein beweist die Menge nicht
+    const h = (raus, ...rein) => ordneTransfers([{ id: 1, ort: 'a', art: 'auszahlung', asset: 'BTC', menge: raus, zeit: 0, txHash: 'H' },
+        ...rein.map((menge, i) => ({ id: 2 + i, ort: `w${i}`, art: 'einzahlung', asset: 'BTC', menge, zeit: 9e12, txHash: 'H' }))])
+    check('−1.0/+0.999 gleicher Hash: sicher', h(-1, 0.999)[0]?.sicher === true)
+    check('−1.0/+0.5 gleicher Hash: kein Paar, der Abgang bleibt offen', h(-1, 0.5).length === 0)
+    check('zwei Eingänge zu einem Abgang: keine Einzelpaarung, Reihenfolge egal', h(-1, 0.01, 0.98).length === 0 && h(-1, 0.98, 0.01).length === 0)
     check('Gleicher Ort wird nicht mit sich selbst gepaart', !p.some((x) => x.raus === 6))
     check('Eingang grösser als Abgang wird nicht gepaart', !p.some((x) => x.raus === 8))
 }
