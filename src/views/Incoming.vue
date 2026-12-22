@@ -1,4 +1,5 @@
 <script setup>
+import { journalTag } from '../utils/journalTag.js'
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -815,7 +816,7 @@ async function chartBildErzeugen(pos, { auto = false } = {}) {
             broker: pos.broker || gewaehlteBoerse.value || 'bitunix',
             originalBase64: bild, annotatedBase64: '', markersOnly: 1, maState: {},
             dateUnix: Math.floor(einstiegsZeit(pos) / 1000),
-            dateUnixDay: dayjs(einstiegsZeit(pos)).utc().startOf('day').unix(),
+            dateUnixDay: journalTag(einstiegsZeit(pos)),
         })
         const feld = slot === 'entry' ? 'entryScreenshotId' : 'trendScreenshotId'
         await useUpdateIncomingPosition(pos.objectId, { [feld]: sc.objectId })
@@ -1056,7 +1057,7 @@ async function handleEntryScreenshotUpload(event, pos) {
             markersOnly: 1,
             maState: {},
             dateUnix: dayjs().unix(),
-            dateUnixDay: dayjs().utc().startOf('day').unix()
+            dateUnixDay: journalTag(Date.now())
         })
 
         await useUpdateIncomingPosition(pos.objectId, { entryScreenshotId: screenshot.objectId })
@@ -1092,7 +1093,7 @@ async function handleTrendScreenshotUpload(event, pos) {
             markersOnly: 1,
             maState: {},
             dateUnix: dayjs().unix(),
-            dateUnixDay: dayjs().utc().startOf('day').unix()
+            dateUnixDay: journalTag(Date.now())
         })
 
         await useUpdateIncomingPosition(pos.objectId, { trendScreenshotId: screenshot.objectId })
@@ -1152,7 +1153,7 @@ async function handleClosingScreenshotUpload(event, pos) {
             markersOnly: 1,
             maState: {},
             dateUnix: dayjs().unix(),
-            dateUnixDay: dayjs().utc().startOf('day').unix()
+            dateUnixDay: journalTag(Date.now())
         })
 
         await useUpdateIncomingPosition(pos.objectId, { closingScreenshotId: screenshot.objectId })

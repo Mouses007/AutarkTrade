@@ -84,15 +84,15 @@ const map = historieMap([pos, { positionId: '901', symbol: 'ETHUSDT', side: 'BUY
     const p1 = { positionId: '910', symbol: 'BTCUSDT', side: 'SELL', maxQty: '0.0204', entryPrice: '67266', closePrice: '67320', realizedPNL: '-1.67', fee: '0.5766', funding: '0', ctime: String(T + 18 * 3600000), mtime: String(T + 19 * 3600000) }
     const p2 = { positionId: '911', symbol: 'BNBUSDT', side: 'BUY', maxQty: '1.51', entryPrice: '630.2', closePrice: '628', realizedPNL: '-3.69', fee: '0.399', funding: '0', ctime: String(T - 50 * 86400000), mtime: String(T - 49 * 86400000 + 5000) }
     const alt = { positionId: '912', symbol: 'BTCUSDT', side: 'BUY', realizedPNL: '1', fee: '0.1', funding: '0', ctime: '1700000000000', mtime: '1700000100000' }
-    const da = tradeAusPosition({ ...p1, positionId: '900' }, 0)
+    const da = tradeAusPosition({ ...p1, positionId: '900' }, 0, 'UTC')
     const tage = [{ id: 7, dateUnix: String(T / 1000), trades: [da], executions: [{ ...da, trade: da.id }], blotter: [], pAndL: {} }]
     const m = historieMap([p1, p2, alt, { ...p1, positionId: '900' }])
     const f = fehlendePositionen(tage, m, Date.UTC(2026, 0, 1))
     check('fehlend: nur was ab dem Stichtag schloss und nicht im Journal steht', f.length === 2 && f[0].positionId === '911' && f[1].positionId === '910')
-    const t = tradeAusPosition(p1, 1)
+    const t = tradeAusPosition(p1, 1, 'UTC')
     check('Trade wie im Schnell-Import: ID, Tag, Richtung, Zeiten in Sekunden', t.id === `t${T / 1000}_1_910` && t.td === T / 1000 && t.side === 'SS' && t.strategy === 'short' && t.exitTime === (T + 19 * 3600000) / 1000 && t.category === 'futures')
     check('…Geldfelder nach dem Kanon', nah(t.netProceeds, -1.67) && nah(t.grossProceeds, -1.67 + 0.5766) && nah(t.commission, 0.5766) && t.netLossCount === 1 && nah(t.netLossQuantity, 0.0204))
-    const plan = trageNach(tage, f)
+    const plan = trageNach(tage, f, 'UTC')
     check('Plan: ein neuer Tag, ein bestehender', plan.length === 2 && plan[0].neu && plan[0].date === '2026-02-14' && !plan[1].neu && plan[1].zeile.id === 7)
     check('…bestehender Tag: angehängt, ID mit nächstem Index, Execution dabei', plan[1].trades.length === 2 && plan[1].trades[1].id.endsWith('_1_910') && plan[1].executions[1].trade === plan[1].trades[1].id)
     check('…Tagessummen = Σ Trades', nah(plan[1].pAndL.netProceeds, -3.34) && plan[1].pAndL.trades === 2 && plan[1].blotter.length === 1)

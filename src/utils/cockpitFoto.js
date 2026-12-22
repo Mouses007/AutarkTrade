@@ -20,6 +20,7 @@
  * reichen, um das Bild neben den importierten Trade zu legen.
  */
 
+import { journalTag } from './journalTag.js'
 import dayjs from './journal/zeit.js'
 import { dbCreate } from './db.js'
 import { tradeZeitzone } from '../stores/ui.js'
@@ -116,7 +117,7 @@ export async function speichereCockpitFoto(symbol) {
         maState: null,
         date: jetzt.format('YYYY-MM-DDTHH:mm:ss'),
         dateUnix,
-        dateUnixDay: jetzt.startOf('day').unix(),
+        dateUnixDay: journalTag(jetzt.valueOf()),
     })
     return { objectId: result.objectId, name }
 }

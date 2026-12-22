@@ -1,3 +1,4 @@
+import { journalTag, tagesDatum } from './journalTag.js'
 import { tradeInUsdt } from '../../shared/coinM.js'
 import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import axios from 'axios'
@@ -231,11 +232,11 @@ export async function useQuickApiImport(explicitBroker) {
                 blotter: blotter,
                 pAndL: pAndL,
             })
-            console.log(` -> Merged ${dayTrades.length} new trade(s) into existing day ${dayjs.unix(dateUnix).format('YYYY-MM-DD')}`)
+            console.log(` -> Merged ${dayTrades.length} new trade(s) into existing day ${tagesDatum(dateUnix)}`)
         } else {
             // Neuer Tag → Create
             await dbCreate('trades', {
-                date: dayjs.unix(dateUnix).format('YYYY-MM-DD'),
+                date: tagesDatum(dateUnix),
                 dateUnix: Number(dateUnix),
                 broker: broker,
                 executions: allDayExecutions,
@@ -244,7 +245,7 @@ export async function useQuickApiImport(explicitBroker) {
                 pAndL: pAndL,
                 openPositions: false
             })
-            console.log(' -> Saved trades for ' + dayjs.unix(dateUnix).format('YYYY-MM-DD'))
+            console.log(' -> Saved trades for ' + tagesDatum(dateUnix))
         }
         savedCount += dayTrades.length
     }
@@ -277,7 +278,7 @@ export async function useQuickApiImport(explicitBroker) {
                 const closeTime = parseInt(
                     wasImported.mtime || wasImported.uTime || wasImported.ctime || wasImported.cTime
                 )
-                const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+                const dateUnix = journalTag(closeTime)
                 const tradeId = await dbFindTradeIdByPositionId(dateUnix, wasImported.positionId)
 
                 // Link playbook/feelings/stress as note
@@ -356,7 +357,7 @@ export function createBitunixTradeObj(pos, i) {
     const fee = tradingFee
     const closeTime = parseInt(pos.mtime || pos.ctime)
     const openTime = parseInt(pos.ctime)
-    const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+    const dateUnix = journalTag(closeTime)
 
     // Bitunix API: Pending uses 'BUY'/'SELL', History uses 'LONG'/'SHORT' — accept both
     const side = (pos.side === 'LONG' || pos.side === 'BUY') ? 'B' : 'SS'
@@ -401,7 +402,7 @@ export function createBitgetTradeObj(pos, i) {
     const fee = tradingFee
     const closeTime = parseInt(pos.utime || pos.uTime || pos.ctime || pos.cTime)
     const openTime = parseInt(pos.ctime || pos.cTime)
-    const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+    const dateUnix = journalTag(closeTime)
 
     // Bitget holdSide: 'long' or 'short'
     const holdSide = (pos.holdSide || '').toLowerCase()
@@ -454,7 +455,7 @@ function createPionexTradeObj(pos, i) {
 
     const closeTime = parseInt(pos.closeTime ?? pos.updateTime ?? pos.uTime ?? Date.now())
     const openTime = parseInt(pos.createTime ?? pos.openTime ?? pos.cTime ?? closeTime)
-    const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+    const dateUnix = journalTag(closeTime)
 
     // Grid-Bots sind nicht gerichtet → Richtung aus Open/Close-Preis ableiten
     // (Long, wenn der Bot von steigenden Kursen profitiert hätte). Reguläre
@@ -629,7 +630,7 @@ export async function saveManualTrade(tradeObj) {
         await dbUpdateRecord('trades', existingRecord.objectId, { executions: allExec, trades: allTrades, blotter, pAndL })
     } else {
         await dbCreate('trades', {
-            date: dayjs.unix(dateUnix).format('YYYY-MM-DD'),
+            date: tagesDatum(dateUnix),
             dateUnix, broker, executions: allExec, trades: allTrades, blotter, pAndL, openPositions: false
         })
     }

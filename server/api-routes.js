@@ -358,6 +358,10 @@ export function registriereApiRouten(app) {
 
             updateData.updatedAt = knex.fn.now()
             await knex('settings').where('id', 1).update(updateData)
+            // Andere Zeitzone → andere Tagesgrenzen: den Bestand gleich mitziehen (Entscheid E2)
+            if (updateData.timeZone !== undefined) {
+                try { await (await import('./migrationen/journal-tag.js')).stelleJournalTageUm(knex) } catch (e) { console.error('Journal-Tage nach Zeitzonenwechsel nicht umgestellt (nächster Start versucht es wieder):', e.message) }
+            }
             // Aktien-Modus umgeschaltet: der Aktien-Kontext merkt den Schalter 30 s — sofort neu lesen (FUN-K-002).
             if (updateData.modusAktienAn !== undefined) (await import('./aktien/kontext.js')).vergissModus()
             // Eben eingeschaltet: den Titel-Stamm gleich holen (im Hintergrund), nicht erst beim nächsten Takt in bis zu 30 Minuten.

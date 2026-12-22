@@ -28,6 +28,7 @@
  * `positionList`. Der Server muss dafür nicht laufen; besser ist, er steht.
  */
 import fs from 'node:fs'
+import { zeitzoneAus } from '../shared/zeitzone.js'
 import { historieMap, korrigiereTag, fehlendePositionen, trageNach } from '../server/bitunix-altbestand.js'
 
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : null }
@@ -115,7 +116,7 @@ if (schalter('nachtragen')) {
     if (!Number.isFinite(abMs)) { console.error('--ab=JJJJ-MM-TT fehlt'); process.exit(2) }
     const geparst = zeilen.map((r) => ({ id: r.id, date: r.date, dateUnix: r.dateUnix, trades: json(r.trades), executions: json(r.executions), blotter: json(r.blotter), pAndL: json(r.pAndL) }))
     const fehlend = fehlendePositionen(geparst, map, abMs)
-    const plan = trageNach(geparst, fehlend)
+    const plan = trageNach(geparst, fehlend, zeitzoneAus(knex ? (await knex('settings').where('id', 1).first('timeZone'))?.timeZone : arg('zone')))
     console.log(`Ziel: ${ziel}  (${schreiben ? 'SCHREIBEN' : 'Probelauf, nichts wird geschrieben'})`)
     console.log(`Fehlend seit ${arg('ab')}: ${fehlend.length} Position(en), Netto zusammen ${fehlend.reduce((s, p) => s + Number(p.realizedPNL), 0).toFixed(4)} USDT`)
     for (const tag of plan) {

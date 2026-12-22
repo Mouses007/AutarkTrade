@@ -5,6 +5,7 @@
  * Modulzustand: Symbolliste mit Zeitfenster für `holeImportKerzen`, die Kerzenliste
  * und die MFE-Preisliste. Letztere wird bewusst NIE geleert (Altfehler §7.5).
  */
+import { tagesDatum } from '../journalTag.js'
 import axios from 'axios'
 import dayjs from './zeit.js'
 import { dbFind, dbCreate } from '../db.js'
@@ -245,7 +246,7 @@ export async function speichereImport(_param99, _param0) {
     const fehler = []
     let gespeichert = 0
     for (const k of tage) {
-        const datum = dayjs.unix(Number(k)).format('YYYY-MM-DD')
+        const datum = tagesDatum(k)
         // Altfehler §7.8: ohne Tagesliste wird openPositions true.
         const offen = trades[k] ? trades[k].some(t => t.openPosition == true) : true
         try {

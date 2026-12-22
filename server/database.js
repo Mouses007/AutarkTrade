@@ -21,6 +21,7 @@ import { migriereBots } from './migrationen/bots.js'
 import { migriereAktien } from './migrationen/aktien.js'
 import { migriereZweifaktor } from './migrationen/zweifaktor.js'
 import { migriereTradePopups } from './migrationen/trade-popups.js'
+import { migriereJournalTage } from './migrationen/journal-tag.js'
 import { migriereKiModelle } from './migrationen/ki-modelle-2026-12.js'
 import { migriereKiAufgaben, migriereProfil, migriereKartenName, migriereLiveFelder } from './migrationen/einstellungen-ordnung.js'
 
@@ -261,7 +262,10 @@ async function fixPostgresSequences(knex) {
 // v36: `instrumente.suchName` — Firmenname in Suchform (klein, ohne Akzente), damit die
 // Namenssuche im Stamm auf SQLite und PostgreSQL dasselbe findet (Audit DB-D-003). Additiv;
 // ein älterer Codestand füllt die Spalte nicht, der nächste Start oder Abgleich holt es nach.
-const SCHEMA_VERSION = 36
+// v37: Journal-Tage (`trades.dateUnix`, `td`, Tagesstempel von Notizen, Tags, Bildern …) sind die
+// Mitternacht von `settings.timeZone` statt UTC (`migrationen/journal-tag.js`). Ein älterer Codestand
+// legt neue Trades wieder unter UTC-Tagen ab; der nächste Start mit diesem Stand stellt sie um.
+const SCHEMA_VERSION = 37
 
 async function runMigrations(knex, client) {
     const isPg = client === 'pg'
@@ -3773,6 +3777,9 @@ async function runMigrations(knex, client) {
     await migriereTradePopups(knex, addColumnIfNotExists)
     // Abgekündigte KI-Modelle (Kimi K2, Fable 5.1, 4o-mini-transcribe) in gespeicherten Wahlen ersetzen.
     await migriereKiModelle(knex)
+    // Journal-Tag = Mitternacht der eingestellten Zeitzone statt UTC (Entscheid E2, v37). Nach allen
+    // Umrechnungen der Trades (Coin-M, Bot-Netto), damit die Tagessummen aus den endgültigen Beträgen entstehen.
+    await migriereJournalTage(knex, addColumnIfNotExists)
 
     /*
      * Quellen-Frage beim ersten Start (Rechtsaudit 10/2026, B-2, Variante B).

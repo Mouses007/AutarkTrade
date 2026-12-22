@@ -8,6 +8,7 @@
  * import), Blotter/P&L und das Speichern aus `utils/journal/`. Hier leben nur
  * Eingabe, Prüfung und Ablauf.
  */
+import { journalTag, tagesStempel, tagesDatum } from '../utils/journalTag.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -106,10 +107,10 @@ function leseZahl(wert, feldKey, fehler) {
     return z
 }
 
-/** Datum JJJJ-MM-TT als UTC-Tagesbeginn, oder null wenn ungültig. */
-function utcTag(text) {
+/** Datum JJJJ-MM-TT als Beginn des Journal-Tags, oder null wenn ungültig. */
+function journalDatum(text) {
     const d = dayjs.utc(String(text || ''), 'YYYY-MM-DD', true)
-    return d.isValid() ? d.startOf('day') : null
+    return d.isValid() ? dayjs.unix(tagesStempel(d.format('YYYY-MM-DD'))) : null
 }
 
 async function speichereManuell() {
@@ -140,13 +141,13 @@ async function speichereManuell() {
     if (exitPrice !== null && exitPrice < 0) fehler.push(t('addTrades.manualPricePositive'))
     if (leverage !== null && leverage <= 0) fehler.push(t('addTrades.manualLeveragePositive'))
 
-    const ausstieg = utcTag(form.date)
+    const ausstieg = journalDatum(form.date)
     if (!ausstieg) fehler.push(t('addTrades.manualDateInvalid'))
-    else if (ausstieg.valueOf() > dayjs.utc().startOf('day').valueOf()) fehler.push(t('addTrades.manualDateFuture'))
+    else if (ausstieg.unix() > journalTag(Date.now())) fehler.push(t('addTrades.manualDateFuture'))
 
     let einstieg = null
     if (String(form.entryDate || '').trim() !== '') {
-        einstieg = utcTag(form.entryDate)
+        einstieg = journalDatum(form.entryDate)
         if (!einstieg) fehler.push(t('addTrades.manualEntryDateInvalid'))
         else if (ausstieg && einstieg.valueOf() > ausstieg.valueOf()) fehler.push(t('addTrades.manualEntryAfterExit'))
     }
@@ -265,8 +266,8 @@ async function importiereApi() {
     importFehler.value = ''
     importErgebnis.value = ''
     try {
-        const startTime = dayjs.utc(startDatum.value).startOf('day').valueOf()
-        const endTime = dayjs.utc(endDatum.value).endOf('day').valueOf()
+        const startTime = tagesStempel(startDatum.value) * 1000
+        const endTime = tagesStempel(dayjs.utc(endDatum.value).add(1, 'day').format('YYYY-MM-DD')) * 1000 - 1
         const positionen = await holePositionen(startTime, endTime)
         if (!positionen.length) {
             importFehler.value = t('addTrades.noPositionsFound')
@@ -296,7 +297,7 @@ async function importiereApi() {
          * positionsgenaue Abgleich des Schnellimports wäre ein eigener Auftrag).
          */
         for (const td of Object.keys(jeTag)) {
-            const datum = dayjs.unix(Number(td)).utc().format('YYYY-MM-DD')
+            const datum = tagesDatum(td)
             if (vorhandeneTradeTage.includes(datum)) {
                 vorhandeneImporte.push(Number(td))
                 delete jeTag[td]

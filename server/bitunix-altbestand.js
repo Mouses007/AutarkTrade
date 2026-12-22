@@ -24,6 +24,8 @@
 import { bitunixBetraege } from './bitunix-konten.js'
 import { istGewinn } from '../shared/gewinn.js'
 import { tagesSummen } from '../shared/coinM.js'
+import { journalTagVon, tagIn } from '../shared/journalTag.js'
+import { ZEITZONE_VORGABE } from '../shared/zeitzone.js'
 
 const GELD_TOLERANZ = 1e-6
 const zahl = (x) => { const n = Number(x); return Number.isFinite(n) ? n : null }
@@ -121,7 +123,7 @@ function summenGleich(alt, neu) {
  * neu summiert, damit nach der Korrektur kein alter Wert stehen bleibt.
  * Höchstwerte (`high…`) sind keine Summen und fallen weg.
  */
-function weitereSummen(alt, trades) {
+export function weitereSummen(alt, trades) {
     const aus = {}
     if (!alt || typeof alt !== 'object' || Array.isArray(alt)) return aus
     for (const [k, v] of Object.entries(alt)) {
@@ -170,10 +172,10 @@ export function korrigiereTag(zeile, map) {
 }
 
 /** Trade in der Form des Schnell-Imports; `index` = Platz im Tag (Teil der ID). */
-export function tradeAusPosition(p, index) {
+export function tradeAusPosition(p, index, zone = ZEITZONE_VORGABE) {
     const { netto, brutto, tradingFee, fundingFee } = bitunixBetraege(p)
     const schluss = parseInt(p.mtime || p.ctime)
-    const td = Math.floor(schluss / 86400000) * 86400
+    const td = journalTagVon(schluss, zone)
     const side = (p.side === 'LONG' || p.side === 'BUY') ? 'B' : 'SS'
     const menge = parseFloat(p.maxQty || 1)
     const t = {
@@ -202,10 +204,10 @@ export function fehlendePositionen(tage, map, abMs) {
  * `tage`: [{dateUnix, trades, executions, blotter, pAndL, …}] geparst.
  * @returns {Array<{dateUnix, date, neu: boolean, zeile: object|null, trades, executions, blotter, pAndL, dazu: Array}>}
  */
-export function trageNach(tage, positionen) {
+export function trageNach(tage, positionen, zone = ZEITZONE_VORGABE) {
     const jeTag = new Map()
     for (const p of positionen) {
-        const td = Math.floor(parseInt(p.mtime || p.ctime) / 86400000) * 86400
+        const td = journalTagVon(parseInt(p.mtime || p.ctime), zone)
         if (!jeTag.has(td)) jeTag.set(td, [])
         jeTag.get(td).push(p)
     }
@@ -216,12 +218,12 @@ export function trageNach(tage, positionen) {
         const executions = zeile && Array.isArray(zeile.executions) ? [...zeile.executions] : []
         const dazu = []
         for (const p of liste) {
-            const t = tradeAusPosition(p, trades.length)
+            const t = tradeAusPosition(p, trades.length, zone)
             trades.push(t); executions.push({ ...t, trade: t.id }); dazu.push(t)
         }
         const summen = trades.every(summierbar) ? tagesSummen(trades) : null
         aus.push({
-            dateUnix: td, date: new Date(td * 1000).toISOString().slice(0, 10), neu: !zeile, zeile, trades, executions, dazu,
+            dateUnix: td, date: tagIn(td * 1000, zone), neu: !zeile, zeile, trades, executions, dazu,
             blotter: summen ? summen.blotter : zeile?.blotter,
             pAndL: summen ? { ...weitereSummen(zeile?.pAndL, trades), ...summen.pAndL } : zeile?.pAndL,
             summenAusgelassen: !summen,

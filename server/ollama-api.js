@@ -17,6 +17,7 @@ import {
 import { anbieterBereiche, nachrichtenAnbieter } from './ki-funktionen.js'
 import { merkeVerbrauch, verbrauchJeFunktion } from './ai-usage.js'
 import { PREISE, BILD_PREISE } from './ai-preise.js'
+import { zeitzoneAus } from '../shared/zeitzone.js'
 
 const DEFAULT_OLLAMA_URL = 'http://localhost:11434'
 
@@ -393,7 +394,7 @@ export function setupOllamaRoutes(app) {
                 reportData.screenshots = screenshots // Für Prompt-Hinweis
             }
 
-            const prompt = buildPrompt(reportData, customPrompt)
+            const prompt = buildPrompt(reportData, customPrompt, await journalZone())
             let report = ''
             let tokenUsage = null
 
@@ -481,7 +482,7 @@ export function setupOllamaRoutes(app) {
                 return res.json({ report: 'Keine Trades im gewählten Zeitraum gefunden.' })
             }
 
-            const prompt = buildPrompt(reportData)
+            const prompt = buildPrompt(reportData, '', await journalZone())
             const ollamaModel = model || 'llama3.2:latest'
             const result = await generateOllama(prompt, ollamaModel, 0.7, 1500, await getOllamaUrl())
             res.json({ report: result.text, model: ollamaModel, data: reportData, kiGeneriert: true })
@@ -2358,13 +2359,16 @@ async function collectReportData(knex, startDate, endDate, broker) {
     }
 }
 
-function buildPrompt(data, customPrompt = '') {
-    const startDt = new Date(data.startDate * 1000)
-    const endDt = new Date(data.endDate * 1000)
-    const zeitraum = `${startDt.toLocaleDateString('de-DE')} – ${endDt.toLocaleDateString('de-DE')}`
+/** Zeitzone des Journals (`settings.timeZone`). */
+const journalZone = async () => zeitzoneAus((await getKnex()('settings').where('id', 1).first('timeZone'))?.timeZone)
 
-    const bestDayDt = data.bestDay.dateUnix ? new Date(data.bestDay.dateUnix * 1000).toLocaleDateString('de-DE') : 'N/A'
-    const worstDayDt = data.worstDay.dateUnix ? new Date(data.worstDay.dateUnix * 1000).toLocaleDateString('de-DE') : 'N/A'
+function buildPrompt(data, customPrompt, zone) {
+    const datum = (sek) => new Date(sek * 1000).toLocaleDateString('de-DE', { timeZone: zone })
+    // In der Zeitzone des Journals: der Container läuft auf UTC, der Tag begänne dort am Vortag
+    const zeitraum = `${datum(data.startDate)} – ${datum(data.endDate)}`
+
+    const bestDayDt = data.bestDay.dateUnix ? datum(data.bestDay.dateUnix) : 'N/A'
+    const worstDayDt = data.worstDay.dateUnix ? datum(data.worstDay.dateUnix) : 'N/A'
 
     const tagLines = Object.entries(data.tagUsage)
         .sort((a, b) => b[1] - a[1])

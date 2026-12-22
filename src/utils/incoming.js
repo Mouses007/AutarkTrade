@@ -1,3 +1,4 @@
+import { journalTag, tagesDatum } from './journalTag.js'
 import axios from 'axios'
 import { pionexGeldfelder } from '../../shared/pionexGeld.js'
 import dayjs from './journal/zeit.js'
@@ -357,8 +358,8 @@ async function fetchRecentlyClosed(broker) {
             const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.utime || histPos.ctime || histPos.cTime)
             const openTime = parseInt(histPos.ctime || histPos.cTime || closeTime)
             const kandidatenTage = [...new Set([
-                dayjs(closeTime).utc().startOf('day').unix(),
-                dayjs(openTime).utc().startOf('day').unix(),
+                journalTag(closeTime),
+                journalTag(openTime),
             ])]
 
             let schonImJournal = false
@@ -510,7 +511,7 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
     // Bitunix: mtime/ctime; Bitget: uTime/cTime; Pionex-Futures: updateTime/createTime; Bot: closeTime/createTime
     const closeTime = parseInt(histPos.mtime || histPos.uTime || histPos.utime || histPos.updateTime || histPos.closeTime || histPos.ctime || histPos.cTime || 0)
     const openTime = parseInt(histPos.ctime || histPos.cTime || histPos.createTime || histPos.openTime || closeTime)
-    const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+    const dateUnix = journalTag(closeTime)
 
     // Bitunix: side LONG/SHORT/BUY/SELL; Bitget: holdSide; Pionex-Futures: positionSide.
     // Grid-Bots sind richtungslos → aus Open/Close-Preis ableiten.
@@ -695,7 +696,7 @@ async function createTradeFromClosedPosition(histPos, incoming, skipMetadata = f
         }
 
         await dbCreate('trades', {
-            date: dayjs.unix(dateUnix).format('YYYY-MM-DD'),
+            date: tagesDatum(dateUnix),
             dateUnix: Number(dateUnix),
             broker: broker,
             executions: [execution],
@@ -987,7 +988,7 @@ export async function useTransferClosingMetadata(incoming, histPos, {
         console.error(' -> useTransferClosingMetadata: Kein gültiger Zeitstempel in histPos', histPos)
         throw new Error('Kein gültiger Zeitstempel für die geschlossene Position')
     }
-    const dateUnix = dayjs(closeTime).utc().startOf('day').unix()
+    const dateUnix = journalTag(closeTime)
     const tradeId = await dbFindTradeIdByPositionId(dateUnix, histPos.positionId)
 
     // Build combined note HTML for backwards compatibility

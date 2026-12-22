@@ -17,6 +17,14 @@ function kurzSymbol(symbol) {
     return String(symbol || '').replace('/USDT', '').replace('USDT', '')
 }
 
+/**
+ * Reihenfolge der Kapitalkurve: wann das Geld wirklich kam (Gegenaudit B5). Nach dem Einstieg
+ * sortiert lief ein Gewinner, der zuletzt schloss, in der Mitte — der Rückgang war zu klein.
+ * Ohne Schlusszeit (alter Import) zählt der Tag.
+ */
+export const nachSchluss = (a, b) => ((a.exitTime || a.td || 0) - (b.exitTime || b.td || 0))
+    || ((a.entryTime || 0) - (b.entryTime || 0)) || String(a.id ?? '').localeCompare(String(b.id ?? ''))
+
 export function usePerfChart(id) {
     sichereGroessenanpassung()
     const knoten = element(id)
@@ -25,7 +33,7 @@ export function usePerfChart(id) {
     if (!gefilterteTradesFlach.length) return Promise.resolve()
 
     const f = fall()
-    const trades = [...gefilterteTradesFlach].sort((a, b) => (a.td - b.td) || ((a.entryTime || 0) - (b.entryTime || 0)))
+    const trades = [...gefilterteTradesFlach].sort(nachSchluss)
     const p = palette()
     const kategorien = [], balken = [], equity = [], hoch = [], abstand = [], echt = []
     let kum = 0

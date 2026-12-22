@@ -209,7 +209,7 @@ export function findeBild(e, feld, bilder) {
     if (r5) return treffer(r5, 5)
     const ziffern = id.match(/^t?(\d+)/)?.[1]
     if (ziffern) {
-        const r6 = kandidaten.find(b => (name(b).startsWith(`${ziffern}_`) || String(b.dateUnixDay) === ziffern)
+        const r6 = kandidaten.find(b => (name(b).startsWith(`${ziffern}_`) || String(b.dateUnixDay) === ziffern || Number(b.dateUnixDay) === Number(e.dateUnix))
             && !name(b).includes('_trend'))
         if (r6) return treffer(r6, 6)
     }

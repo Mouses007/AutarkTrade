@@ -626,6 +626,15 @@ export function setupBackupRoutes(app) {
             // — bis dahin galten sonst die alten Seitenfelder des Backups.
             await migriereKiAufgaben(knex)
 
+            // Ein Backup von vor v37 trägt UTC-Tage; eines mit anderer Zeitzone deren Tage.
+            if (tables.trades || tables.settings) {
+                try {
+                    await (await import('./migrationen/journal-tag.js')).stelleJournalTageUm(knex)
+                } catch (e) {
+                    console.warn('Backup import: Journal-Tage nicht umgestellt (läuft beim nächsten Start):', e.message)
+                }
+            }
+
             // Gate und Generation aus der (unveränderten) Zeile 1 neu laden.
             await loadAuthConfig()
             // Der Import kann `modusAktienAn` geändert haben — der gemerkte Schalter gilt sofort neu (FUN-K-002).
