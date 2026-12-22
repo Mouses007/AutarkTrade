@@ -5,7 +5,7 @@
  * (in der Praxis die ntfy-App), bekommt von ihm eine Adresse und einen
  * Web-Push-Schlüssel und trägt beides hier ein:
  *
- *   POST   /api/esp32/push   { endpoint, p256dh, auth, geraet }   (X-ESP32-Key)
+ *   POST   /api/esp32/push   { endpoint, p256dh, auth, geraet, arten }   (X-ESP32-Key)
  *   DELETE /api/esp32/push   { endpoint }
  *
  * Jede Auslösung geht dann sofort verschlüsselt (webpush.js) an alle
@@ -25,12 +25,22 @@ import net from 'net'
 import { Agent } from 'undici'
 import { getKnex } from './database.js'
 import { verschluessle, vonB64url } from './webpush.js'
-import { ausloesungenAus } from './esp32-alarme.js'
+import { ausloesungenAus, ARTEN } from './esp32-alarme.js'
 import { logWarn } from './logger.js'
 import { v6Gruppen } from './net-guard.js'
 import { versandGesperrt, versandSperrFehler } from './testbetrieb.js'
 
 export const MAX_GERAETE = 5
+/** Was die App bis 4.2.0-30 versteht — sie meldet ihre Arten nicht und verwirft jede andere still. */
+const ALTE_ARTEN = ['preis', 'linie', 'zone', 'momentum']
+
+/**
+ * Nimmt dieses Gerät die Alarmart an? Gegenaudit 23a: LSOB- und Indikator-Alarme gingen
+ * auch an Handys, die sie verwerfen, und standen im Verlauf als zugestellt.
+ */
+export function geraetNimmt(g, art) {
+    return (Array.isArray(g?.arten) ? g.arten : ALTE_ARTEN).includes(art)
+}
 const ZEITLIMIT_MS = 10_000
 
 /*
@@ -119,7 +129,8 @@ export function pruefeGeraet(roh) {
     if (pk.length !== 65 || pk[0] !== 0x04) return { fehler: 'p256dh ungültig' }
     if (vonB64url(auth).length < 16) return { fehler: 'auth ungültig' }
     const geraet = String(roh?.geraet || '').replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 60)
-    return { daten: { endpoint, p256dh, auth, geraet } }
+    const arten = Array.isArray(roh?.arten) ? ARTEN.filter((a) => roh.arten.includes(a)) : null
+    return { daten: { endpoint, p256dh, auth, geraet, ...(arten ? { arten } : {}) } }
 }
 
 /**
@@ -209,6 +220,7 @@ export async function sendeAnGeraete(alarmZeile, eintrag, { laden = ladeGeraete 
     const weg = []
     await Promise.all(geraete.map(async (g, i) => {
         const name = g.geraet || `geraet${i + 1}`
+        if (!geraetNimmt(g, nachricht.art)) { ergebnis[name] = 'Art nicht gewählt'; return }
         try {
             const rumpf = verschluessle(klartext, g)
             // Vor dem Senden noch einmal prüfen: alte Einträge stammen aus der

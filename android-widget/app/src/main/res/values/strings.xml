@@ -41,6 +41,8 @@
     <!-- Widget -->
     <string name="w_loading">Lade…</string>
     <string name="w_no_positions">Keine offenen Positionen</string>
+    <string name="w_unbekannt">Bestand unbekannt — keine Antwort von %1$s</string>
+    <string name="w_ausfall">Keine Antwort von %1$s</string>
     <string name="w_futures">Futures</string>
     <string name="w_bots">Bots</string>
     <string name="w_updated">Aktualisiert %1$s</string>
@@ -56,13 +58,15 @@
     <string name="cfg_karte_verbindung">Verbindung</string>
     <string name="cfg_karte_widget">Widget</string>
     <string name="cfg_karte_alarme">Chart-Alarme</string>
-    <string name="cfg_alarme_info">Preis-, Linien-, Zonen- und Momentum-Alarme des Chart-Arbeitsplatzes als Benachrichtigung. Die App fragt den Server im gewählten Takt ab — ohne Google-Dienste. Tippen auf eine Meldung öffnet den Chart.</string>
+    <string name="cfg_alarme_info">Preis-, Linien-, Zonen-, Momentum-, LSOB- und Indikator-Alarme des Chart-Arbeitsplatzes als Benachrichtigung. Die App fragt den Server im gewählten Takt ab — ohne Google-Dienste. Tippen auf eine Meldung öffnet den Chart.</string>
     <string name="cfg_takt">Abfragetakt</string>
     <string name="cfg_arten">Welche Alarme</string>
     <string name="art_preis">Preisalarme</string>
     <string name="art_linie">Linienalarme (Horizontale, Trendlinie, Kanal)</string>
     <string name="art_zone">Zonenalarme</string>
     <string name="art_momentum">Momentum-Alarme (Watchlists × Zeiteinheiten)</string>
+    <string name="art_lsob">LSOB-Alarme (Boxen und Retests)</string>
+    <string name="art_indikator">Indikator-Alarme</string>
     <string name="cfg_hinweis_genau">Verzögerung: bei eingeschaltetem Bildschirm höchstens %1$d min. Liegt das Gerät still mit Bildschirm aus (Doze), lässt Android den Abruf nur etwa alle 9–15 min zu — so lange kann ein Alarm dann warten. Für Meldungen in Sekunden: den ntfy-Kanal in AutarkTrade nutzen.</string>
     <string name="cfg_hinweis_ungenau">Verzögerung: bei eingeschaltetem Bildschirm %1$d bis etwa %2$d min — ohne genaue Wecker darf Android jeden Abruf um bis zu drei Viertel des Takts verschieben. Liegt das Gerät still mit Bildschirm aus (Doze), lässt Android den Abruf nur etwa alle 9–15 min zu. Für Meldungen in Sekunden: den ntfy-Kanal in AutarkTrade nutzen.</string>
     <string name="cfg_sofort_titel">Sofort-Zustellung</string>

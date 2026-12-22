@@ -106,6 +106,7 @@ class WidgetConfigActivity : AppCompatActivity() {
         artBoxen = mapOf(
             "preis" to findViewById(R.id.art_preis), "linie" to findViewById(R.id.art_linie),
             "zone" to findViewById(R.id.art_zone), "momentum" to findViewById(R.id.art_momentum),
+            "lsob" to findViewById(R.id.art_lsob), "indikator" to findViewById(R.id.art_indikator),
         )
 
         setupSpinner(filterSpin, filterNames)

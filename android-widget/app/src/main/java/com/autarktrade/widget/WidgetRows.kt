@@ -44,6 +44,11 @@ object WidgetRows {
                     builder.addItem(id++, header(ctx, brokerLabel(broker), signed(total, 2) + " USDT", broker, widgetId))
                     list.forEach { builder.addItem(id++, renderFuture(ctx, it, broker, widgetId)) }
                 }
+            // Börse ohne Antwort: der Bestand ist unvollständig oder alt (Gegenaudit G1).
+            // Ohne jede Zeile übernimmt das der Leertext im Provider.
+            if (data.ausfall.isNotBlank() && (data.positions.isNotEmpty() || data.bots.isNotEmpty())) {
+                builder.addItem(id++, header(ctx, ctx.getString(R.string.w_ausfall, data.ausfall), "", data.primaryBroker, widgetId))
+            }
             // Bots (Pionex) als eigene Sektion darunter.
             if (data.bots.isNotEmpty()) {
                 builder.addItem(id++, header(ctx,

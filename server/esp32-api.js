@@ -40,6 +40,7 @@ import { getRunningBotPositions } from './pionex-api.js'
 import { ausCache } from './marktradar-api.js'
 import { ausloesungenAus, leseArten } from './esp32-alarme.js'
 import { KURS_SPANNEN, kursSymbol, kursSpanne, kursN, kursAntwort } from './esp32-kurs.js'
+import { erstelleQuellen, ausfallText, hauptBoerse } from './esp32-quellen.js'
 import { aktienTitelFuer, aktienSymbole, aktienFelder, boerseZuAntwort, boersenZustand } from './esp32-aktien.js'
 import * as marktdaten from './marktdaten/index.js'
 import { pruefeGeraet, mitGeraet, ohneGeraet, ladeGeraete, speichereGeraete, geraeteUebersicht, geraeteId, MAX_GERAETE } from './esp32-push.js'
@@ -132,6 +133,7 @@ export function erstelleBremse({ max = ESP32_FEHLER_MAX, globalMax = ESP32_FEHLE
 }
 
 const bremse = erstelleBremse()
+const geraeteQuellen = erstelleQuellen()
 
 /** Nur für den Selbsttest. */
 export function _esp32BremseLeeren() { bremse.leeren() }
@@ -188,10 +190,7 @@ export function setupEsp32Routes(app) {
             // Per-broker start balances from settings.balances; primary = default
             let balances = {}
             try { balances = typeof settings?.balances === 'string' ? JSON.parse(settings.balances) : (settings?.balances || {}) } catch {}
-            let startBalance = parseFloat(settings?.startBalance || 0)
-            let primaryBroker = 'bitunix'
-            if (balances.bitunix?.start) { startBalance = balances.bitunix.start; primaryBroker = 'bitunix' }
-            else if (balances.bitget?.start) { startBalance = balances.bitget.start; primaryBroker = 'bitget' }
+            const startBalance = parseFloat(settings?.startBalance || 0)
 
             const todayStart = dayjs().tz(tz).startOf('day').unix()
             const todayEnd   = dayjs().tz(tz).endOf('day').unix()
@@ -280,14 +279,17 @@ export function setupEsp32Routes(app) {
 
             // Pro Broker rechnen (nur die mit Trades oder Startsaldo aufnehmen)
             const brokers = {}
+            const anzahl = {}
             for (const b of ['bitunix', 'bitget', 'pionex']) {
                 const startB = parseFloat(balances[b]?.start || 0)
                 const rows = await knex('trades').where('broker', b).select('dateUnix', 'pAndL', 'trades')
+                anzahl[b] = rows.length
                 if (rows.length === 0 && !(startB > 0)) continue
                 brokers[b] = statsForTrades(rows, startB)
             }
 
-            // Top-Level-KPIs = Primär-Broker (Backward-Compat für ältere Clients)
+            // Top-Level-KPIs = Primär-Broker (die ESP32-Anzeigen lesen nur diese)
+            const primaryBroker = hauptBoerse(balances, anzahl)
             const primaryStats = brokers[primaryBroker] || statsForTrades([], startBalance)
             const { balance, balancePerf, todayPnL, todayTrades: todayTradeCount, todayWins, todayLosses,
                     totalPnL, winRate, rrr, volume30d, volumeTotal } = primaryStats
@@ -301,60 +303,57 @@ export function setupEsp32Routes(app) {
 
             // Offene Futures-Positionen ALLER konfigurierten Broker — je mit broker-Tag,
             // damit Clients (Widget/Desklet) nach Börse gruppieren können. Pro Broker
-            // eigenes try/catch, damit ein Ausfall die anderen nicht blockiert.
-            let openPositions = []
-            // --- Bitunix ---
-            try {
+            // eigener Zustand (`esp32-quellen.js`): ein Ausfall blockiert die anderen nicht
+            // und sieht nicht mehr aus wie ein leeres Konto (Gegenaudit G1).
+            const bx = await geraeteQuellen.hole('bitunix', async () => {
                 const c = await knex('bitunix_config').where('id', 1).first()
-                if (c?.apiKey && c?.secretKey) {
+                if (!c?.apiKey || !c?.secretKey) return null
+                return { konto: c.apiKey, laden: async () => {
                     const result = await getPendingPositions(decrypt(c.apiKey), decrypt(c.secretKey), {})
-                    if (result.code === 0) {
-                        const raw = Array.isArray(result.data) ? result.data : (result.data?.positionList || [])
-                        for (const p of raw) openPositions.push({
-                            broker:        'bitunix',
-                            symbol:        p.symbol || '',
-                            side:          p.side   || '',
-                            leverage:      parseFloat(p.leverage     || 0),
-                            entryPrice:    parseFloat(p.entryPrice   ?? p.avgOpenPrice ?? p.avg_open_price ?? 0),
-                            markPrice:     parseFloat(p.markPrice    ?? p.mark_price ?? 0),
-                            qty:           parseFloat(p.qty ?? p.maxQty ?? 0),
-                            unrealizedPNL: parseFloat(p.unrealizedPNL ?? p.unrealized_pnl ?? 0),
-                            realizedPNL:   parseFloat(p.realizedPNL  ?? p.realized_pnl ?? 0)
-                        })
-                    }
-                }
-            } catch (e) { console.warn('ESP32 bitunix positions:', e.message) }
-            // --- Bitget ---
-            try {
+                    if (result?.code !== 0) throw new Error(`Bitunix: ${result?.msg || result?.code || 'keine Antwort'}`)
+                    const raw = Array.isArray(result.data) ? result.data : (result.data?.positionList || [])
+                    return raw.map((p) => ({
+                        broker:        'bitunix',
+                        symbol:        p.symbol || '',
+                        side:          p.side   || '',
+                        leverage:      parseFloat(p.leverage     || 0),
+                        entryPrice:    parseFloat(p.entryPrice   ?? p.avgOpenPrice ?? p.avg_open_price ?? 0),
+                        markPrice:     parseFloat(p.markPrice    ?? p.mark_price ?? 0),
+                        qty:           parseFloat(p.qty ?? p.maxQty ?? 0),
+                        unrealizedPNL: parseFloat(p.unrealizedPNL ?? p.unrealized_pnl ?? 0),
+                        realizedPNL:   parseFloat(p.realizedPNL  ?? p.realized_pnl ?? 0)
+                    }))
+                } }
+            })
+            const bg = await geraeteQuellen.hole('bitget', async () => {
                 const c = await knex('bitget_config').where('id', 1).first()
-                if (c?.apiKey && c?.secretKey && c?.passphrase) {
+                if (!c?.apiKey || !c?.secretKey || !c?.passphrase) return null
+                return { konto: c.apiKey, laden: async () => {
                     const result = await getBitgetCurrentPositions(decrypt(c.apiKey), decrypt(c.secretKey), decrypt(c.passphrase), {})
-                    if (String(result.code) === '00000') {
-                        const raw = Array.isArray(result.data) ? result.data : []
-                        for (const p of raw) {
-                            if (parseFloat(p.total ?? p.available ?? 0) <= 0) continue
-                            openPositions.push({
-                                broker:        'bitget',
-                                symbol:        p.symbol || '',
-                                side:          (p.holdSide || p.posSide || '').toLowerCase() === 'long' ? 'BUY' : 'SELL',
-                                leverage:      parseFloat(p.leverage      || 0),
-                                entryPrice:    parseFloat(p.openPriceAvg  ?? p.averageOpenPrice ?? 0),
-                                markPrice:     parseFloat(p.markPrice     ?? 0),
-                                qty:           parseFloat(p.total ?? p.available ?? 0),
-                                unrealizedPNL: parseFloat(p.unrealizedPL  ?? 0),
-                                realizedPNL:   parseFloat(p.achievedProfits ?? 0)
-                            })
-                        }
-                    }
-                }
-            } catch (e) { console.warn('ESP32 bitget positions:', e.message) }
+                    if (String(result?.code) !== '00000') throw new Error(`Bitget: ${result?.msg || result?.code || 'keine Antwort'}`)
+                    const raw = Array.isArray(result.data) ? result.data : []
+                    return raw.filter((p) => parseFloat(p.total ?? p.available ?? 0) > 0).map((p) => ({
+                        broker:        'bitget',
+                        symbol:        p.symbol || '',
+                        side:          (p.holdSide || p.posSide || '').toLowerCase() === 'long' ? 'BUY' : 'SELL',
+                        leverage:      parseFloat(p.leverage      || 0),
+                        entryPrice:    parseFloat(p.openPriceAvg  ?? p.averageOpenPrice ?? 0),
+                        markPrice:     parseFloat(p.markPrice     ?? 0),
+                        qty:           parseFloat(p.total ?? p.available ?? 0),
+                        unrealizedPNL: parseFloat(p.unrealizedPL  ?? 0),
+                        realizedPNL:   parseFloat(p.achievedProfits ?? 0)
+                    }))
+                } }
+            })
+            const openPositions = [...bx.liste, ...bg.liste]
 
             // Laufende Pionex-Bots — eigenes Array (NICHT in openPositions mischen, damit
             // ältere Clients ohne Bot-Support unverändert weiterlaufen). PnL/Marge in der
             // jeweiligen marginCoin (z.B. SOL bei Coin-M), nicht zwingend USDT.
-            let bots = []
-            try {
-                bots = (await getRunningBotPositions()).map(b => ({
+            const px = await geraeteQuellen.hole('pionex', async () => {
+                const c = await knex('pionex_config').where('id', 1).first()
+                if (!c?.apiKey || !c?.secretKey) return null
+                return { konto: c.apiKey, laden: async () => (await getRunningBotPositions()).map(b => ({
                     broker:        'pionex',
                     symbol:        b.symbol || '',
                     side:          b.side   || '',
@@ -370,10 +369,10 @@ export function setupEsp32Routes(app) {
                     coinM:         !!b.coinM,
                     botType:       b.botType || '',
                     isBot:         true
-                }))
-            } catch (botErr) {
-                console.warn('ESP32 bots live fetch failed:', botErr.message)
-            }
+                })) }
+            })
+            const bots = px.liste
+            const quellen = Object.fromEntries([['bitunix', bx], ['bitget', bg], ['pionex', px]].filter(([, x]) => x.quelle).map(([n, x]) => [n, x.quelle]))
 
             const filterLabels = { month: 'Monat', week: 'Woche', year: 'Jahr', all: 'Gesamt' }
             return {
@@ -393,6 +392,9 @@ export function setupEsp32Routes(app) {
                 volumeTotal:   Math.round(volumeTotal),
                 openPositions: openPositions,
                 bots:          bots,
+                // Zustand je eingerichteter Börse; `ausfall` ist derselbe Befund als Text für die Displays
+                quellen:       quellen,
+                ausfall:       ausfallText(quellen),
                 // KPIs je Börse (für Clients, die pro Börse umschalten — z.B. Android-Widget).
                 // Top-Level-Felder oben = primaryBroker (Backward-Compat für ältere Clients).
                 primaryBroker: primaryBroker,

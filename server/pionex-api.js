@@ -334,7 +334,9 @@ export async function getRunningBotPositions() {
     const config = await getDecryptedPionexConfig()
     if (!config?.apiKey || !config?.secretKey) return []
     const botRes = await getBotOrders(config.apiKey, config.secretKey, { status: 'running' })
-    const bots = botRes.data?.results || []
+    // Ohne Liste ist die Antwort unvollständig, nicht «keine Bots» (Gegenaudit G1)
+    if (!Array.isArray(botRes?.data?.results)) throw new Error('Pionex: Antwort ohne Bot-Liste')
+    const bots = botRes.data.results
     return (await Promise.all(bots.map(normalizeRunningBot))).filter(Boolean)
 }
 

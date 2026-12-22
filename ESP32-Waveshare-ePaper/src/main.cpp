@@ -63,7 +63,7 @@
 const uint8_t WECK_PINS[] = {BOOT_TASTE_PIN, WIPPE_DRUCK_PIN, WIPPE_HOCH_PIN, WIPPE_RUNTER_PIN};   // wecken aus dem Tiefschlaf
 #define VERALTET_AB_MS      (3UL * ACTIVE_INTERVAL * 1000UL)   // drei Abrufintervalle ohne Erfolg
 #define WIFI_TIMEOUT_MS    12000
-#define FW_VERSION         "1.5.2-EP"
+#define FW_VERSION         "1.5.3-EP"
 #define ZUSATZ_TIMEOUT_MS  6000      // /kurs: kürzer als /display, er ist Beiwerk
 #define ZUSATZ_PAUSE_MS    (30UL * 60UL * 1000UL)   // nach 401/404/400: so lange nicht mehr fragen
 #define KURS_ALT_MS        (10UL * 60UL * 1000UL)   // Chart bei Zeitüberschreitung so lange weiter zeigen
@@ -177,6 +177,7 @@ struct TradeData {
   long  volume30d   = 0;
   long  volumeTotal = 0;
   bool  valid       = false;
+  String ausfall;              // Börsen ohne Antwort («Bitunix, Pionex»), leer = alle da
   std::vector<Position> positions;
   std::vector<Bot> bots;
 };
@@ -644,7 +645,7 @@ bool fetchData() {
   JsonDocument filter;
   for (const char* k : {"todayPnL", "todayTrades", "todayWins", "todayLosses", "totalPnL",
                         "winRate", "satisfaction", "rrr", "balance", "balancePerf",
-                        "volume30d", "volumeTotal", "filter"})
+                        "volume30d", "volumeTotal", "filter", "ausfall"})
     filter[k] = true;
   JsonObject fp = filter["openPositions"][0].to<JsonObject>();
   for (const char* k : {"symbol", "side", "leverage", "entryPrice", "markPrice", "qty",
@@ -686,6 +687,8 @@ bool fetchData() {
       Serial.println("[CFG] Filter synced from server: " + cfgFilter);
     }
   }
+
+  data.ausfall = String((const char*)(doc["ausfall"] | ""));   // älterer Server: leer
 
   data.positions.clear();
   JsonArray posArr = doc["openPositions"].as<JsonArray>();
@@ -1120,7 +1123,8 @@ bool hochformat() { return HOEHE > BREITE; }
 int chartBoxBreite() { return BREITE - 24; }
 
 const char* spanneText(const String& s) {
-  return s == "1h" ? "1 Std" : s == "7d" ? "7 Tage" : s == "30d" ? "30 Tage" : "24 Std";
+  // «letzte Std»: gemeint ist der Zeitraum (60 Minutenkerzen), nicht Stundenkerzen
+  return s == "1h" ? "letzte Std" : s == "7d" ? "7 Tage" : s == "30d" ? "30 Tage" : "24 Std";
 }
 
 // Kurs-Chart im Kasten: Kopf (Symbol, Zeitraum, Kurs, Änderung), darunter
@@ -1342,10 +1346,11 @@ void zeichneDashboard() {
 
   int gezeigt = 0, gesamt = data.positions.size() + data.bots.size();
   // Passen nicht alle, belegt „+N weitere" die letzte Zeile
-  int platz = (yMax - y) / zeile;
+  int platz = (yMax - y) / zeile - (data.ausfall.length() ? 1 : 0);   // Platz für «Ohne Antwort»
   int zeigbar = gesamt > platz ? std::max(0, platz - 1) : gesamt;
   if (gesamt == 0) {
-    text(sx[0], y + zeile + 4, "Keine offenen Positionen", &FreeSans9pt7b);
+    text(sx[0], y + zeile + 4, data.ausfall.length() ? "Bestand unbekannt" : "Keine offenen Positionen", &FreeSans9pt7b);
+    y += zeile;
   }
   // Betrag rechtsbündig, Verlust invertiert, damit er ohne Farbe auffällt
   auto wert = [&](int xr, const String& s, bool verlust) {
@@ -1398,6 +1403,10 @@ void zeichneDashboard() {
   if (gezeigt < gesamt) {
     y += zeile;
     textRechts(rechts, y, "+" + String(gesamt - gezeigt) + " weitere", &FreeSans9pt7b);
+  }
+  if (data.ausfall.length()) {
+    y += zeile;
+    text(sx[0], y, kuerze("Ohne Antwort: " + data.ausfall, &FreeSansBold9pt7b, rechts - sx[0]), &FreeSansBold9pt7b);
   }
 
   // Fuss: Stand bzw. Warnung, invertiert wenn veraltet

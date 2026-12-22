@@ -48,7 +48,7 @@
 #define WIFI_TIMEOUT_MS    12000
 #define DISPLAY_ROTATION   3         // Vorgabe der Ausrichtung (Querformat wie bis 3.6.0)
 #define TFT_BL_PIN         5         // Backlight-Pin Waveshare ESP32-S3-Touch-LCD-2.8
-#define FW_VERSION         "3.8.1-WS"
+#define FW_VERSION         "3.8.2-WS"
 
 // ── Kurs-Chart (eigener Abruf neben /display) ────────────────────────────
 // Fehler dort zählen NIE als Verbindungsfehler der Hauptanzeige: kein
@@ -247,6 +247,7 @@ struct TradeData {
   long  volume30d   = 0;
   long  volumeTotal = 0;
   bool  valid       = false;
+  String ausfall;              // Börsen ohne Antwort («Bitunix, Pionex»), leer = alle da
   std::vector<Position> positions;
   std::vector<Bot> bots;
 };
@@ -1007,7 +1008,11 @@ void drawScreen2() {
   tft->print("Trade");
   tft->setTextColor(COLOR_GREY, COLOR_HEADER_BG);
   tft->setCursor(26, 16);
-  tft->print(hoch ? "Positionen & Bots" : "Offene Positionen & Bots");
+  if (data.ausfall.length()) {                      // eine Börse antwortet nicht: Bestand unvollständig oder alt
+    tft->setTextColor(COLOR_RED, COLOR_HEADER_BG);
+    tft->print(((hoch ? String("! ") : String("Ohne Antwort: ")) + data.ausfall).substring(0, hoch ? 16 : 30));
+  } else
+    tft->print(hoch ? "Positionen & Bots" : "Offene Positionen & Bots");
 
   // Summe der Futures (Bots nicht: verschiedene Margin-Coins sind nicht summierbar)
   {
@@ -1034,7 +1039,8 @@ void drawScreen2() {
     int my = navY() / 2;
     tft->setTextColor(COLOR_GREY, COLOR_BG);
     tft->setCursor(8, my + 7);
-    tft->print(datenVeraltet() ? "Keine Positionen im letzten Stand" : "Keine offenen Positionen");
+    tft->print(datenVeraltet() ? "Keine Positionen im letzten Stand"
+              : data.ausfall.length() ? "Bestand unbekannt" : "Keine offenen Positionen");
     if (datenVeraltet()) {
       tft->setTextColor(COLOR_RED, COLOR_BG);
       tft->setCursor(8, my + 22);
@@ -1914,6 +1920,8 @@ bool fetchData() {
       Serial.println("[CFG] Filter synced from server: " + cfgFilter);
     }
   }
+
+  data.ausfall = String((const char*)(doc["ausfall"] | ""));   // älterer Server: leer
 
   data.positions.clear();
   JsonArray posArr = doc["openPositions"].as<JsonArray>();

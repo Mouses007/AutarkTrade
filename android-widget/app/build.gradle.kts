@@ -26,8 +26,8 @@ android {
         applicationId = "com.autarktrade.widget"
         minSdk = 31
         targetSdk = 35
-        versionCode = 30
-        versionName = "4.2.0-30"
+        versionCode = 31
+        versionName = "4.2.0-31"
     }
 
     signingConfigs {

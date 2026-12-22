@@ -165,9 +165,11 @@ object ApiClient {
      * verschlüsselt jede Auslösung mit p256dh/auth und POSTet sie an [endpoint].
      */
     fun meldePush(ziel: Ziel, key: String, an: Boolean,
-                  endpoint: String, p256dh: String = "", auth: String = "", geraet: String = "") {
+                  endpoint: String, p256dh: String = "", auth: String = "", geraet: String = "",
+                  arten: Set<String> = emptySet()) {
         val json = org.json.JSONObject().put("endpoint", endpoint)
         if (an) json.put("p256dh", p256dh).put("auth", auth).put("geraet", geraet)
+            .put("arten", org.json.JSONArray(arten.sorted()))
         val body = json.toString().toRequestBody("application/json".toMediaType())
         val req = Request.Builder().url("${ziel.basis}/api/esp32/push").header("X-ESP32-Key", key)
             .method(if (an) "POST" else "DELETE", body).build()

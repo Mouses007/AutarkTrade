@@ -164,7 +164,7 @@ The widget's 15-minute refresh re-arms the polling chain if the system dropped i
 
 ## Versioning
 
-`versionName` tracks the AutarkTrade version plus the build number (currently **4.2.0-30**);
+`versionName` tracks the AutarkTrade version plus the build number (currently **4.2.0-31**);
 the APK file carries it in its name.
 
 Since 4.2.0-28: HTTPS with the paired AutarkTrade CA as the only trust anchor (default for

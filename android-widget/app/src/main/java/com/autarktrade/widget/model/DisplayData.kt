@@ -44,7 +44,9 @@ data class DisplayData(
     val positions: List<Position>,
     val bots: List<Bot>,
     val primaryBroker: String,
-    val brokers: Map<String, BrokerKpis>
+    val brokers: Map<String, BrokerKpis>,
+    /** Börsen ohne Antwort als Text, leer = alle da (ältere Server: leer). */
+    val ausfall: String = ""
 ) {
     companion object {
         fun parse(json: String): DisplayData {
@@ -121,7 +123,8 @@ data class DisplayData(
                 positions = positions,
                 bots = bots,
                 primaryBroker = primaryBroker,
-                brokers = brokers
+                brokers = brokers,
+                ausfall = o.optString("ausfall", "")
             )
         }
     }

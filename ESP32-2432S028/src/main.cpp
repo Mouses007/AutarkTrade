@@ -48,7 +48,7 @@ XPT2046_Touchscreen ts(TOUCH_CS_PIN, TOUCH_IRQ_PIN);
 #define WIFI_TIMEOUT_MS     12000
 #define DISPLAY_ROTATION    3         // Querformat (Standard, cfgDreh 0) — so wie bis 3.6
 #define TFT_BL_PIN          21        // Backlight-Pin ESP32-2432S028 (CYD)
-#define FW_VERSION          "3.8.2-CYD"
+#define FW_VERSION          "3.8.3-CYD"
 #define NAV_H               33        // Höhe der Reiterleiste (unten, in jeder Lage)
 
 // Nebenabruf /kurs: eigene, kurze Zeitlimits. Seine Fehler zählen NICHT für
@@ -200,6 +200,7 @@ struct TradeData {
   long  volume30d   = 0;
   long  volumeTotal = 0;
   bool  valid       = false;
+  String ausfall;              // Börsen ohne Antwort («Bitunix, Pionex»), leer = alle da
   std::vector<Position> positions;
   std::vector<Bot> bots;
 };
@@ -760,7 +761,11 @@ void drawScreen2() {
   tft.print("Trade");
   tft.setTextColor(COLOR_GREY, COLOR_HEADER_BG);
   tft.setCursor(26, 16);
-  tft.print(hoch ? "Positionen" : "Offene Positionen & Bots");   // Hoch: Platz für die Summe rechts
+  if (data.ausfall.length()) {                      // eine Börse antwortet nicht: Bestand unvollständig oder alt
+    tft.setTextColor(COLOR_RED, COLOR_HEADER_BG);
+    tft.print(((hoch ? String("! ") : String("Ohne Antwort: ")) + data.ausfall).substring(0, hoch ? 16 : 30));
+  } else
+    tft.print(hoch ? "Positionen" : "Offene Positionen & Bots");   // Hoch: Platz für die Summe rechts
 
   int nFut = data.positions.size();
   int nBot = data.bots.size();
@@ -786,7 +791,8 @@ void drawScreen2() {
     int ym = NY / 2 + 7;                           // Quer 110
     tft.setTextColor(COLOR_GREY, COLOR_BG);
     tft.setCursor(8, ym);
-    tft.print(datenVeraltet() ? "Keine Positionen im letzten Stand" : "Keine offenen Positionen");
+    tft.print(datenVeraltet() ? "Keine Positionen im letzten Stand"
+              : data.ausfall.length() ? "Bestand unbekannt" : "Keine offenen Positionen");
     if (datenVeraltet()) {
       tft.setTextColor(COLOR_RED, COLOR_BG);
       tft.setCursor(8, ym + 15);
@@ -1637,6 +1643,8 @@ bool fetchData() {
       Serial.printf("[FILTER] Server-Sync: %s\n", srvFilter);
     }
   }
+
+  data.ausfall = String((const char*)(doc["ausfall"] | ""));   // älterer Server: leer
 
   data.positions.clear();
   JsonArray posArr = doc["openPositions"].as<JsonArray>();

@@ -3,9 +3,9 @@
   "name": "ESP32-2432S028 (Cheap Yellow Display)",
   "chip": "ESP32",
   "ordner": "ESP32-2432S028",
-  "version": "3.8.2-CYD",
-  "gebaut": "2026-11-02T14:06:42.400Z",
-  "commit": "7e68dc0",
+  "version": "3.8.3-CYD",
+  "gebaut": "2026-12-22T07:29:33.932Z",
+  "commit": "f67bc56",
   "ungespeicherteAenderungen": true,
   "flash": {
     "modus": "dio",
@@ -82,8 +82,8 @@
     {
       "datei": "firmware.bin",
       "offset": 65536,
-      "groesse": 1098432,
-      "sha256": "642f4512f09f434e7ea6099257f44201b3c4bd9f24b938e0ad31f1429f9ae8dc"
+      "groesse": 1098896,
+      "sha256": "c8c78ae1a0380b5ed317ffc548689fa95cd32e0d81112a24f94d120863ab1fd6"
     }
   ]
 }

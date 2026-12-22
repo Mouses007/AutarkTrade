@@ -3,9 +3,9 @@
   "name": "Waveshare ESP32-S3-Touch-LCD-2.8",
   "chip": "ESP32-S3",
   "ordner": "ESP32-Waveshare",
-  "version": "3.8.1-WS",
-  "gebaut": "2026-11-02T13:35:33.001Z",
-  "commit": "e3b7854",
+  "version": "3.8.2-WS",
+  "gebaut": "2026-12-22T07:29:41.209Z",
+  "commit": "f67bc56",
   "ungespeicherteAenderungen": true,
   "flash": {
     "modus": "dio",
@@ -82,8 +82,8 @@
     {
       "datei": "firmware.bin",
       "offset": 65536,
-      "groesse": 1066304,
-      "sha256": "73508b50f56d9d640a0e076efa4fb4ae6665291b0c30023254944a95f7f262eb"
+      "groesse": 1066736,
+      "sha256": "d0a658537424bc42bf430f00087a911d8a9bf8104f8b4436e5868092836aaa6e"
     }
   ]
 }

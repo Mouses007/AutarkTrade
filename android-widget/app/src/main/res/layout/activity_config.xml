@@ -212,6 +212,8 @@
                 <CheckBox android:id="@+id/art_linie" style="@style/Haken" android:text="@string/art_linie" />
                 <CheckBox android:id="@+id/art_zone" style="@style/Haken" android:text="@string/art_zone" />
                 <CheckBox android:id="@+id/art_momentum" style="@style/Haken" android:text="@string/art_momentum" />
+                <CheckBox android:id="@+id/art_lsob" style="@style/Haken" android:text="@string/art_lsob" />
+                <CheckBox android:id="@+id/art_indikator" style="@style/Haken" android:text="@string/art_indikator" />
 
                 <TextView style="@style/FieldLabel" android:layout_marginTop="12dp" android:text="@string/cfg_sofort_titel" />
                 <CheckBox android:id="@+id/sofort_an" style="@style/Haken" android:text="@string/cfg_sofort" />

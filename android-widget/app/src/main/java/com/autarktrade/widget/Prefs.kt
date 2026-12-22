@@ -91,12 +91,20 @@ object Prefs {
     // --- Chart-Alarme (global, nicht je Widget: ein Gerät meldet jeden Alarm einmal,
     //     egal wie viele Widgets es hat; die App läuft auch ganz ohne Widget) ---
     const val TAKT_VORGABE_MIN = 2
-    val ALLE_ARTEN = listOf("preis", "linie", "zone", "momentum")
+    val ALLE_ARTEN = listOf("preis", "linie", "zone", "momentum", "lsob", "indikator")
+    /** Arten, die mit 4.2.0-31 dazukamen (Gegenaudit 23a). */
+    private val NEUE_ARTEN = setOf("lsob", "indikator")
 
     fun alarmeAn(ctx: Context): Boolean = sp(ctx).getBoolean("alarm_an", false)
     fun alarmTaktMin(ctx: Context): Int = sp(ctx).getInt("alarm_takt", TAKT_VORGABE_MIN)
     fun alarmArten(ctx: Context): Set<String> =
-        sp(ctx).getStringSet("alarm_arten", null)?.toSet() ?: ALLE_ARTEN.toSet()
+        sp(ctx).getStringSet("alarm_arten", null)?.toSet()
+            // Auswahl von vor 4.2.0-31: die neuen Arten kannte sie nicht, also gelten sie als an
+            ?.let { if (sp(ctx).getInt("alarm_arten_stand", 1) < 2) it + NEUE_ARTEN else it }
+            ?: ALLE_ARTEN.toSet()
+    /** Arten, die der Server für die Sofort-Zustellung zuletzt von uns bekommen hat. */
+    fun sofortArten(ctx: Context): String = sp(ctx).getString("sofort_arten", "") ?: ""
+    fun setSofortArten(ctx: Context, arten: String) { sp(ctx).edit().putString("sofort_arten", arten).apply() }
     fun alarmHost(ctx: Context): String = sp(ctx).getString("alarm_host", "") ?: ""
     fun alarmPort(ctx: Context): String = sp(ctx).getString("alarm_port", "8080") ?: "8080"
     fun alarmKey(ctx: Context): String = geheim(ctx, "alarm_key")
@@ -109,6 +117,7 @@ object Prefs {
             .putBoolean("alarm_an", an)
             .putInt("alarm_takt", taktMin)
             .putStringSet("alarm_arten", arten)
+            .putInt("alarm_arten_stand", 2)
             .putString("alarm_host", host.trim())
             .putString("alarm_port", port.trim().ifBlank { "8080" })
             .putGeheim("alarm_key", key.trim())

@@ -50,7 +50,8 @@ object ChartAlarme {
     /** Mehr Einzelmeldungen auf einmal wären Lärm — der Rest steht in der Sammelmeldung. */
     private const val MAX_EINZELN = 6
 
-    val ART_NAME = mapOf("preis" to "Preisalarm", "linie" to "Linienalarm", "zone" to "Zonenalarm", "momentum" to "Momentum")
+    val ART_NAME = mapOf("preis" to "Preisalarm", "linie" to "Linienalarm", "zone" to "Zonenalarm", "momentum" to "Momentum",
+        "lsob" to "LSOB", "indikator" to "Indikator")
     private val VIBRATION = longArrayOf(0, 180, 120, 180)
 
     data class Ausloesung(
@@ -158,6 +159,8 @@ object ChartAlarme {
             // Erster Abruf: nur merken. Sonst meldete das Einschalten die letzten 50 Alarme auf einmal.
             if (!erster && neu.isNotEmpty()) melden(ctx, neu)
             Prefs.saveAlarmStand(ctx, obj.optLong("jetzt", System.currentTimeMillis()), gesehen + neu.map { it.id }.reversed())
+            // Dem Server fehlen unsere Arten (App-Update oder geänderte Auswahl): neu eintragen
+            if (Prefs.sofortAn(ctx) && Prefs.sofortEndpoint(ctx).isNotBlank() && Prefs.sofortArten(ctx) != artenText(ctx)) sofortAnServer(ctx, true)
             android.util.Log.d("TJWidget", "Alarm-Abruf: ${liste.size} geliefert, ${neu.size} neu${if (erster) " (erster Abruf, still)" else ""}")
             if (erster) 0 else neu.size
         } catch (e: Exception) {
@@ -201,13 +204,16 @@ object ChartAlarme {
         android.util.Log.d("TJWidget", "Sofort-Zustellung: ${a.id} gemeldet")
     }
 
+    private fun artenText(ctx: Context) = Prefs.alarmArten(ctx).sorted().joinToString(",")
+
     /** Adresse + Schlüssel beim Server eintragen (oder austragen). Blockiert — nie auf dem Main-Thread. */
     fun sofortAnServer(ctx: Context, an: Boolean) {
         val endpoint = Prefs.sofortEndpoint(ctx)
         if (endpoint.isBlank() || !Prefs.alarmVerbunden(ctx)) return
         try {
             ApiClient.meldePush(ApiClient.ziel(ctx, Prefs.alarmHost(ctx), Prefs.alarmPort(ctx)), Prefs.alarmKey(ctx), an,
-                endpoint, Prefs.sofortP256dh(ctx), Prefs.sofortAuth(ctx), android.os.Build.MODEL ?: "")
+                endpoint, Prefs.sofortP256dh(ctx), Prefs.sofortAuth(ctx), android.os.Build.MODEL ?: "", Prefs.alarmArten(ctx))
+            if (an) Prefs.setSofortArten(ctx, artenText(ctx))
             Prefs.saveSofortStatus(ctx, if (an) "eingetragen" else "ausgetragen")
         } catch (e: Exception) {
             Prefs.saveSofortStatus(ctx, "Server: ${e.message}")

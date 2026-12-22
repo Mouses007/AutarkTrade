@@ -219,6 +219,7 @@ class TradingWidgetProvider : AppWidgetProvider() {
             val json = Prefs.cachedJson(context, id)
             if (json != null) {
                 val d = try { DisplayData.parse(json) } catch (e: Exception) { null }
+                if (d != null && d.ausfall.isNotBlank()) rv.setTextViewText(R.id.empty, context.getString(R.string.w_unbekannt, d.ausfall))
                 if (d != null && d.brokers.isNotEmpty()) {
                     val broker = resolveBroker(context, id, d)
                     val k = d.brokers[broker]!!
